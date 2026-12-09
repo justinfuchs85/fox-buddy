@@ -3,8 +3,8 @@
 #   brew tap justinfuchs85/fox-buddy https://github.com/justinfuchs85/fox-buddy
 #   brew install --cask justinfuchs85/fox-buddy/fox-buddy
 cask "fox-buddy" do
-  version "1.1.12"
-  sha256 "9d9ae7bcbab8087b0d15008a8f999f5dfebe522b2ae13915e1041fc9e161a027"
+  version "1.1.13"
+  sha256 "490e27d4de0ad42bc7f186caa8b59cf0b627b2f46b08c0c56f83c73a8babd704"
 
   url "https://github.com/justinfuchs85/fox-buddy/releases/download/v#{version}/Fox-Buddy-#{version}.dmg"
   name "Fox Buddy"
