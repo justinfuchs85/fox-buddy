@@ -106,6 +106,7 @@ class AboutFoxBuddy(unittest.TestCase):
         menu += swift[swift.index("    func countdownItems()"):swift.index("    @objc func showCountdown")]
         menu += swift[swift.index("    func awakeItems()"):swift.index("    @objc func pickAwake")]
         menu += swift[swift.index("    func messageItems()"):swift.index("    @objc func toggleMessages")]
+        menu += swift[swift.index("    func seqItems()"):swift.index("    @objc func toggleSeq(")]
         titles = set(re.findall(r'(?:item|sub)\("([^"\\]+)"', menu))
         touches = swift[swift.index("    func touchItems()"):swift.index("    /// Downloads and screenshots")]
         titles |= set(re.findall(r'\("\w+", "([^"]+)"\)', touches))

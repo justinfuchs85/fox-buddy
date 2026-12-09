@@ -436,6 +436,26 @@ Look at My Screen, the chat shortcut). Double-clicking him says chatting needs C
 button. To add Claude later: right-click › Setup › Set Up Claude…; it installs his helper, then Claude Code,
 then signs in (chatting needs Claude Pro or Max). He still offers his own updates in Just the Fox.
 
+## Launch & Closing (the user's daily habits)
+
+Right-click › Launch & Closing. Two checklists of the user's own steps, in his balloon, to build habits
+around the workday. No Claude involved.
+- Launch Sequence (Each Morning): the first time the user is at the Mac each day (from 5 AM), before the
+  morning check-in, he shows the launch sequence. Closing Sequence: once they're still at the Mac at closing
+  time (Closing Time: 3:30 to 6 PM, default 5 PM). Weekdays Only is on by default; turn it off for every day.
+  Both are off until turned on; turning one on shows it.
+- Each step has a title, an optional note and, optionally, something to open: an app name, a folder
+  (downloads, documents…), a web address (monday.com) or a file path, the same things the Command Bar
+  opens. Its Open button opens it and ticks the step; the box ticks or unticks by hand. Open the Rest opens
+  everything still unticked. Skip today puts it away without breaking streaks.
+- Streaks: a ticked step shows how many scheduled days in a row it's been done ("4 days"); skipped days and
+  days off don't break it.
+- When every step is ticked he celebrates (a flag in the morning) and says so.
+- Edit Launch Steps… / Edit Closing Steps… (or Edit steps in the checklist): add, reorder (↑ ↓), remove,
+  up to 12 steps. Show Launch Sequence / Show Closing Sequence bring it up any time.
+- Example: to build the habit of opening monday.com first thing, a launch step "Open monday.com" with
+  "monday.com" to open.
+
 ## Message Alerts (iMessage and texts, through Shortcuts)
 
 Right-click › Message Alerts: Watch for Messages (off until turned on), How to Set It Up…, Show the Messages

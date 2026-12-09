@@ -185,6 +185,28 @@
   .keys { color: var(--muted); font: 600 11.5px/1.3 var(--round); white-space: nowrap; }
   .keys + .keys { margin-left: 8px; }
   kbd { font: 600 11px/1 var(--round); border: 1.5px solid var(--line); border-bottom-width: 2.5px; border-radius: 5px; padding: 1px 4px; color: var(--ink); }
+  /* launch and closing sequences: a checklist of the user's own steps */
+  #seq { width: 340px; }
+  #seq h3 { font: 800 17px/1.2 var(--round); margin: 0 18px 2px 0; }
+  #seq .when { color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+  .step { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1.5px dashed var(--line); }
+  .step .box { width: 22px; height: 22px; flex: none; border: 2px solid var(--ink); border-radius: 6px 5px 7px 5px; background: none; padding: 0;
+    display: grid; place-items: center; font: 900 13px/1 var(--round); color: #fff; cursor: pointer; }
+  .step.done .box { background: var(--fox); border-color: var(--fox); }
+  .step .t { flex: 1; min-width: 0; font: 650 14.5px/1.3 var(--round); word-break: break-word; }
+  .step.done .t { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .step .t small { display: block; font: 500 11.5px/1.3 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--muted); }
+  .step .streak { font: 700 11.5px/1 var(--round); color: var(--fox); white-space: nowrap; }
+  .step .go { font: 700 12px/1 var(--round); border: 1.5px solid var(--ink); border-radius: 9px 8px 10px 8px; padding: 5px 9px;
+    background: transparent; color: var(--ink); cursor: pointer; }
+  #seq .foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .edit-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; padding: 8px 0; border-top: 1.5px dashed var(--line); }
+  .edit-row input { font: 14px/1.3 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ink); background: transparent;
+    border: 1.5px solid var(--line); border-radius: 8px; padding: 4px 7px; min-width: 0; }
+  .edit-row input:focus { outline: none; border-color: var(--fox); }
+  .edit-row .tools2 { grid-row: span 3; display: flex; flex-direction: column; gap: 2px; }
+  .edit-row .tools2 button { font: 700 12px/1 var(--round); border: 0; background: none; color: var(--muted); cursor: pointer; padding: 3px 5px; }
+  .edit-row .tools2 button:hover { color: var(--ink); }
   [hidden] { display: none !important; }
 </style></head>
 <body>
@@ -192,6 +214,7 @@
   <div id="card">
     <button id="close" title="Close">×</button>
     <div id="say"><div id="text"></div><div class="actions" id="sayActions" hidden><button class="act primary" id="jump">Show me</button></div></div>
+    <div id="seq" hidden></div>
     <div id="cmd" hidden>
       <div class="field"><span class="paw" aria-hidden="true"></span><input id="cmdInput" autocomplete="off" spellcheck="false" aria-label="Command Bar"></div>
       <div id="cmdOut" aria-live="polite"></div>
@@ -254,7 +277,7 @@
     return out.join('');
   }
 
-  function mode(m) { for (const k of ['say', 'chat', 'welcome', 'cmd']) $(k).hidden = m !== k; document.body.dataset.mode = m; report(); }
+  function mode(m) { for (const k of ['say', 'chat', 'welcome', 'cmd', 'seq']) $(k).hidden = m !== k; document.body.dataset.mode = m; report(); }
   function report() { requestAnimationFrame(() => { const r = $('wrap').getBoundingClientRect(); post({ size: { w: Math.ceil(r.width), h: Math.ceil(r.height) } }); }); }
   new ResizeObserver(report).observe($('wrap'));
   function timeout(sec) {
@@ -328,6 +351,56 @@
         o.innerHTML = '<div class="' + (p.big ? 'big' : 'what') + '">' + inline(p.title || '') + '</div>' + (p.sub ? '<div class="sub">' + esc(p.sub) + '</div>' : '') +
           '<div class="row"><button class="act primary" id="cmdGo">' + esc(p.button || 'Do It') + '</button><span class="spacer"></span>' + keys + '</div>';
         $('cmdGo').onclick = () => cmdRun(false);
+      }
+      report();
+    },
+    // A launch or closing sequence: m = { kind, title, when, steps: [{ title, note, open, done, streak }], editing }.
+    // The app keeps the steps and what's done; ticks, Open buttons and edits are posted back as { seq: ... }.
+    sequence(m) {
+      clearTimeout(ttlTimer); $('card').className = ''; mode('seq'); seqState = m;
+      const o = $('seq'), steps = m.steps || [];
+      if (m.editing) {
+        o.innerHTML = '<h3>' + esc(m.kind === 'close' ? 'Your closing sequence' : 'Your launch sequence') + '</h3>' +
+          '<div class="when">Each step: what to do, an optional note, and optionally something to open (an app, a folder or a web address).</div>' +
+          '<div id="rows"></div><div class="foot"><button class="link" id="addStep">+ Add a step</button><span class="spacer"></span>' +
+          '<button class="link" id="cancelEdit">Cancel</button><button class="act primary" id="saveSteps">Save</button></div>';
+        const rows = $('rows');
+        const addRow = (st = {}) => {
+          const r = document.createElement('div'); r.className = 'edit-row';
+          r.innerHTML = '<input class="et" placeholder="Step, like: Open monday.com" maxlength="80"><div class="tools2">' +
+            '<button class="up" title="Move up" aria-label="Move up">↑</button><button class="dn" title="Move down" aria-label="Move down">↓</button>' +
+            '<button class="rm" title="Remove" aria-label="Remove">×</button></div>' +
+            '<input class="en" placeholder="Note (optional)" maxlength="80"><input class="eo" placeholder="Open (optional): monday.com, Slack, Downloads…" maxlength="300">';
+          r.querySelector('.et').value = st.title || ''; r.querySelector('.en').value = st.note || ''; r.querySelector('.eo').value = st.open || '';
+          r.querySelector('.up').onclick = () => { if (r.previousElementSibling) rows.insertBefore(r, r.previousElementSibling); report(); };
+          r.querySelector('.dn').onclick = () => { if (r.nextElementSibling) rows.insertBefore(r.nextElementSibling, r); report(); };
+          r.querySelector('.rm').onclick = () => { r.remove(); report(); };
+          rows.appendChild(r); return r;
+        };
+        steps.forEach(addRow);
+        if (!steps.length) addRow();
+        $('addStep').onclick = () => { addRow().querySelector('.et').focus(); report(); };
+        $('cancelEdit').onclick = () => post({ seq: 'cancelEdit', kind: m.kind });
+        $('saveSteps').onclick = () => post({ seq: 'save', kind: m.kind, steps: [...rows.children].map(r => [
+          r.querySelector('.et').value.trim(), r.querySelector('.en').value.trim(), r.querySelector('.eo').value.trim()]).filter(x => x[0]) });
+        setTimeout(() => { const f = rows.querySelector('.et'); if (f) f.focus(); }, 30);
+      } else {
+        const left = steps.filter(s => !s.done && s.open).length;
+        o.innerHTML = '<h3>' + esc(m.title || '') + '</h3><div class="when">' + esc(m.when || '') + '</div>' +
+          steps.map((s, i) => '<div class="step' + (s.done ? ' done' : '') + '"><button class="box" data-i="' + i + '" aria-label="' + (s.done ? 'Done: ' : 'Not done: ') + esc(s.title) + '">' + (s.done ? '✓' : '') + '</button>' +
+            '<span class="t">' + esc(s.title) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</span>' +
+            (s.done ? (s.streak > 1 ? '<span class="streak">' + s.streak + ' days</span>' : '') : (s.open ? '<button class="go" data-i="' + i + '">Open</button>' : '')) + '</div>').join('') +
+          (steps.length ? '' : '<div class="when">No steps yet. Add the things you want to do every time.</div>') +
+          '<div class="foot">' + (left > 1 ? '<button class="act primary" id="openRest">Open the Rest</button>' : '') +
+          (steps.length && steps.every(s => s.done) ? '<button class="act primary" id="allDone">Done</button>' : '') +
+          '<span class="spacer"></span><button class="link" id="editSteps">' + (steps.length ? 'Edit steps' : 'Add steps') + '</button>' +
+          (steps.length && !steps.every(s => s.done) ? '<button class="link" id="skipToday">Skip today</button>' : '') + '</div>';
+        o.querySelectorAll('.box').forEach(b => b.onclick = () => post({ seq: 'toggle', kind: m.kind, i: +b.dataset.i }));
+        o.querySelectorAll('.go').forEach(b => b.onclick = () => post({ seq: 'open', kind: m.kind, i: +b.dataset.i }));
+        if ($('openRest')) $('openRest').onclick = () => post({ seq: 'openRest', kind: m.kind });
+        if ($('allDone')) $('allDone').onclick = () => post({ action: 'dismiss' });
+        $('editSteps').onclick = () => post({ seq: 'edit', kind: m.kind });
+        if ($('skipToday')) $('skipToday').onclick = () => post({ seq: 'skip', kind: m.kind });
       }
       report();
     },
@@ -564,7 +637,7 @@
   $('look').onclick = () => post({ lookAtScreen: true });
   $('input').addEventListener('input', () => { const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight + 2) + 'px'; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') post({ action: 'dismiss' }); });
-  let cmdChips = [], cmdTip = '';
+  let cmdChips = [], cmdTip = '', seqState = null;
   const cmdChanged = () => post({ cmd: 'preview', text: $('cmdInput').value.slice(0, 500) });
   const cmdRun = force => { const t = $('cmdInput').value.trim(); if (t) post({ cmd: 'run', text: t.slice(0, 2000), force }); };
   $('cmdInput').addEventListener('input', cmdChanged);

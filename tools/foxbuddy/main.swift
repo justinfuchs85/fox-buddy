@@ -1425,7 +1425,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         RunLoop.main.add(hoverTimer!, forMode: .common)
         // The morning check-in: looked at once a minute.
         let briefTimer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
-            self?.checkBrief(); self?.checkForUpdate(); self?.checkEmailAlerts()
+            self?.checkSequences(); self?.checkBrief(); self?.checkForUpdate(); self?.checkEmailAlerts()
             self?.checkMeetings(); self?.checkWrap(); self?.checkMovement(); self?.checkShips(); self?.checkSites(); self?.checkHousekeeping(); self?.checkFocus()
             self?.checkFriday(); self?.checkBirthdays(); self?.jam(); self?.checkWander()
             self?.checkCountdowns(); self?.checkLantern()
@@ -1474,7 +1474,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     /// minutes) and he isn't in the middle of a chat with you.
     func checkBrief() {
         guard bubble != nil, briefDays != "off", !hiddenByUser, !asker.busy, bubbleMode != "welcome", prefs.bool(forKey: "welcomed"),
-              bubbleMode != "chat" || !bubble.isVisible else { return }
+              (bubbleMode != "chat" && bubbleMode != "seq") || !bubble.isVisible else { return }
         let now = Date(), cal = Calendar.current
         let hour = cal.component(.hour, from: now), weekday = cal.component(.weekday, from: now)
         guard hour >= briefHour, hour < 14 else { return }
@@ -1788,6 +1788,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         m.addItem(sub("Just for Fun", funItems()))
         m.addItem(sub("Little Touches", touchItems()))
         m.addItem(sub("Countdowns", countdownItems()))
+        m.addItem(sub("Launch & Closing", seqItems()))
         m.addItem(sub("Liveliness", livelinessItems()))
         m.addItem(sub("Wander Around", [item("Wander Around Now and Then", #selector(toggleWander), on: wanderOn),
                                         item("Go Sit on My Window", #selector(wanderNow))]))
@@ -2393,6 +2394,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             "Morning check-in: \(briefDays == "off" ? "off" : (briefDays == "daily" ? "every day" : "weekdays") + " from \(briefHour):00 AM")",
             "Join button before meetings: \(on(joinButton))",
             "Count Down to Meetings (colour change): \(on(meetingCountdown))",
+            "Launch sequence: \(seqOn("launch") ? "on" : "off"), steps: \(seqSteps("launch").map { $0[0] }.joined(separator: "; "))",
+            "Closing sequence: \(seqOn("close") ? "on, at \(closeAt / 60):\(String(format: "%02d", closeAt % 60))" : "off"), steps: \(seqSteps("close").map { $0[0] }.joined(separator: "; ")); \(seqEveryDay ? "every day" : "weekdays only")",
             "Message Alerts: \(messagesOn ? "on" : "off") (a Shortcuts automation writes senders to Fox Buddy Messages.txt)",
             "Keep the Mac Awake: \(awakeUntil.map { $0 == .distantFuture ? "on, until stopped" : "on, until \($0)" } ?? "off")",
             "Little Touches: " + [("downloads", "Catch My Downloads"), ("screenshots", "Screenshot Helper"), ("welcome", "Welcome Me Back"), ("clipboard", "React to What I Copy"), ("pounce", "Pounce at My Pointer"), ("lantern", "Lantern in Dark Mode")].map { "\($0.1) \(on(touch($0.0)))" }.joined(separator: ", "),
@@ -2414,6 +2417,162 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         if #available(macOS 13.0, *) { lines.append("Open at Login: \(on(SMAppService.mainApp.status == .enabled))") }
         return lines.joined(separator: "\n")
     }
+
+    // MARK: launch and closing sequences
+
+    /// The user's own habits for starting and ending the workday: a checklist in his balloon, the first time
+    /// they're at the Mac in the morning (launch) and once they're still here at closing time (close).
+    /// Steps are [title, note, open] in prefs "seq.steps.<kind>"; "open" is anything the Command Bar can open.
+    /// What's done each day is in "seq.log.<kind>" (date -> titles), and skipped days in "seq.skipped.<kind>",
+    /// so streaks count working days in a row and a skipped day doesn't break one.
+    static let SEQ_DEFAULTS: [String: [[String]]] = [
+        "launch": [["Look at today's calendar", "What's coming, and what to prep", "Calendar"],
+                   ["Pick today's top three", "The things that make today a good day", ""]],
+        "close": [["Get your inbox under control", "Reply, file, or flag for tomorrow", ""],
+                  ["Write tomorrow's top three", "So the morning starts itself", ""]],
+    ]
+    func seqOn(_ k: String) -> Bool { prefs.bool(forKey: "seq.on.\(k)") }
+    var seqEveryDay: Bool { prefs.bool(forKey: "seq.everyDay") }
+    var closeAt: Int { prefs.object(forKey: "seq.closeAt") as? Int ?? 17 * 60 }          // minutes after midnight
+    func seqSteps(_ k: String) -> [[String]] {
+        ((prefs.array(forKey: "seq.steps.\(k)") as? [[String]]) ?? App.SEQ_DEFAULTS[k] ?? []).map { $0 + Array(repeating: "", count: max(0, 3 - $0.count)) }
+    }
+    func seqLog(_ k: String) -> [String: [String]] { (prefs.dictionary(forKey: "seq.log.\(k)") as? [String: [String]]) ?? [:] }
+    func seqSkipped(_ k: String) -> [String] { prefs.stringArray(forKey: "seq.skipped.\(k)") ?? [] }
+    func seqDoneToday(_ k: String) -> [String] { seqLog(k)[App.dayF.string(from: Date())] ?? [] }
+    func setSeqDone(_ k: String, _ titles: [String]) {
+        var log = seqLog(k)
+        log[App.dayF.string(from: Date())] = titles
+        let keep = Set(log.keys.sorted().suffix(90))                                   // about four months
+        prefs.set(log.filter { keep.contains($0.key) }, forKey: "seq.log.\(k)")
+    }
+    func isSeqDay(_ d: Date) -> Bool {
+        let w = Calendar.current.component(.weekday, from: d)
+        return seqEveryDay || (w != 1 && w != 7)
+    }
+    /// Days in a row this step was done: today (if done) and the scheduled days before it; skipped days don't count either way.
+    func streak(_ k: String, _ title: String) -> Int {
+        let log = seqLog(k), skipped = Set(seqSkipped(k)), cal = Calendar.current
+        var d = Date(), n = 0, firstDay = true
+        for _ in 0..<120 {
+            let key = App.dayF.string(from: d)
+            if isSeqDay(d) && !skipped.contains(key) {
+                if log[key]?.contains(title) == true { n += 1 }
+                else if !firstDay { break }                                             // today isn't over yet
+            }
+            firstDay = false
+            d = cal.date(byAdding: .day, value: -1, to: d) ?? d
+        }
+        return n
+    }
+    /// byUser: they asked for it (menu, a click in it), so it shows even in a meeting; on its own it waits.
+    func showSequence(_ k: String, editing: Bool = false, byUser: Bool = true) {
+        guard bubble != nil else { return }
+        let done = Set(seqDoneToday(k)), steps = seqSteps(k)
+        let f = DateFormatter(); f.dateFormat = "EEEE, MMM d"
+        let left = steps.filter { !done.contains($0[0]) }.count
+        let hour = Calendar.current.component(.hour, from: Date())
+        let title = k == "launch" ? (hour < 12 ? "Good morning. Launch sequence:" : "Launch sequence:") : "Closing sequence:"
+        let when = f.string(from: Date()) + (steps.isEmpty ? "." : left == 0 ? ". All done." : ". \(left) to go.")
+        let payload: [String: Any] = ["kind": k, "title": title, "when": when, "editing": editing,
+            "steps": steps.map { ["title": $0[0], "note": $0[1], "open": $0[2], "done": done.contains($0[0]), "streak": done.contains($0[0]) ? streak(k, $0[0]) : 0] as [String: Any] }]
+        bubbleMode = "seq"; bubbleJump = nil
+        bubbleJS("bubble.sequence(\(jsonLiteral(payload)))")
+        if byUser && !editing { bubbleJS("bubble.shown()"); placeBubble(); bubble.orderFrontRegardless() }
+        else { showBubble(key: editing) }
+        js("desk.wake()")
+    }
+    /// From the minute timer: launch the first time you're here on a work morning, close once it's closing time.
+    func checkSequences() {
+        guard ready, bubble != nil, !hiddenByUser, !keepingQuiet, App.idleSeconds() < 120, isSeqDay(Date()),
+              !(bubble.isVisible && ["chat", "cmd", "seq", "welcome"].contains(bubbleMode)) else { return }
+        let now = Date(), cal = Calendar.current, today = App.dayF.string(from: now)
+        let mins = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
+        for k in ["launch", "close"] where seqOn(k) && prefs.string(forKey: "seq.shown.\(k)") != today {
+            let due = k == "launch" ? (mins >= 5 * 60 && mins < closeAt) : (mins >= closeAt && mins < closeAt + 4 * 60)
+            guard due else { continue }
+            prefs.set(today, forKey: "seq.shown.\(k)")
+            showSequence(k, byUser: false)
+            return
+        }
+    }
+    /// Open a step's thing: whatever the Command Bar would open for it, or a web address or path as written.
+    func openStep(_ what: String) -> Bool {
+        let t = what.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return false }
+        if let c = openCommand(t) ?? openCommand("open " + t) { c.run(); return true }
+        let path = (t as NSString).expandingTildeInPath
+        if FileManager.default.fileExists(atPath: path) { NSWorkspace.shared.open(URL(fileURLWithPath: path)); return true }
+        if let u = URL(string: t), let s = u.scheme, ["https", "http"].contains(s.lowercased()) { NSWorkspace.shared.open(u); return true }
+        say("I couldn't find \(t.prefix(60)) to open. Edit the step to fix it.")
+        return false
+    }
+    func seqMessage(_ body: [String: Any]) {
+        guard let what = body["seq"] as? String, let k = body["kind"] as? String, ["launch", "close"].contains(k) else { return }
+        let steps = seqSteps(k)
+        var done = seqDoneToday(k)
+        func mark(_ i: Int, _ on: Bool) {
+            guard steps.indices.contains(i) else { return }
+            let t = steps[i][0]
+            done.removeAll { $0 == t }
+            if on { done.append(t) }
+        }
+        switch what {
+        case "toggle":
+            if let i = body["i"] as? Int, steps.indices.contains(i) { mark(i, !done.contains(steps[i][0])) }
+        case "open":
+            if let i = body["i"] as? Int, steps.indices.contains(i), openStep(steps[i][2]) { mark(i, true) }
+        case "openRest":
+            for (i, s) in steps.enumerated() where !done.contains(s[0]) && !s[2].isEmpty { if openStep(s[2]) { mark(i, true) } }
+        case "skip":
+            prefs.set(Array(Array(Set(seqSkipped(k) + [App.dayF.string(from: Date())])).sorted().suffix(90)), forKey: "seq.skipped.\(k)")
+            hideBubble(); say(k == "launch" ? "Skipped for today. Your streaks are safe." : "Skipped for today. Go home."); return
+        case "edit": showSequence(k, editing: true); return
+        case "cancelEdit": showSequence(k); return
+        case "save":
+            let new = (body["steps"] as? [[Any]] ?? []).prefix(12).map { r in (0..<3).map { r.indices.contains($0) ? String(describing: r[$0]).prefix(300).description : "" } }
+            prefs.set(Array(new), forKey: "seq.steps.\(k)")
+            if !seqOn(k) { prefs.set(true, forKey: "seq.on.\(k)") }
+            showSequence(k); return
+        default: return
+        }
+        let wasDone = !steps.isEmpty && steps.allSatisfy { seqDoneToday(k).contains($0[0]) }
+        setSeqDone(k, done)
+        let allDone = !steps.isEmpty && steps.allSatisfy { done.contains($0[0]) }
+        if allDone && !wasDone {
+            js(k == "launch" ? "desk.hold('flag', 8000)" : "desk.hold('done', 6000)")
+            hideBubble()
+            say(k == "launch" ? "Launch sequence complete. Go get 'em." : "Closing sequence complete. You're off the clock.")
+        } else { showSequence(k) }
+    }
+    func seqItems() -> [NSMenuItem] {
+        let f = DateFormatter(); f.timeStyle = .short
+        let at = Calendar.current.date(bySettingHour: closeAt / 60, minute: closeAt % 60, second: 0, of: Date()) ?? Date()
+        var times: [NSMenuItem] = []
+        for m in [15 * 60 + 30, 16 * 60, 16 * 60 + 30, 17 * 60, 17 * 60 + 30, 18 * 60] {
+            let d = Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
+            times.append(item(f.string(from: d), #selector(pickCloseAt(_:)), on: closeAt == m, rep: m))
+        }
+        return [item("Launch Sequence (Each Morning)", #selector(toggleSeq(_:)), on: seqOn("launch"), rep: "launch"),
+                item("Closing Sequence (at \(f.string(from: at)))", #selector(toggleSeq(_:)), on: seqOn("close"), rep: "close"),
+                .separator(),
+                item("Show Launch Sequence", #selector(showSeqNow(_:)), rep: "launch"),
+                item("Show Closing Sequence", #selector(showSeqNow(_:)), rep: "close"),
+                item("Edit Launch Steps…", #selector(editSeq(_:)), rep: "launch"),
+                item("Edit Closing Steps…", #selector(editSeq(_:)), rep: "close"),
+                .separator(),
+                sub("Closing Time", times),
+                item("Weekdays Only", #selector(toggleSeqDays), on: !seqEveryDay)]
+    }
+    @objc func toggleSeq(_ s: NSMenuItem) {
+        guard let k = s.representedObject as? String else { return }
+        prefs.set(!seqOn(k), forKey: "seq.on.\(k)")
+        if seqOn(k) { showSequence(k) } else { say("Off.") }
+    }
+    @objc func showSeqNow(_ s: NSMenuItem) { if let k = s.representedObject as? String { showSequence(k) } }
+    @objc func editSeq(_ s: NSMenuItem) { if let k = s.representedObject as? String { showSequence(k, editing: true) } }
+    @objc func pickCloseAt(_ s: NSMenuItem) { if let m = s.representedObject as? Int { prefs.set(m, forKey: "seq.closeAt") } }
+    @objc func toggleSeqDays() { prefs.set(!seqEveryDay, forKey: "seq.everyDay") }
 
     // MARK: command bar (the quick-capture box, which also does things)
 
@@ -4294,7 +4453,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     /// Weekdays, once, the first time you're at the Mac between wrapHour and three hours later.
     func checkWrap() {
         guard bubble != nil, wrapHour > 0, ready, !hiddenByUser, !asker.busy, bubbleMode != "welcome", prefs.bool(forKey: "welcomed"),
-              bubbleMode != "chat" || !bubble.isVisible else { return }
+              (bubbleMode != "chat" && bubbleMode != "seq") || !bubble.isVisible else { return }
         let now = Date(), cal = Calendar.current
         let hour = cal.component(.hour, from: now), weekday = cal.component(.weekday, from: now)
         guard hour >= wrapHour, hour < wrapHour + 3, weekday != 1, weekday != 7, App.idleSeconds() < 120 else { return }
@@ -4620,6 +4779,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         }
         if let on = body["readFiles"] as? Bool { asker.readFiles = on }
         if let path = body["reveal"] as? String { reveal(path) }
+        if body["seq"] != nil { seqMessage(body) }
         if let c = body["cmd"] as? String, bubbleMode == "cmd" {
             let text = body["text"] as? String ?? ""
             if c == "preview" { bubbleJS("bubble.cmdPreview(\(jsonLiteral(cmdPreview(text))))") }
