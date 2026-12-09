@@ -444,9 +444,11 @@ around the workday. No Claude involved.
   morning check-in, he shows the launch sequence. Closing Sequence: once they're still at the Mac at closing
   time (Closing Time: 3:30 to 6 PM, default 5 PM). Weekdays Only is on by default; turn it off for every day.
   Both are off until turned on; turning one on shows it.
-- Each step has a title, an optional note and, optionally, something to open: an app name, a folder
-  (downloads, documents…), a web address (monday.com) or a file path, the same things the Command Bar
-  opens. Its Open button opens it and ticks the step; the box ticks or unticks by hand. Open the Rest opens
+- Each step has a title, an optional note and, optionally, something to open: an app name (Outlook,
+  Teams, Slack: part of the name is enough), a folder (downloads, documents…), a web address (monday.com or
+  a full https:// link to a board), a file path, or an app link such as msteams://, ms-outlook://, slack://
+  or notion:// for an app that's installed. A step with something to open shows its title as a link and an
+  Open button; either opens it and ticks the step. The box ticks or unticks by hand. Open the Rest opens
   everything still unticked. Skip today puts it away without breaking streaks.
 - Streaks: a ticked step shows how many scheduled days in a row it's been done ("4 days"); skipped days and
   days off don't break it.

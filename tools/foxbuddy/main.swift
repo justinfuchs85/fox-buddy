@@ -2503,7 +2503,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         if let c = openCommand(t) ?? openCommand("open " + t) { c.run(); return true }
         let path = (t as NSString).expandingTildeInPath
         if FileManager.default.fileExists(atPath: path) { NSWorkspace.shared.open(URL(fileURLWithPath: path)); return true }
-        if let u = URL(string: t), let s = u.scheme, ["https", "http"].contains(s.lowercased()) { NSWorkspace.shared.open(u); return true }
+        if let u = URL(string: t), let s = u.scheme?.lowercased() {
+            // web links, and app links like msteams://, ms-outlook://, slack:// or notion:// when an app handles them
+            if ["https", "http"].contains(s) || (!["file", "javascript", "data"].contains(s) && NSWorkspace.shared.urlForApplication(toOpen: u) != nil) {
+                NSWorkspace.shared.open(u); return true
+            }
+        }
         say("I couldn't find \(t.prefix(60)) to open. Edit the step to fix it.")
         return false
     }
