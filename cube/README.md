@@ -71,6 +71,25 @@ On an older Fox Buddy, or with Just the Fox (no helper), run the link yourself a
 python3 cube/cube_link.py
 ```
 
+## 4. Wi-Fi (optional): no cable to the Mac
+
+The cube can talk to Fox Buddy over Wi-Fi instead, so it only needs power (any USB charger) and can sit
+anywhere. It needs Fox Buddy 1.1.18 or later.
+
+1. Plug it into the Mac. (The first time, this also pairs it: the cube gives Fox Buddy a secret token, and
+   over Wi-Fi it only listens to a Mac that has it.)
+2. Right-click the fox › **Fox Cube › Add a Wi-Fi Network…** and type the network's name and password.
+   It remembers up to four (home, your phone's hotspot…) and joins whichever it can see.
+3. Unplug it from the Mac and plug it into a charger. Within about 15 seconds the menu says **On Wi-Fi**.
+
+Good to know:
+- **2.4 GHz only.** For an iPhone hotspot, turn on **Maximize Compatibility** (Settings › Personal Hotspot).
+- The Mac has to be on the same network. Office Wi-Fi often stops devices from seeing each other, so a
+  phone hotspot is the reliable option at work.
+- The password goes to the cube over the cable and is stored only on the cube. **Forget Its Wi-Fi
+  Networks** wipes them.
+- On the network it's `foxcube.local`, port 4211. Network setup and the token are USB-only.
+
 ## If something looks off
 
 - **The screen stays dark.** Check the backlight pin: `PIN_LCD_BL` near the top of `fox_cube.ino` is 20;
@@ -101,4 +120,4 @@ boombox, hop, printdone, printfail. Clips: the 14 gags (`tap_pounce` … `tap_du
 ## Next steps
 
 - His usage colour (turning red near a limit), gags on a shake (the board has a motion sensor), the
-  lantern and coffee mug, and over Wi-Fi.
+  lantern and coffee mug, and program updates over Wi-Fi.

@@ -1653,14 +1653,71 @@ class Buddy:
                     "cube": getattr(getattr(self, "cube", None), "path", None),
                     "cube_settings": dict(getattr(getattr(self, "cube", None), "settings", None) or {}) or None,
                     "cube_enabled": getattr(getattr(self, "cube", None), "enabled", True),
+                    "cube_via": getattr(getattr(self, "cube", None), "via", None),
+                    "cube_wifi": getattr(getattr(self, "cube", None), "wifi", None),
                     "slack": {"letters": {v.get("from"): int(now - v["since"]) for v in self.letters_locked(now).values()},
                               "watch": getattr(getattr(self, "slack", None), "status", None)},
                     "sessions": {(k if k.startswith(("app:", "web:")) else k[:8]): {"state": v["state"], "age_s": int(now - v["t"]), "cwd": v["cwd"],
                                                                           "account": v.get("account", PERSONAL)} for k, v in self.sessions.items()}}
 
 
+CUBE_FILE = os.path.join(HOME, "cube.json")     # {"token": ...}: the Fox Cube's pairing token, learned over USB
+
+
+def cube_token():
+    try:
+        with open(CUBE_FILE) as f: t = json.load(f).get("token", "")
+        return t if re.fullmatch(r"[0-9a-f]{32}", t or "") else None
+    except Exception:
+        return None
+
+
+def save_cube_token(t):
+    if not re.fullmatch(r"[0-9a-f]{32}", t) or t == cube_token(): return
+    fd = os.open(CUBE_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f: json.dump({"token": t}, f)
+    log.info("fox cube paired (token saved for Wi-Fi)")
+
+
+class CubeNet:
+    """The Fox Cube over Wi-Fi: TCP to foxcube.local:4211, starting with "auth <token>"."""
+    kind = "wifi"
+    HOST, PORT = "foxcube.local", 4211
+
+    def __init__(self, token, host=None, port=None):
+        import socket
+        addr = socket.getaddrinfo(host or self.HOST, port or self.PORT, socket.AF_INET, socket.SOCK_STREAM)[0][4]
+        self.sock = socket.create_connection(addr, timeout=3)
+        self.sock.setblocking(False)
+        self.path, self.buf = f"Wi-Fi ({addr[0]})", b""
+        self.write("auth " + token)
+
+    def write(self, line):
+        self.sock.settimeout(3)
+        try: self.sock.sendall((line + "\n").encode())
+        finally: self.sock.setblocking(False)
+
+    def lines(self, wait=0.0):
+        import select
+        r, _, _ = select.select([self.sock], [], [], wait)
+        if r:
+            data = self.sock.recv(4096)
+            if not data: raise OSError("hung up")
+            self.buf += data
+        out = []
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            out.append(line.decode(errors="replace").strip())
+        return out
+
+    def close(self):
+        try: self.sock.close()
+        except OSError: pass
+
+
 class CubePort:
     """A raw 115200-baud USB serial port without pyserial (the app runs this on macOS's own Python)."""
+    kind = "usb"
 
     def __init__(self, path):
         import termios
@@ -1708,7 +1765,11 @@ class Cube:
     to show: while Fox Buddy's app is running it says (POST /cube "s <mood>" / "e <clip>": exactly what the
     desktop fox plays, re-sent every 30 seconds); otherwise the bridge's own mood. POST /cube also passes
     on settings (cube/cube_link.py --orient and --nudge, and the app's Fox Cube menu).
-    config.json "cube": false (Fox Cube > Use the Cube, in the fox's menu) lets go of it and stops looking."""
+    config.json "cube": false (Fox Cube > Use the Cube, in the fox's menu) lets go of it and stops looking.
+
+    Wi-Fi: plugged in over USB, the cube hands over its pairing token (saved in cube.json). After that, when
+    it isn't plugged in, the bridge looks for foxcube.local every 15 seconds and talks to it over the network.
+    If it's plugged in while on Wi-Fi, USB takes over (setting up Wi-Fi networks only works over USB)."""
 
     PATTERNS = ("/dev/cu.usbmodem*", "/dev/cu.wchusbserial*")
 
@@ -1718,12 +1779,18 @@ class Cube:
         self.enabled, self.checked = True, 0.0
         self.settings = {}       # what the cube last said about itself: rotation, mirror, nudge, brightness, frames
         self.app_at = 0.0        # when the app last said what to show
+        self.wifi = None         # the cube's Wi-Fi: {"state": "on"/"searching"/"off", "saved": n, "ip", "ssid"}
+        self.next_net = 0.0
         if start:
             threading.Thread(target=self._run, daemon=True).start()
 
     @property
     def path(self):
         return self.port.path if self.port else None
+
+    @property
+    def via(self):
+        return self.port.kind if self.port else None
 
     def send(self, line):
         with self.lock:
@@ -1734,20 +1801,34 @@ class Cube:
     APP_FOR = 75                 # seconds the app's word counts for (it repeats the mood every 30)
 
     def from_app(self, line):
-        """A line from POST /cube. Showing something ("s"/"e") means the app is driving for a while."""
+        """A line from POST /cube. Showing something ("s"/"e") means the app is driving for a while.
+        Wi-Fi setup only goes over USB (the cube refuses it over the network anyway)."""
+        if line.startswith("wifi ") and self.via != "usb": return False
         if line[:2] in ("s ", "e "): self.app_at = time.time()
         return self.send(line)
 
     def _drop(self):
         if self.port:
             log.info("fox cube on %s gone", self.port.path); self.port.close()
-        self.port, self.sent, self.settings = None, None, {}
+        self.port, self.sent, self.settings, self.wifi = None, None, {}, None
 
     def heard(self, line):
         """Keeps track of the cube's settings from what it says: "fox cube ready <rot> <mirror> <nx> <ny> <bri>"
         (older firmware says just "fox cube ready"), and the replies to orient, nudge and b. Returns True when
         the line says it (re)started."""
         w = line.split()
+        if w[:1] == ["token"] and len(w) == 2:
+            if self.via == "usb": save_cube_token(w[1])
+            return False
+        if w[:1] == ["wifi"] and len(w) >= 3 and w[1] in ("on", "searching", "off", "saved") and w[2].isdigit():
+            if w[1] == "saved": self.wifi = {**(self.wifi or {"state": "searching"}), "saved": int(w[2])}
+            else:
+                self.wifi = {"state": w[1], "saved": int(w[2])}
+                if w[1] == "on" and len(w) >= 5:
+                    try: self.wifi.update(ip=w[3], ssid=bytes.fromhex(w[4]).decode(errors="replace"))
+                    except ValueError: pass
+            if w[1] == "off" or (w[1] == "saved" and w[2] == "0"): self.wifi = {"state": "off", "saved": 0}
+            return False
         nums = [int(x) for x in w if re.fullmatch(r"-?\d{1,6}", x)]
         if line.startswith("fox cube ready"):
             if len(nums) == 5:
@@ -1765,17 +1846,36 @@ class Cube:
             if self.skip.get(path, 0) > now: continue
             try: p = CubePort(path)
             except OSError: continue
-            found, deadline, asked = False, now + 3.5, 0.0
-            try:
-                while time.time() < deadline and not found:
-                    if time.time() - asked > 1: p.write("?"); asked = time.time()
-                    ready = [l.strip() for l in p.lines(0.2) if "fox cube ready" in l]
-                    if ready: found = True; self.heard(ready[-1][ready[-1].index("fox cube ready"):])
-            except OSError: pass
-            if found:
-                log.info("fox cube on %s", path); return p
+            if self._hello(p, now + 3.5):
+                log.info("fox cube on %s", path)
+                try: p.write("token")                     # for Wi-Fi later: the reply is saved in cube.json
+                except OSError: pass
+                return p
             p.close(); self.skip[path] = now + 300          # not a cube (or not answering): leave it be for a while
         return None
+
+    def _hello(self, p, deadline, ask=True):
+        """Waits for "fox cube ready" (asking with "?" each second); the lines after it are read too."""
+        found, asked = False, 0.0
+        try:
+            while time.time() < deadline and not found:
+                if ask and time.time() - asked > 1: p.write("?"); asked = time.time()
+                for l in p.lines(0.2):
+                    if "fox cube ready" in l: found = True; l = l[l.index("fox cube ready"):]
+                    if found: self.heard(l.strip())
+        except OSError: pass
+        return found
+
+    def _find_net(self, now):
+        """The cube on Wi-Fi, if it's paired and can be found (every 15 seconds at most)."""
+        token = cube_token()
+        if not token or now < self.next_net: return None
+        self.next_net = now + 15
+        try: p = CubeNet(token)
+        except OSError: return None                       # not on this network (or not on at all)
+        if self._hello(p, time.time() + 3, ask=False):
+            log.info("fox cube on %s", p.path); return p
+        p.close(); return None
 
     def _run(self):
         while True:
@@ -1789,11 +1889,19 @@ class Cube:
         if not self.enabled:
             with self.lock: self._drop()
             return
+        if self.via == "wifi" and now >= self.next_scan:          # plugged in while on Wi-Fi: USB takes over
+            self.next_scan = now + 5
+            if any(self.skip.get(p, 0) <= now for pat in self.PATTERNS for p in glob.glob(pat)):
+                wifi_port = self.port
+                p = self._find()
+                if p:
+                    with self.lock: wifi_port.close(); self.port, self.sent, self.beat = p, None, 0.0
+                    log.info("fox cube plugged in: USB instead of Wi-Fi")
         if not self.port:
             if now < self.next_scan: return
             self.next_scan = now + 5
-            self.settings = {}
-            p = self._find()
+            self.settings, self.wifi = {}, None
+            p = self._find() or self._find_net(now)
             with self.lock: self.port, self.sent, self.beat = p, None, 0.0
             if not p: return
         if now - self.app_at < self.APP_FOR:
@@ -2491,8 +2599,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if key: buddy.focus_tab = (key, time.time())
             except Exception as e: log.info("bad jump: %s", e)
         elif self.path == "/cube":                # cube/cube_link.py --orient / --nudge: a raw line for the Fox Cube
-            line = body.decode(errors="replace").strip()[:80]
-            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s", "e") and getattr(buddy, "cube", None) is not None and buddy.cube.from_app(line)
+            line = body.decode(errors="replace").strip()[:300].replace("\n", " ")
+            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s", "e", "wifi") and getattr(buddy, "cube", None) is not None and buddy.cube.from_app(line)
             self._reply(204 if ok else 409)
         elif self.path == "/usage":               # from tools/statusline.sh (status line JSON)
             self._reply(204)

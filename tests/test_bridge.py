@@ -782,7 +782,7 @@ class FocusAcrossAccounts(unittest.TestCase):
 class FoxCube(BridgeTest):
     """The cube follows the mood, and "cube": false in config.json (the fox's Use the Cube switch) lets go of it."""
     class Port:
-        path = "/dev/cu.usbmodemTEST"
+        path, kind = "/dev/cu.usbmodemTEST", "usb"
         def __init__(self): self.out, self.closed = [], False
         def write(self, line): self.out.append(line)
         def lines(self, wait): return []
@@ -826,6 +826,30 @@ class FoxCube(BridgeTest):
         self.cube.heard("frames 1205")
         self.assertEqual(self.cube.settings["frames"], 1205)
 
+    def test_pairing_token_is_only_taken_over_usb(self):
+        self.cube.step(self.clock())
+        self.cube.heard("token " + "ab" * 16)
+        self.assertEqual(bridge.cube_token(), "ab" * 16)
+        self.assertEqual(oct(os.stat(bridge.CUBE_FILE).st_mode & 0o777), "0o600")
+        self.port.kind = "wifi"
+        self.cube.heard("token " + "cd" * 16)                          # never from the network
+        self.assertEqual(bridge.cube_token(), "ab" * 16)
+
+    def test_wifi_state(self):
+        self.cube.heard("wifi on 2 172.20.10.3 " + "Justin's iPhone".encode().hex())
+        self.assertEqual(self.cube.wifi, {"state": "on", "saved": 2, "ip": "172.20.10.3", "ssid": "Justin's iPhone"})
+        self.cube.heard("wifi searching 2"); self.assertEqual(self.cube.wifi, {"state": "searching", "saved": 2})
+        self.cube.heard("wifi saved 3"); self.assertEqual(self.cube.wifi["saved"], 3)
+        self.cube.heard("wifi saved 0"); self.assertEqual(self.cube.wifi, {"state": "off", "saved": 0})
+        self.assertNotIn("172.20.10.3", self.cube.settings.values())
+
+    def test_wifi_setup_only_over_usb(self):
+        self.cube.step(self.clock())
+        self.assertTrue(self.cube.from_app("wifi clear"))
+        self.port.kind = "wifi"
+        self.assertFalse(self.cube.from_app("wifi clear"))
+        self.assertTrue(self.cube.from_app("s idle"))
+
     def test_keeps_track_of_its_settings(self):
         self.assertTrue(self.cube.heard("fox cube ready 2 1 -4 3 75"))
         self.assertEqual(self.cube.settings, {"rotation": 2, "mirror": 1, "nudge_x": -4, "nudge_y": 3, "brightness": 75})
@@ -834,6 +858,41 @@ class FoxCube(BridgeTest):
         self.assertEqual(self.cube.settings, {"rotation": 0, "mirror": 0, "nudge_x": 5, "nudge_y": -2, "brightness": 40})
         self.assertTrue(self.cube.heard("fox cube ready"))             # older firmware: settings not known, kept as they were
         self.assertEqual(self.cube.settings["brightness"], 40)
+
+
+class CubeOverWifi(unittest.TestCase):
+    """CubeNet against a pretend cube on a local socket: it must say the token first."""
+    def serve(self, token):
+        import socket, threading
+        srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1); self.addCleanup(srv.close)
+        self.heard = []
+        def run():
+            c, _ = srv.accept(); f = c.makefile("rw")
+            first = f.readline().strip(); self.heard.append(first)
+            if first != "auth " + token: c.close(); return
+            f.write("fox cube ready 0 0 0 0 100\nframes 1205\nwifi on 1 127.0.0.1 6869\n"); f.flush()
+            self.heard.append(f.readline().strip()); c.close()
+        threading.Thread(target=run, daemon=True).start()
+        return srv.getsockname()[1]
+
+    def test_connects_with_the_token(self):
+        port = self.serve("ab" * 16)
+        b = bridge.Buddy(dev=FakeDevice(), focus=FakeFocus(), sounds=FakeSounds(), start=False)
+        cube = bridge.Cube(b, start=False)
+        p = bridge.CubeNet("ab" * 16, host="127.0.0.1", port=port)
+        self.assertTrue(cube._hello(p, time.time() + 3, ask=False))
+        self.assertEqual(cube.settings["frames"], 1205)
+        self.assertEqual(cube.wifi["ssid"], "hi")
+        p.write("s idle"); time.sleep(0.2); p.close()
+        self.assertEqual(self.heard, ["auth " + "ab" * 16, "s idle"])
+
+    def test_wrong_token_gets_hung_up_on(self):
+        port = self.serve("ab" * 16)
+        b = bridge.Buddy(dev=FakeDevice(), focus=FakeFocus(), sounds=FakeSounds(), start=False)
+        cube = bridge.Cube(b, start=False)
+        p = bridge.CubeNet("cd" * 16, host="127.0.0.1", port=port)
+        self.assertFalse(cube._hello(p, time.time() + 1, ask=False))
+        p.close()
 
 
 if __name__ == "__main__":

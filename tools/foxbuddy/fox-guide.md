@@ -511,6 +511,19 @@ it: bash cube/flash.sh frames.
   - Brightness 25%, 50%, 75% or 100% sets the daytime brightness; at night he dims to a quarter of it,
     and when the Mac is asleep or unplugged, to 40% of it.
   - How to Make a Fox Cube… opens cube/README.md on GitHub (parts, Arduino setup, flashing).
+  - Wi-Fi: the cube can also work without the USB cable (it still needs power, from any USB charger).
+    The Wi-Fi line says what it's doing: On (a network), Looking for its networks, Not Set Up, or Needs
+    Newer Cube Firmware (reflash it).
+    - Add a Wi-Fi Network… (only while it's plugged into the Mac): the network's name and password. The
+      password goes to the cube over the cable and is kept only on the cube, never by Fox Buddy. It
+      remembers up to four networks and joins whichever it can see. 2.4 GHz only: for an iPhone hotspot,
+      turn on Maximize Compatibility in Settings › Personal Hotspot.
+    - Forget Its Wi-Fi Networks: wipes them; it's USB only again.
+    - Pairing is automatic: the first time it's plugged in with Wi-Fi firmware, it gives Fox Buddy a secret
+      token (kept in ~/.desk-buddy/cube.json), and over Wi-Fi it only listens to a Mac that knows it.
+    - Unplugged from the Mac, Fox Buddy looks for it as foxcube.local every 15 seconds; the Mac has to be on
+      the same network (a phone hotspot works; office Wi-Fi often keeps devices apart, so it may not). The
+      top line then says On Wi-Fi. Plug it back in and USB takes over.
   - The settings need firmware from December 2026 or later; an older cube still turns and nudges, but
     the menu can't show how it's set, and brightness resets to full. Reflash to fix that.
 - python3 cube/cube_link.py --doctor checks the connection step by step; --orient and --nudge do the same

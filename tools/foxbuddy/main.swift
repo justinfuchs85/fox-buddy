@@ -2404,7 +2404,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             "Countdowns: \(countdowns.isEmpty ? "none" : countdowns.map { "\($0[0]) on \($0[1])" }.joined(separator: ", "))",
             "Liveliness: \(calm ? "Calm" : "Lively"); Wander Around: \(on(wanderOn))",
             "Mac Housekeeping: \(on(housekeeping))",
-            "Fox Cube: \(!cubeEnabled ? "switched off" : cubePath.map { "plugged in (\($0))" } ?? "not plugged in")\(cubeSettings.isEmpty ? "" : "; turned \(cubeSettings["rotation", default: 0] * 90)°\(cubeSettings["mirror", default: 0] == 1 ? ", mirrored" : ""), nudged \(cubeSettings["nudge_x", default: 0]),\(cubeSettings["nudge_y", default: 0]), brightness \(cubeSettings["brightness", default: 100])%")",
+            "Fox Cube: \(!cubeEnabled ? "switched off" : cubePath.map { "connected (\($0))" } ?? "not connected"); Wi-Fi: \(cubeWifiText())\(cubeSettings.isEmpty ? "" : "; turned \(cubeSettings["rotation", default: 0] * 90)°\(cubeSettings["mirror", default: 0] == 1 ? ", mirrored" : ""), nudged \(cubeSettings["nudge_x", default: 0]),\(cubeSettings["nudge_y", default: 0]), brightness \(cubeSettings["brightness", default: 100])%")",
             "Just for Fun: Jam Along to Music \(on(jamAlong)), Friday at 5 Celebration \(on(celebrations)), Birthdays from Contacts \(on(birthdays))",
             "Focus Timer: sessions of \(focusMinutes) minutes\(focusing ? ", one going now" : ""); \(focusToday().0) finished today",
             "Site Checks: \(watchSites.isEmpty ? "no sites" : watchSites.compactMap { URL(string: $0)?.host }.joined(separator: ", "))",
@@ -3668,6 +3668,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     var cubeSettings: [String: Int] = [:]
     var cubeChecked = false
     var cubeFrames: Int? = nil                // how many animation frames the cube has (0: none yet; nil: older firmware)
+    var cubeVia: String? = nil                // "usb" or "wifi"
+    var cubeWifi: [String: Any]? = nil        // the cube's Wi-Fi: state (on/searching/off), saved, ssid; nil: older firmware
 
     var cubeEnabled: Bool {
         get {
@@ -3696,6 +3698,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                 if self.cubeChecked, was == nil, self.cubePath != nil { self.say("Found my cube. I'm on two screens now.") }
                 self.cubeChecked = true
                 self.cubeFrames = (j?["cube_settings"] as? [String: Any])?["frames"] as? Int
+                self.cubeVia = j?["cube_via"] as? String
+                self.cubeWifi = j?["cube_wifi"] as? [String: Any]
                 if !self.cubeMoodLine.isEmpty { self.cubeShow(self.cubeMoodLine) }       // still here, still showing this
             }
         }.resume()
@@ -3731,7 +3735,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         checkCube()
         let on = cubeEnabled, there = on && cubePath != nil
         let status = !on ? "Switched Off" : cubePath == nil ? (bridgeConnected ? "Not Plugged In" : "Needs the Bridge Running")
-            : cubeFrames == 0 ? "Plugged In, No Animations Yet" : "Plugged In"
+            : cubeFrames == 0 ? "Connected, No Animations Yet" : cubeVia == "wifi" ? "On Wi-Fi" : "Plugged In"
         let rot = cubeSettings["rotation", default: 0], mirror = cubeSettings["mirror", default: 0] == 1
         let bri = cubeSettings["brightness"]
         var items = [item("Cube: \(status)", nil),
@@ -3745,8 +3749,52 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         items.append(.separator())
         items += [25, 50, 75, 100].map { level in item("Brightness \(level)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { abs($0 - level) < 13 } ?? false, rep: level) }
         items.append(.separator())
+        items.append(item("Wi-Fi: \(cubeWifiText())", nil))
+        let usb = there && cubeVia == "usb" && cubeWifi != nil         // setting up Wi-Fi goes over USB
+        items.append(item("Add a Wi-Fi Network…", usb ? #selector(cubeAddWifi) : nil))
+        items.append(item("Forget Its Wi-Fi Networks", usb && (cubeWifi?["saved"] as? Int ?? 0) > 0 ? #selector(cubeForgetWifi) : nil))
+        items.append(.separator())
         items.append(item("How to Make a Fox Cube…", #selector(cubeGuide)))
         return items
+    }
+
+    func cubeWifiText() -> String {
+        guard cubeEnabled, cubePath != nil else { return "—" }
+        guard let w = cubeWifi else { return "Needs Newer Cube Firmware" }
+        let saved = w["saved"] as? Int ?? 0
+        switch w["state"] as? String {
+        case "on": return "On \(w["ssid"] as? String ?? "a Network")"
+        case "searching": return "Looking for \(saved == 1 ? "Its Network" : "Its \(saved) Networks")"
+        default: return cubeVia == "usb" ? "Not Set Up" : "Not Set Up (Plug It In to Add a Network)"
+        }
+    }
+    static func hex(_ s: String) -> String { s.utf8.map { String(format: "%02x", $0) }.joined() }
+
+    /// Gives the cube a Wi-Fi network to join (it remembers four, and joins whichever it can see). Over USB only:
+    /// the password goes to the cube and stays there; Fox Buddy doesn't keep it.
+    @objc func cubeAddWifi() {
+        let a = NSAlert()
+        a.messageText = "Which Wi-Fi network should the cube join?"
+        a.informativeText = "It only works on 2.4 GHz. For an iPhone hotspot, turn on Maximize Compatibility (Settings › Personal Hotspot). The password goes to the cube over the USB cable and is kept only on the cube. It remembers up to four networks and joins whichever it can see; your Mac needs to be on the same one."
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 56))
+        let name = NSTextField(frame: NSRect(x: 0, y: 32, width: 300, height: 24))
+        let pass = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        name.placeholderString = "Network name, exactly as it's spelled"; pass.placeholderString = "Password"
+        box.addSubview(name); box.addSubview(pass); name.nextKeyView = pass
+        a.accessoryView = box; a.addButton(withTitle: "Add Network"); a.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        a.window.initialFirstResponder = name
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let ssid = name.stringValue, pw = pass.stringValue
+        guard !ssid.isEmpty, ssid.utf8.count <= 32, pw.isEmpty || (8...63).contains(pw.utf8.count) else {
+            say("That doesn't look right: a network name is up to 32 characters, and a password 8 to 63 (or none). Try again from Fox Cube in my menu."); return
+        }
+        cubeSend("wifi add \(App.hex(ssid)) \(App.hex(pw))")
+        say("Sent. The cube will join \(ssid) when it sees it. Unplug it and it'll find your Mac over Wi-Fi when you're both on that network.")
+    }
+    @objc func cubeForgetWifi() {
+        cubeSend("wifi clear")
+        say("The cube's forgotten its Wi-Fi networks. It's USB only now.")
     }
 
     @objc func toggleCube() {
