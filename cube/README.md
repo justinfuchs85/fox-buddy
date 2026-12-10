@@ -1,0 +1,81 @@
+# Fox Cube
+
+Narmeset on a little desk display: a **Waveshare ESP32-S3-LCD-1.3** (240 × 240), ideally in its prism
+cube, plugged into the Mac with USB. He plays the same moods as on your desktop, at 24 frames a second.
+
+```
+Fox Buddy's bridge ──(his mood)──> cube_link.py on the Mac ──(USB)──> the cube
+```
+
+What's here:
+
+| File | What it is |
+|---|---|
+| `fox_cube/fox_cube.ino` | The cube's program (Arduino). |
+| `fox_cube/frames.h` | His moods as pictures, made by `make_frames.py`. Already made: you don't need to run it. |
+| `fox_cube/partitions.csv` | Gives the program room for the pictures (about 4 MB). |
+| `cube_link.py` | Runs on the Mac: tells the cube his mood. |
+| `make_frames.py`, `export.html` | Redraw `frames.h` after changing his drawings. |
+
+## 1. Set up the Arduino IDE (once)
+
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) (version 2).
+2. **Settings › Additional boards manager URLs**: add
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. **Boards Manager**: install **esp32 by Espressif Systems**.
+4. **Library Manager**: install **GFX Library for Arduino** (by Moon On Our Nation) and **JPEGDEC** (by Larry Bank).
+
+## 2. Put the program on the cube
+
+1. Plug the cube into the Mac with a USB-C **data** cable (some cables only charge).
+2. Open `cube/fox_cube/fox_cube.ino` in the Arduino IDE.
+3. In the **Tools** menu:
+   - Board: **ESP32S3 Dev Module**
+   - Port: the one that looks like `/dev/cu.usbmodem…`
+   - USB CDC On Boot: **Enabled**
+   - Flash Size: **16MB (128Mb)**
+   - PSRAM: **OPI PSRAM** (not required, harmless)
+4. Click **Upload** (the → button). Compiling takes a minute or two; the pictures are big.
+
+He should appear and wake up. With nothing telling him otherwise, he settles into a dimmer idle after a minute.
+
+If uploading says it can't find the board: hold the **BOOT** button, tap **RESET**, let go of BOOT, then
+Upload again.
+
+## 3. Connect him to Fox Buddy
+
+In Terminal, from the fox-buddy folder:
+
+```
+python3 cube/cube_link.py
+```
+
+Leave that window open. It finds the cube by itself and prints each mood as it sends it. Start a Claude Code
+session and the cube should follow along: working, needs you, done.
+
+## If something looks off
+
+- **The screen stays dark.** Check the backlight pin: `PIN_LCD_BL` near the top of `fox_cube.ino` is 20;
+  some board revisions use 4.
+- **Colours look wrong** (blue fox, or a negative). Change `true /* IPS */` to `false` in the line that
+  starts `Arduino_GFX *gfx`.
+- **He's back to front** in the prism. Run `python3 cube/make_frames.py --mirror` (it needs Pillow and
+  Playwright: see the top of that file), then upload again.
+- **He's shifted or cut off.** Try a different rotation (the `0 /* rotation */` number: 0 to 3).
+- **"Sketch too big"** when uploading. Check Flash Size is 16MB. If it still complains, set `FPS = 12` in
+  `make_frames.py` and run it: half the pictures, half the size.
+
+## What it understands
+
+`cube_link.py` sends one line at a time: `s <mood>` (his mood), `h <seconds>` (a heartbeat; with none for
+a minute he goes back to idle, dimmed), `b <0-100>` (brightness). You can try them by hand in the Arduino
+IDE's **Serial Monitor** (115200 baud, "Newline"): type `s done` and he celebrates.
+
+Moods with pictures: idle, working, alert, done, night (dimmed), awake, letter, flag. The bridge's other
+moods use the closest one.
+
+## Next steps
+
+- Fox Buddy itself drives the cube, so `cube_link.py` isn't needed.
+- His usage colour (turning red near a limit), gags on a shake (the board has a motion sensor), and
+  over Wi-Fi.

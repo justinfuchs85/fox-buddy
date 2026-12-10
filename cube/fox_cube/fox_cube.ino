@@ -1,0 +1,167 @@
+// Fox Cube: Narmeset on a Waveshare ESP32-S3-LCD-1.3 (240 x 240 ST7789, often in a prism cube).
+//
+// Plug it into the Mac with USB. cube/cube_link.py on the Mac reads his mood from Fox Buddy's bridge and
+// sends it here, one line at a time:
+//   s <mood>     show a mood (idle, working, alert, done, night, awake, letter, flag, and the bridge's others)
+//   h <seconds>  heartbeat (seconds since local midnight); with none for a minute he goes back to idle, dimmed
+//   b <0-100>    backlight brightness
+//   ?            answers "fox cube ready" (so the Mac knows it found the cube and not some other USB gadget)
+//
+// Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Enabled,
+// Flash Size: 16MB (128Mb), Partition Scheme: Custom (or anything: partitions.csv in this folder is used),
+// PSRAM: OPI PSRAM (not required). Libraries: "GFX Library for Arduino" (Arduino_GFX) and "JPEGDEC".
+// See cube/README.md for the whole walkthrough.
+
+#include <Arduino_GFX_Library.h>
+#include <JPEGDEC.h>
+#include <esp_heap_caps.h>
+#include "frames.h"
+
+// The board's wiring (from Waveshare's demo for the ESP32-S3-LCD-1.3). If the screen stays dark, check
+// the backlight pin first: some revisions of Waveshare's own examples say GPIO 4 instead of 20.
+#define PIN_LCD_SCK  40
+#define PIN_LCD_MOSI 41
+#define PIN_LCD_CS   39
+#define PIN_LCD_DC   38
+#define PIN_LCD_RST  42
+#define PIN_LCD_BL   20
+
+#define BRIGHT_DAY     100      // percent
+#define BRIGHT_NIGHT    25
+#define BRIGHT_OFFLINE  40
+#define OFFLINE_AFTER_MS 60000  // no word from the Mac for this long: he's on his own
+
+Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_LCD_DC, PIN_LCD_CS, PIN_LCD_SCK, PIN_LCD_MOSI, GFX_NOT_DEFINED);
+// 240 x 240 ST7789: an IPS panel (colours inverted), with the usual 80-row offset when it's turned upside down.
+Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_LCD_RST, 0 /* rotation */, true /* IPS */, 240, 240, 0, 0, 0, 80);
+
+JPEGDEC jpeg;
+static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to the screen in one go (no tearing)
+static uint8_t jpgBuf[48 * 1024];                 // one frame's JPEG, decoded from base64
+
+static int clipIndex = 0, wantClip = 0;
+static uint32_t clipStart = 0, lastHeard = 0;
+static int brightness = -1;
+static String line;
+
+// ---- backlight (Arduino-ESP32 core 3.x and 2.x name the PWM calls differently) ----
+static void setBacklight(int percent) {
+  percent = constrain(percent, 0, 100);
+  if (percent == brightness) return;
+  brightness = percent;
+  uint32_t duty = (uint32_t)percent * 255 / 100;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(PIN_LCD_BL, duty);
+#else
+  ledcWrite(0, duty);
+#endif
+}
+static void backlightBegin() {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcAttach(PIN_LCD_BL, 5000, 8);
+#else
+  ledcSetup(0, 5000, 8);
+  ledcAttachPin(PIN_LCD_BL, 0);
+#endif
+}
+
+// ---- moods ----
+static int clipFor(const String &mood) {
+  for (int i = 0; i < CLIP_COUNT; i++) if (mood == CLIPS[i].mood) return i;
+  // the bridge's moods that have no loop of their own here, mapped to the closest one
+  const char *alias[][2] = {
+    {"waiting", "alert"}, {"longhaul", "working"}, {"meeting", "alert"}, {"boombox", "done"},
+    {"hop", "awake"}, {"printdone", "done"}, {"printfail", "alert"},
+  };
+  for (auto &a : alias) if (mood == a[0]) return clipFor(a[1]);
+  return 0;                                         // idle
+}
+static bool isNight() { return strcmp(CLIPS[clipIndex].mood, "night") == 0; }
+
+// ---- drawing ----
+static int base64Decode(const char *in, uint32_t len, uint8_t *out, uint32_t cap) {
+  static int8_t table[256];
+  static bool ready = false;
+  if (!ready) {
+    memset(table, -1, sizeof table);
+    const char *abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (int i = 0; i < 64; i++) table[(uint8_t)abc[i]] = i;
+    ready = true;
+  }
+  uint32_t n = 0, acc = 0; int bits = 0;
+  for (uint32_t i = 0; i < len; i++) {
+    int8_t v = table[(uint8_t)in[i]];
+    if (v < 0) continue;                              // '=' padding
+    acc = (acc << 6) | v; bits += 6;
+    if (bits >= 8) { bits -= 8; if (n >= cap) return -1; out[n++] = (acc >> bits) & 0xFF; }
+  }
+  return n;
+}
+
+static int onBlock(JPEGDRAW *d) {                   // JPEGDEC hands over the picture a block at a time
+  for (int y = 0; y < d->iHeight; y++) {
+    int ty = d->y + y;
+    if (ty >= FRAME_SIZE) break;
+    memcpy(frameBuf + ty * FRAME_SIZE + d->x, d->pPixels + y * d->iWidth, min(d->iWidth, FRAME_SIZE - d->x) * 2);
+  }
+  return 1;
+}
+
+static void drawFrame(int f) {
+  const FrameRef &r = FRAMES[f];
+  int n = base64Decode(FRAMES_B64 + r.offset, r.length, jpgBuf, sizeof jpgBuf);
+  if (n <= 0) return;
+  if (jpeg.openRAM(jpgBuf, n, onBlock)) {
+    jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
+    jpeg.decode(0, 0, 0);
+    jpeg.close();
+    gfx->draw16bitRGBBitmap(0, 0, frameBuf, FRAME_SIZE, FRAME_SIZE);
+  }
+}
+
+// ---- the Mac ----
+static void handle(String cmd) {
+  cmd.trim();
+  if (!cmd.length()) return;
+  lastHeard = millis();
+  if (cmd == "?") { Serial.println("fox cube ready"); return; }
+  char k = cmd[0];
+  String arg = cmd.length() > 2 ? cmd.substring(2) : "";
+  arg.trim();
+  if (k == 's') wantClip = clipFor(arg);
+  else if (k == 'b') setBacklight(arg.toInt());
+  // 'h' (heartbeat) only needs to count as hearing from the Mac; anything else is ignored for now
+}
+
+void setup() {
+  Serial.begin(115200);
+  backlightBegin();
+  setBacklight(0);
+  gfx->begin(80000000);
+  gfx->fillScreen(0x0000);
+  frameBuf = (uint16_t *)heap_caps_malloc(FRAME_SIZE * FRAME_SIZE * 2, MALLOC_CAP_8BIT);
+  setBacklight(BRIGHT_DAY);
+  clipIndex = wantClip = clipFor("awake");          // he wakes up when he's plugged in
+  clipStart = millis();
+  Serial.println("fox cube ready");
+}
+
+void loop() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n') { handle(line); line = ""; }
+    else if (line.length() < 200) line += c;
+  }
+  uint32_t now = millis();
+  bool offline = lastHeard == 0 ? now > OFFLINE_AFTER_MS : now - lastHeard > OFFLINE_AFTER_MS;
+  if (offline) wantClip = clipFor("idle");
+  if (wantClip != clipIndex) { clipIndex = wantClip; clipStart = now; }
+  setBacklight(offline ? BRIGHT_OFFLINE : isNight() ? BRIGHT_NIGHT : BRIGHT_DAY);
+
+  // which frame belongs to this moment: by the clock, so a slow frame skips ahead instead of slowing him down
+  static int shown = -1;
+  const Clip &clip = CLIPS[clipIndex];
+  int f = clip.first + ((now - clipStart) * FRAME_FPS / 1000) % clip.count;
+  if (f != shown && frameBuf) { drawFrame(f); shown = f; }
+  delay(1);
+}

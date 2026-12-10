@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Fox Cube link: shows Fox Buddy's mood on the cube over USB.
+
+    python3 cube/cube_link.py
+
+Leave it running in a Terminal window. It asks Fox Buddy's bridge (http://127.0.0.1:47823/status) what
+mood he's in twice a second and sends any change to the cube, plus a heartbeat every 15 seconds so the
+cube knows the Mac is still there. It finds the cube by itself: of the USB serial devices plugged in, the
+one that answers "fox cube ready". Unplug it and plug it back in whenever you like.
+
+No extra installs: plain macOS Python, no pyserial.
+"""
+import glob, json, os, select, sys, termios, time, urllib.request
+
+STATUS = "http://127.0.0.1:47823/status"
+HEARTBEAT_EVERY = 15
+
+
+class Port:
+    """Just enough of a serial port: raw 115200 baud, read lines, write lines."""
+
+    def __init__(self, path):
+        self.path = path
+        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        a = termios.tcgetattr(self.fd)
+        a[0] = 0                                                   # iflag: raw
+        a[1] = 0                                                   # oflag: raw
+        a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL        # cflag: 8N1, ignore modem lines
+        a[3] = 0                                                   # lflag: no echo, no line editing
+        a[4] = a[5] = termios.B115200
+        termios.tcsetattr(self.fd, termios.TCSANOW, a)
+        self.buf = b""
+
+    def write(self, text):
+        os.write(self.fd, (text + "\n").encode())
+
+    def lines(self, wait=0.0):
+        r, _, _ = select.select([self.fd], [], [], wait)
+        if r:
+            data = os.read(self.fd, 1024)
+            if not data:
+                raise OSError("unplugged")
+            self.buf += data
+        out = []
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            out.append(line.decode(errors="replace").strip())
+        return out
+
+    def close(self):
+        try: os.close(self.fd)
+        except OSError: pass
+
+
+def find_cube():
+    for path in sorted(glob.glob("/dev/cu.usbmodem*")):
+        try:
+            p = Port(path)
+        except OSError:
+            continue
+        try:
+            p.write("?")
+            deadline = time.time() + 2
+            while time.time() < deadline:
+                if any("fox cube ready" in l for l in p.lines(0.2)):
+                    return p
+        except OSError:
+            pass
+        p.close()
+    return None
+
+
+def mood_now():
+    try:
+        with urllib.request.urlopen(STATUS, timeout=1) as r:
+            return json.load(r).get("mood") or "idle"
+    except Exception:
+        return None                                                # the bridge isn't running
+
+
+def main():
+    cube, sent, beat, said = None, None, 0.0, ""
+    def say(msg):
+        nonlocal said
+        if msg != said: print(time.strftime("%H:%M:%S"), msg, flush=True); said = msg
+    while True:
+        if cube is None:
+            cube = find_cube()
+            if cube is None:
+                say("Looking for the cube (plug it in with USB)…"); time.sleep(3); continue
+            say(f"Found the cube on {cube.path}."); sent, beat = None, 0.0
+        try:
+            mood = mood_now()
+            if mood is None:
+                say("Fox Buddy's bridge isn't answering. Is Fox Buddy running?")
+            elif mood != sent:
+                cube.write(f"s {mood}"); sent = mood; say(f"Mood: {mood}")
+            if time.time() - beat >= HEARTBEAT_EVERY:
+                lt = time.localtime()
+                cube.write(f"h {lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec}"); beat = time.time()
+            for line in cube.lines(0.5):
+                if line == "fox cube ready":                       # it restarted: tell it again
+                    sent = None
+        except OSError:
+            say("The cube was unplugged."); cube.close(); cube = None
+
+
+if __name__ == "__main__":
+    try: main()
+    except KeyboardInterrupt: sys.exit(0)
