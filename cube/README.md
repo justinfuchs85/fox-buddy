@@ -69,6 +69,8 @@ session and the cube should follow along: working, needs you, done.
   starts `Arduino_GFX *gfx`.
 - **He's upside down or back to front.** Run `python3 cube/cube_link.py --orient` (with the link stopped): it
   shows him each way round and the cube remembers the one you pick, so there's nothing to rebuild.
+- **He's off-centre.** Run `python3 cube/cube_link.py --nudge` (link stopped) and move him with the arrow
+  keys; Return saves it on the cube.
 - **"Text section exceeds available space"** or **"Sketch too big"**. Check Flash Size is **16MB** and
   Partition Scheme is **16M Flash (3MB APP/9.9MB FATFS)**.
 - **Smoother, at 24 frames a second** (like the Mac). Set `FPS = 24` in `make_frames.py` and run it; the

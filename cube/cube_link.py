@@ -195,7 +195,46 @@ def orient():
     print("None looked right, so it's back to the start. Tell Claude what you saw.")
 
 
+def nudge():
+    """python3 cube/cube_link.py --nudge: move him with the arrow keys until he's centred; the cube keeps it."""
+    import tty
+    p = find_cube()
+    if p is None:
+        print("Can't find the cube. Try  python3 cube/cube_link.py --doctor"); return
+    p.write("s idle")
+    dx = dy = 0
+    for a in sys.argv:
+        if a.startswith("--nudge="):
+            parts = a.split("=", 1)[1].split(",")
+            dx = int(parts[0]); dy = int(parts[1]) if len(parts) > 1 else 0
+            p.write(f"n {dx} {dy}"); print(f"Nudged to {dx}, {dy} and saved."); p.close(); return
+    print("Arrow keys move him 2 pixels (hold Shift for 8). Press Return when he's centred, q to put him back.")
+    fd, old = sys.stdin.fileno(), termios.tcgetattr(sys.stdin.fileno())
+    try:
+        tty.setcbreak(fd)
+        while True:
+            c = sys.stdin.read(1)
+            if c in ("\n", "\r"): break
+            if c == "q": dx = dy = 0; p.write("n 0 0"); break
+            if c == "\x1b":
+                seq = sys.stdin.read(2)
+                if seq == "[1":                               # Shift+arrow: ESC [ 1 ; 2 A
+                    seq = sys.stdin.read(3)[-1:]; step = 8
+                else:
+                    seq, step = seq[-1:], 2
+                dx += {"C": step, "D": -step}.get(seq, 0); dy += {"B": step, "A": -step}.get(seq, 0)
+                dx, dy = max(-60, min(60, dx)), max(-60, min(60, dy))
+                p.write(f"n {dx} {dy}")
+                print(f"\r  {dx:+d} right, {dy:+d} down   ", end="", flush=True)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+    print(f"\nSaved ({dx}, {dy}). The cube remembers it, even unplugged.")
+    p.close()
+
+
 if __name__ == "__main__":
+    if any(a.startswith("--nudge") for a in sys.argv):
+        nudge(); sys.exit(0)
     if "--orient" in sys.argv:
         orient(); sys.exit(0)
     if "--doctor" in sys.argv:

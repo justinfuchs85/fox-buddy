@@ -6,6 +6,7 @@
 //   h <seconds>  heartbeat (seconds since local midnight); with none for a minute he goes back to idle, dimmed
 //   b <0-100>    backlight brightness
 //   o <r> <m>    orientation: rotation 0-3 and mirror 0/1 (left-right), remembered across restarts
+//   n <dx> <dy>  nudge him by that many pixels (right and down are positive), remembered too
 //   ?            answers "fox cube ready" (so the Mac knows it found the cube and not some other USB gadget)
 //
 // Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Disabled (the USB-C port
@@ -50,6 +51,7 @@ Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_LCD_RST, 0 /* rotation */, true /
 Preferences prefs;
 static int rotation = 0;
 static bool mirrorX = false;
+static int nudgeX = 0, nudgeY = 0;
 
 JPEGDEC jpeg;
 static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to the screen in one go (no tearing)
@@ -141,7 +143,7 @@ static void drawFrame(int f) {
     jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
     jpeg.decode(0, 0, 0);
     jpeg.close();
-    gfx->draw16bitRGBBitmap(0, 0, frameBuf, FRAME_SIZE, FRAME_SIZE);
+    gfx->draw16bitRGBBitmap(nudgeX, nudgeY, frameBuf, FRAME_SIZE, FRAME_SIZE);
   }
 }
 
@@ -160,6 +162,13 @@ static void handle(String cmd) {
     applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
     clipStart = millis(); forceRedraw = true;
     LINK.printf("orientation %d %d\n", rotation, mirrorX ? 1 : 0);
+  } else if (k == 'n') {
+    int sp = arg.indexOf(' ');
+    nudgeX = constrain(arg.toInt(), -60, 60);
+    nudgeY = sp > 0 ? constrain(arg.substring(sp + 1).toInt(), -60, 60) : 0;
+    prefs.putInt("nx", nudgeX); prefs.putInt("ny", nudgeY);
+    gfx->fillScreen(0x0000); forceRedraw = true;
+    LINK.printf("nudge %d %d\n", nudgeX, nudgeY);
   }
   else if (k == 'b') setBacklight(arg.toInt());
   // 'h' (heartbeat) only needs to count as hearing from the Mac; anything else is ignored for now
@@ -172,6 +181,7 @@ void setup() {
   gfx->begin(80000000);
   prefs.begin("foxcube", false);
   applyOrientation(prefs.getInt("rot", 0), prefs.getBool("mirror", false), false);
+  nudgeX = prefs.getInt("nx", 0); nudgeY = prefs.getInt("ny", 0);
   frameBuf = (uint16_t *)heap_caps_malloc(FRAME_SIZE * FRAME_SIZE * 2, MALLOC_CAP_8BIT);
   setBacklight(BRIGHT_DAY);
   clipIndex = wantClip = clipFor("awake");          // he wakes up when he's plugged in
