@@ -41,13 +41,21 @@ if command -v lsof >/dev/null && lsof "$PORT" >/dev/null 2>&1; then
   lsof "$PORT"; exit 1
 fi
 
+# The four pieces (much less to send than the merged 16 MB image), or the merged image if that's all there is.
+BOOT="$(ls "$BUILD"*.bootloader.bin 2>/dev/null | head -1 || true)"
+PTAB="$(ls "$BUILD"*.partitions.bin 2>/dev/null | head -1 || true)"
+APP="$(ls "$BUILD"*.ino.bin 2>/dev/null | head -1 || true)"
+APP0="$(ls "$BUILD"boot_app0.bin ~/Library/Arduino15/packages/esp32/hardware/esp32/*/tools/partitions/boot_app0.bin 2>/dev/null | head -1 || true)"
 MERGED="$(ls "$BUILD"*.merged.bin 2>/dev/null | head -1 || true)"
-if [ -n "$MERGED" ]; then
+if [ -n "$BOOT" ] && [ -n "$PTAB" ] && [ -n "$APP" ] && [ -n "$APP0" ]; then
+  PARTS=(0x0 "$BOOT" 0x8000 "$PTAB" 0xe000 "$APP0" 0x10000 "$APP")
+elif [ -n "$MERGED" ]; then
   PARTS=(0x0 "$MERGED")
-else                                                  # older Arduino-ESP32: the pieces, plus the boot selector
-  APP0="$(ls ~/Library/Arduino15/packages/esp32/hardware/esp32/*/tools/partitions/boot_app0.bin 2>/dev/null | tail -1)"
-  PARTS=(0x0 "$(ls "$BUILD"*.bootloader.bin)" 0x8000 "$(ls "$BUILD"*.partitions.bin)" 0xe000 "$APP0" 0x10000 "$(ls "$BUILD"*.ino.bin)")
+else
+  echo "The export is missing pieces. In the Arduino IDE: Sketch > Export Compiled Binary, then run this again."; exit 1
 fi
+ls -l "${PARTS[@]:1:1}" >/dev/null 2>&1 || true
+echo "Program built $(stat -f '%Sm' "${APP:-$MERGED}" 2>/dev/null || echo '(unknown time)')."
 
 echo "Sending the program to the cube on $PORT. This takes a couple of minutes…"
 "$VENV/bin/python" -I - --chip esp32s3 --port "$PORT" --baud "${BAUD:-921600}" --no-stub \
