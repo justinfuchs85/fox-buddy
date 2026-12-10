@@ -1651,6 +1651,8 @@ class Buddy:
                     "browser_watcher": None if not getattr(self, "browser", None) or not self.browser.seen else {"last_report_s": int(now - self.browser.seen)},
                     "printer": getattr(getattr(self, "printer", None), "status", None),
                     "cube": getattr(getattr(self, "cube", None), "path", None),
+                    "cube_settings": dict(getattr(getattr(self, "cube", None), "settings", None) or {}) or None,
+                    "cube_enabled": getattr(getattr(self, "cube", None), "enabled", True),
                     "slack": {"letters": {v.get("from"): int(now - v["since"]) for v in self.letters_locked(now).values()},
                               "watch": getattr(getattr(self, "slack", None), "status", None)},
                     "sessions": {(k if k.startswith(("app:", "web:")) else k[:8]): {"state": v["state"], "age_s": int(now - v["t"]), "cwd": v["cwd"],
@@ -1703,13 +1705,16 @@ class Cube:
 
     Any USB serial device that answers "?" with "fox cube ready" is a cube; nothing else is touched for
     long (a device that doesn't answer is left alone for a few minutes). Mood changes and a heartbeat go
-    to it; POST /cube sends it a raw line (cube/cube_link.py --orient and --nudge use that)."""
+    to it; POST /cube sends it a raw line (cube/cube_link.py --orient and --nudge use that).
+    config.json "cube": false (Fox Cube > Use the Cube, in the fox's menu) lets go of it and stops looking."""
 
     PATTERNS = ("/dev/cu.usbmodem*", "/dev/cu.wchusbserial*")
 
     def __init__(self, buddy, start=True):
         self.buddy, self.port, self.sent, self.beat = buddy, None, None, 0.0
         self.lock, self.skip, self.next_scan = threading.Lock(), {}, 0.0
+        self.enabled, self.checked = True, 0.0
+        self.settings = {}       # what the cube last said about itself: rotation, mirror, nudge, brightness
         if start:
             threading.Thread(target=self._run, daemon=True).start()
 
@@ -1726,7 +1731,22 @@ class Cube:
     def _drop(self):
         if self.port:
             log.info("fox cube on %s gone", self.port.path); self.port.close()
-        self.port, self.sent = None, None
+        self.port, self.sent, self.settings = None, None, {}
+
+    def heard(self, line):
+        """Keeps track of the cube's settings from what it says: "fox cube ready <rot> <mirror> <nx> <ny> <bri>"
+        (older firmware says just "fox cube ready"), and the replies to orient, nudge and b. Returns True when
+        the line says it (re)started."""
+        w = line.split()
+        nums = [int(x) for x in w if re.fullmatch(r"-?\d{1,3}", x)]
+        if line.startswith("fox cube ready"):
+            if len(nums) == 5:
+                self.settings = dict(zip(("rotation", "mirror", "nudge_x", "nudge_y", "brightness"), nums))
+            return True
+        if w[:1] == ["orientation"] and len(nums) == 2: self.settings.update(rotation=nums[0], mirror=nums[1])
+        elif w[:1] == ["nudge"] and len(nums) == 2: self.settings.update(nudge_x=nums[0], nudge_y=nums[1])
+        elif w[:1] == ["brightness"] and len(nums) == 1: self.settings.update(brightness=nums[0])
+        return False
 
     def _find(self):
         now = time.time()
@@ -1738,7 +1758,8 @@ class Cube:
             try:
                 while time.time() < deadline and not found:
                     if time.time() - asked > 1: p.write("?"); asked = time.time()
-                    found = any("fox cube ready" in l for l in p.lines(0.2))
+                    ready = [l.strip() for l in p.lines(0.2) if "fox cube ready" in l]
+                    if ready: found = True; self.heard(ready[-1][ready[-1].index("fox cube ready"):])
             except OSError: pass
             if found:
                 log.info("fox cube on %s", path); return p
@@ -1752,9 +1773,15 @@ class Cube:
             time.sleep(0.5)
 
     def step(self, now):
+        if now - self.checked >= 3:
+            self.checked, self.enabled = now, read_config().get("cube", True) is not False
+        if not self.enabled:
+            with self.lock: self._drop()
+            return
         if not self.port:
             if now < self.next_scan: return
             self.next_scan = now + 5
+            self.settings = {}
             p = self._find()
             with self.lock: self.port, self.sent, self.beat = p, None, 0.0
             if not p: return
@@ -1766,7 +1793,8 @@ class Cube:
         with self.lock:
             if not self.port: return
             try:
-                if any("fox cube ready" in l for l in self.port.lines(0)): self.sent = None    # it restarted
+                for l in self.port.lines(0):
+                    if self.heard(l.strip()): self.sent = None                                   # it restarted
             except OSError: self._drop()
 
 

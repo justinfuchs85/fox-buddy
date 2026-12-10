@@ -147,7 +147,7 @@ def main():
                 lt = time.localtime()
                 cube.write(f"h {lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec}"); beat = time.time()
             for line in cube.lines(0.5):
-                if line == "fox cube ready":                       # it restarted: tell it again
+                if line.startswith("fox cube ready"):              # it restarted: tell it again
                     sent = None
         except OSError:
             say("The cube was unplugged."); cube.close(); cube = None

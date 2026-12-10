@@ -779,6 +779,47 @@ class FocusAcrossAccounts(unittest.TestCase):
             self.assertIsNone(self.f._front_account('"CFBundleIdentifier"="com.apple.Terminal"\n"pid"=9'))
 
 
+class FoxCube(BridgeTest):
+    """The cube follows the mood, and "cube": false in config.json (the fox's Use the Cube switch) lets go of it."""
+    class Port:
+        path = "/dev/cu.usbmodemTEST"
+        def __init__(self): self.out, self.closed = [], False
+        def write(self, line): self.out.append(line)
+        def lines(self, wait): return []
+        def close(self): self.closed = True
+
+    def setUp(self):
+        super().setUp()
+        self.cube = bridge.Cube(self.b, start=False)
+        self.port = self.Port()
+        self.cube._find = lambda: self.port
+
+    def test_sends_the_mood(self):
+        self.cube.step(self.clock())
+        self.assertEqual(self.cube.path, self.port.path)
+        self.assertIn("s idle", self.port.out)
+
+    def test_switched_off_lets_go_and_stops_looking(self):
+        self.cube.step(self.clock())
+        with open(bridge.CONFIG_FILE, "w") as f:
+            json.dump({"cube": False}, f)
+        self.addCleanup(lambda: os.path.exists(bridge.CONFIG_FILE) and os.remove(bridge.CONFIG_FILE))
+        self.cube.step(self.clock() + 5)
+        self.assertTrue(self.port.closed)
+        self.assertIsNone(self.cube.path)
+        self.cube._find = lambda: self.fail("looked for a cube while switched off")
+        self.cube.step(self.clock() + 20)
+
+    def test_keeps_track_of_its_settings(self):
+        self.assertTrue(self.cube.heard("fox cube ready 2 1 -4 3 75"))
+        self.assertEqual(self.cube.settings, {"rotation": 2, "mirror": 1, "nudge_x": -4, "nudge_y": 3, "brightness": 75})
+        self.assertFalse(self.cube.heard("orientation 0 0"))
+        self.cube.heard("nudge 5 -2"); self.cube.heard("brightness 40")
+        self.assertEqual(self.cube.settings, {"rotation": 0, "mirror": 0, "nudge_x": 5, "nudge_y": -2, "brightness": 40})
+        self.assertTrue(self.cube.heard("fox cube ready"))             # older firmware: settings not known, kept as they were
+        self.assertEqual(self.cube.settings["brightness"], 40)
+
+
 if __name__ == "__main__":
     unittest.main()
 

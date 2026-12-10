@@ -492,8 +492,22 @@ done, night, awake, letter, the "It's live!" flag) at 12 frames a second and dim
   libraries, board ESP32S3 Dev Module, Flash Size 16MB, Partition Scheme 16M Flash (3MB APP/9.9MB FATFS);
   Sketch › Export Compiled Binary; then bash cube/flash.sh (the IDE's Upload button fails on this board's
   USB chip; slower: BAUD=115200 CHUNK=32 GAP=0.003 bash cube/flash.sh).
-- python3 cube/cube_link.py --doctor checks the connection step by step; --orient picks which way up he
-  is (the prism can flip him); --nudge moves him with the arrow keys. The cube remembers both.
+- Right-click › Fox Cube has the settings, no Terminal needed (the cube remembers each one, even unplugged):
+  - The top line says whether the cube is Plugged In, Not Plugged In, Switched Off, or Needs the Bridge
+    Running (the cube goes through his helper, so in Just the Fox mode use cube_link.py instead).
+  - Use the Cube: on by default. Switch it off and the helper lets go of the cube and stops looking for
+    it, which frees the USB port for flashing new firmware. Switch it back on and he finds it in a few seconds.
+  - Turn Around (180°), Turn a Quarter (90°) and Mirror Left to Right fix him when he's upside down,
+    sideways or backwards in the prism. The line under them says how he's turned now.
+  - Nudge Left, Nudge Right, Nudge Up and Nudge Down move him 2 pixels at a time if he's off centre;
+    Re-centre puts him back in the middle.
+  - Brightness 25%, 50%, 75% or 100% sets the daytime brightness; at night he dims to a quarter of it,
+    and when the Mac is asleep or unplugged, to 40% of it.
+  - How to Make a Fox Cube… opens cube/README.md on GitHub (parts, Arduino setup, flashing).
+  - The settings need firmware from December 2026 or later; an older cube still turns and nudges, but
+    the menu can't show how it's set, and brightness resets to full. Reflash to fix that.
+- python3 cube/cube_link.py --doctor checks the connection step by step; --orient and --nudge do the same
+  as the menu from the Terminal.
 
 ## Little Touches
 

@@ -4,11 +4,12 @@
 // sends it here, one line at a time:
 //   s <mood>     show a mood (idle, working, alert, done, night, awake, letter, flag, and the bridge's others)
 //   h <seconds>  heartbeat (seconds since local midnight); with none for a minute he goes back to idle, dimmed
-//   b <0-100>    backlight brightness
+//   b <10-100>   daytime brightness (night and offline are a share of it), remembered
 //   orient <r> <m>  rotation 0-3 and mirror 0/1 (left-right), remembered across restarts
 //   nudge <dx> <dy> move him by that many pixels (right and down are positive), remembered too
 //   (Whole words, because Fox Buddy's helper speaks the old Lump protocol, where "o" and "n" mean other things.)
-//   ?            answers "fox cube ready" (so the Mac knows it found the cube and not some other USB gadget)
+//   ?            answers "fox cube ready <rotation> <mirror> <nudge x> <nudge y> <brightness>" (so the Mac
+//                knows it found the cube, not some other USB gadget, and how it's set up)
 //
 // Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Disabled (the USB-C port
 // is a CH343 USB-serial chip on UART0, not the ESP32's own USB),
@@ -53,6 +54,7 @@ Preferences prefs;
 static int rotation = 0;
 static bool mirrorX = false;
 static int nudgeX = 0, nudgeY = 0;
+static int dayLevel = BRIGHT_DAY;           // the user's brightness; night and offline scale from it
 
 JPEGDEC jpeg;
 static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to the screen in one go (no tearing)
@@ -149,11 +151,15 @@ static void drawFrame(int f) {
 }
 
 // ---- the Mac ----
+static void hello() {
+  LINK.printf("fox cube ready %d %d %d %d %d\n", rotation, mirrorX ? 1 : 0, nudgeX, nudgeY, dayLevel);
+}
+
 static void handle(String cmd) {
   cmd.trim();
   if (!cmd.length()) return;
   lastHeard = millis();
-  if (cmd == "?") { LINK.println("fox cube ready"); return; }
+  if (cmd == "?") { hello(); return; }
   int space = cmd.indexOf(' ');
   String word = space > 0 ? cmd.substring(0, space) : cmd;
   String arg = space > 0 ? cmd.substring(space + 1) : "";
@@ -173,7 +179,10 @@ static void handle(String cmd) {
     gfx->fillScreen(0x0000); forceRedraw = true;
     LINK.printf("nudge %d %d\n", nudgeX, nudgeY);
   }
-  else if (k == 'b') setBacklight(arg.toInt());
+  else if (k == 'b') {
+    dayLevel = constrain(arg.toInt(), 10, 100); prefs.putInt("bri", dayLevel);
+    LINK.printf("brightness %d\n", dayLevel);
+  }
   // 'h' (heartbeat) only needs to count as hearing from the Mac; anything else is ignored for now
 }
 
@@ -185,11 +194,12 @@ void setup() {
   prefs.begin("foxcube", false);
   applyOrientation(prefs.getInt("rot", 0), prefs.getBool("mirror", false), false);
   nudgeX = prefs.getInt("nx", 0); nudgeY = prefs.getInt("ny", 0);
+  dayLevel = prefs.getInt("bri", BRIGHT_DAY);
   frameBuf = (uint16_t *)heap_caps_malloc(FRAME_SIZE * FRAME_SIZE * 2, MALLOC_CAP_8BIT);
-  setBacklight(BRIGHT_DAY);
+  setBacklight(dayLevel);
   clipIndex = wantClip = clipFor("awake");          // he wakes up when he's plugged in
   clipStart = millis();
-  LINK.println("fox cube ready");
+  hello();
 }
 
 void loop() {
@@ -202,7 +212,7 @@ void loop() {
   bool offline = lastHeard == 0 ? now > OFFLINE_AFTER_MS : now - lastHeard > OFFLINE_AFTER_MS;
   if (offline) wantClip = clipFor("idle");
   if (wantClip != clipIndex) { clipIndex = wantClip; clipStart = now; }
-  setBacklight(offline ? BRIGHT_OFFLINE : isNight() ? BRIGHT_NIGHT : BRIGHT_DAY);
+  setBacklight(offline ? dayLevel * BRIGHT_OFFLINE / 100 : isNight() ? dayLevel * BRIGHT_NIGHT / 100 : dayLevel);
 
   // which frame belongs to this moment: by the clock, so a slow frame skips ahead instead of slowing him down
   static int shown = -1;

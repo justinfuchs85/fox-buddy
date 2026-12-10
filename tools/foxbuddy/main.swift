@@ -1432,7 +1432,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         }
         RunLoop.main.add(briefTimer, forMode: .common)
         // Whether you're at the Mac: he doesn't sleep through the night while you're using it.
-        let presence = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.checkPresence() }
+        let presence = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.checkPresence(); self?.checkCube() }
         let sharing = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.checkSharing() }
         RunLoop.main.add(sharing, forMode: .common)
         let perch = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkPerch() }
@@ -1440,7 +1440,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         let touches = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.checkFiles(); self?.checkClipboard(); self?.checkWelcome(); self?.checkMessages() }
         RunLoop.main.add(touches, forMode: .common)
         RunLoop.main.add(presence, forMode: .common)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.checkPresence() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.checkPresence(); self?.checkCube() }
         // Which connectors Claude Code has: shortly after launch, then every 6 hours.
         let connectors = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.checkConnections(quiet: true) }
         RunLoop.main.add(connectors, forMode: .common)
@@ -1794,6 +1794,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                                         item("Go Sit on My Window", #selector(wanderNow))]))
         m.addItem(sub("Stretch Breaks", moveItems()))
         m.addItem(sub("3D Printer", printerItems()))
+        m.addItem(sub("Fox Cube", cubeItems()))
         m.addItem(sub("Ship Watcher", shipItems()))
         m.addItem(sub("Site Checks", siteItems()))
         m.addItem(item("Mac Housekeeping", #selector(toggleHousekeeping), on: housekeeping))
@@ -2402,6 +2403,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             "Countdowns: \(countdowns.isEmpty ? "none" : countdowns.map { "\($0[0]) on \($0[1])" }.joined(separator: ", "))",
             "Liveliness: \(calm ? "Calm" : "Lively"); Wander Around: \(on(wanderOn))",
             "Mac Housekeeping: \(on(housekeeping))",
+            "Fox Cube: \(!cubeEnabled ? "switched off" : cubePath.map { "plugged in (\($0))" } ?? "not plugged in")\(cubeSettings.isEmpty ? "" : "; turned \(cubeSettings["rotation", default: 0] * 90)°\(cubeSettings["mirror", default: 0] == 1 ? ", mirrored" : ""), nudged \(cubeSettings["nudge_x", default: 0]),\(cubeSettings["nudge_y", default: 0]), brightness \(cubeSettings["brightness", default: 100])%")",
             "Just for Fun: Jam Along to Music \(on(jamAlong)), Friday at 5 Celebration \(on(celebrations)), Birthdays from Contacts \(on(birthdays))",
             "Focus Timer: sessions of \(focusMinutes) minutes\(focusing ? ", one going now" : ""); \(focusToday().0) finished today",
             "Site Checks: \(watchSites.isEmpty ? "no sites" : watchSites.compactMap { URL(string: $0)?.host }.joined(separator: ", "))",
@@ -3653,6 +3655,110 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         guard let v = s.representedObject as? String else { return }
         calm = v == "calm"
         say(calm ? "Calm it is: fewer switches, longer moods, one celebration per job." : "Lively it is. I contain multitudes.")
+    }
+
+    // MARK: Fox Cube
+
+    /// A Fox Cube (cube/ in the repository: Narmeset on a little USB display) is driven by the bridge, which
+    /// finds it, sends it his mood and passes along a few settings. Right-click › Fox Cube turns it, nudges it,
+    /// dims it, or switches it off (config.json "cube": false, so the bridge lets go of the port). The cube
+    /// remembers its own settings and tells the bridge what they are; this just asks for changes.
+    var cubePath: String? = nil
+    var cubeSettings: [String: Int] = [:]
+    var cubeChecked = false
+
+    var cubeEnabled: Bool {
+        get {
+            let c = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Setup.runtime.appendingPathComponent("config.json")))) as? [String: Any]
+            return (c?["cube"] as? Bool) != false
+        }
+        set {
+            let url = Setup.runtime.appendingPathComponent("config.json")
+            var c = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any]) ?? [:]
+            if newValue { c.removeValue(forKey: "cube") } else { c["cube"] = false }
+            if let d = try? JSONSerialization.data(withJSONObject: c, options: [.prettyPrinted]) { try? d.write(to: url) }
+        }
+    }
+
+    /// Asks the bridge whether a cube is plugged in and how it's set up (every 30 seconds, and when you open the menu).
+    func checkCube() {
+        guard let url = URL(string: BRIDGE + "/status") else { return }
+        var req = URLRequest(url: url); req.timeoutInterval = 2
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            let j = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let was = self.cubePath
+                self.cubePath = j?["cube"] as? String
+                self.cubeSettings = ((j?["cube_settings"] as? [String: Any]) ?? [:]).compactMapValues { ($0 as? NSNumber)?.intValue }
+                if self.cubeChecked, was == nil, self.cubePath != nil { self.say("Found my cube. I'm on two screens now.") }
+                self.cubeChecked = true
+            }
+        }.resume()
+    }
+
+    /// Sends the cube one setting through the bridge ("orient r m", "nudge dx dy" or "b level").
+    func cubeSend(_ line: String) {
+        guard let url = URL(string: BRIDGE + "/cube") else { return }
+        var req = URLRequest(url: url); req.httpMethod = "POST"; req.httpBody = line.data(using: .utf8); req.timeoutInterval = 3
+        URLSession.shared.dataTask(with: req) { [weak self] _, resp, _ in
+            let ok = (resp as? HTTPURLResponse)?.statusCode == 200
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.checkCube() } }
+                else { self.say(self.bridgeConnected ? "I can't reach the cube. Is it plugged in?" : "The cube goes through the bridge, and the bridge isn't running.") }
+            }
+        }.resume()
+    }
+
+    func cubeItems() -> [NSMenuItem] {
+        checkCube()
+        let on = cubeEnabled, there = on && cubePath != nil
+        let status = !on ? "Switched Off" : cubePath != nil ? "Plugged In" : bridgeConnected ? "Not Plugged In" : "Needs the Bridge Running"
+        let rot = cubeSettings["rotation", default: 0], mirror = cubeSettings["mirror", default: 0] == 1
+        let bri = cubeSettings["brightness"]
+        var items = [item("Cube: \(status)", nil),
+                     item("Use the Cube", #selector(toggleCube), on: on), NSMenuItem.separator()]
+        let turns: [(String, String)] = [("Turn Around (180°)", "180"), ("Turn a Quarter (90°)", "90"), ("Mirror Left to Right", "mirror")]
+        items += turns.map { item($0.0, there ? #selector(cubeTurn(_:)) : nil, on: $0.1 == "mirror" && mirror, rep: $0.1) }
+        items.append(item("Turned \(rot * 90)°\(mirror ? ", Mirrored" : "")", nil))
+        items.append(.separator())
+        let moves: [(String, String)] = [("Nudge Left", "-2,0"), ("Nudge Right", "2,0"), ("Nudge Up", "0,-2"), ("Nudge Down", "0,2"), ("Re-centre", "0,0")]
+        items += moves.map { item($0.0, there ? #selector(cubeNudge(_:)) : nil, rep: $0.1) }
+        items.append(.separator())
+        items += [25, 50, 75, 100].map { item("Brightness \($0)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { b in abs(b - $0) < 13 } ?? false, rep: $0) }
+        items.append(.separator())
+        items.append(item("How to Make a Fox Cube…", #selector(cubeGuide)))
+        return items
+    }
+
+    @objc func toggleCube() {
+        cubeEnabled.toggle()
+        if !cubeEnabled { cubePath = nil }
+        say(cubeEnabled ? "Cube's back on. I'll look for it in a few seconds." : "Cube's off. I've let go of it, so it's free for flashing.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.checkCube() }
+    }
+    @objc func cubeTurn(_ s: NSMenuItem) {
+        guard let how = s.representedObject as? String else { return }
+        var r = cubeSettings["rotation", default: 0], m = cubeSettings["mirror", default: 0]
+        switch how { case "180": r = (r + 2) % 4; case "90": r = (r + 1) % 4; default: m = 1 - m }
+        cubeSettings["rotation"] = r; cubeSettings["mirror"] = m
+        cubeSend("orient \(r) \(m)")
+    }
+    @objc func cubeNudge(_ s: NSMenuItem) {
+        guard let d = (s.representedObject as? String)?.split(separator: ",").compactMap({ Int($0) }), d.count == 2 else { return }
+        let x = d == [0, 0] ? 0 : max(-60, min(60, cubeSettings["nudge_x", default: 0] + d[0]))
+        let y = d == [0, 0] ? 0 : max(-60, min(60, cubeSettings["nudge_y", default: 0] + d[1]))
+        cubeSettings["nudge_x"] = x; cubeSettings["nudge_y"] = y
+        cubeSend("nudge \(x) \(y)")
+    }
+    @objc func cubeBright(_ s: NSMenuItem) {
+        guard let level = s.representedObject as? Int else { return }
+        cubeSettings["brightness"] = level
+        cubeSend("b \(level)")
+    }
+    @objc func cubeGuide() {
+        if let url = URL(string: "https://github.com/justinfuchs85/fox-buddy/blob/main/cube/README.md") { NSWorkspace.shared.open(url) }
     }
 
     // MARK: wandering
