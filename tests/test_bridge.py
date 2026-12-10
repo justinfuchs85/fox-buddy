@@ -847,6 +847,13 @@ class FoxCube(BridgeTest):
         self.cube.heard("wifi saved 0"); self.assertEqual(self.cube.wifi, {"state": "off", "saved": 0})
         self.assertNotIn("172.20.10.3", self.cube.settings.values())
 
+    def test_says_who_has_the_port(self):
+        with mock.patch.object(bridge.glob, "glob", lambda pat: ["/dev/cu.usbmodemX"] if "usbmodem" in pat else []), \
+             mock.patch.object(bridge, "CubePort", side_effect=OSError(16, "busy")), \
+             mock.patch.object(bridge.Cube, "holder", staticmethod(lambda path: "the Arduino IDE")):
+            self.assertIsNone(bridge.Cube._find(self.cube))
+        self.assertEqual(self.cube.busy, "the Arduino IDE")
+
     def test_wifi_setup_only_over_usb(self):
         self.cube.step(self.clock())
         self.assertTrue(self.cube.from_app("wifi clear"))

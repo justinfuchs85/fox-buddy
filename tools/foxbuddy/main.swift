@@ -3669,6 +3669,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     var cubeChecked = false
     var cubeFrames: Int? = nil                // how many animation frames the cube has (0: none yet; nil: older firmware)
     var cubeVia: String? = nil                // "usb" or "wifi"
+    var cubeBusy: String? = nil               // who has its USB port when the bridge can't open it ("the Arduino IDE")
     var cubeWifi: [String: Any]? = nil        // the cube's Wi-Fi: state (on/searching/off), saved, ssid; nil: older firmware
 
     var cubeEnabled: Bool {
@@ -3699,6 +3700,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                 self.cubeChecked = true
                 self.cubeFrames = (j?["cube_settings"] as? [String: Any])?["frames"] as? Int
                 self.cubeVia = j?["cube_via"] as? String
+                let busy = j?["cube_busy"] as? String
+                if busy != nil, busy != self.cubeBusy, self.cubePath == nil { self.say("I can't reach the cube: \(busy!) has its USB port. Quit it and I'll pick the cube up in a few seconds.") }
+                self.cubeBusy = busy
                 self.cubeWifi = j?["cube_wifi"] as? [String: Any]
                 if !self.cubeMoodLine.isEmpty { self.cubeShow(self.cubeMoodLine) }       // still here, still showing this
             }
@@ -3734,7 +3738,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     func cubeItems() -> [NSMenuItem] {
         checkCube()
         let on = cubeEnabled, there = on && cubePath != nil
-        let status = !on ? "Switched Off" : cubePath == nil ? (bridgeConnected ? "Not Plugged In" : "Needs the Bridge Running")
+        let status = !on ? "Switched Off" : cubePath == nil ? (cubeBusy.map { "Port in Use by \($0.replacingOccurrences(of: "the ", with: "")) (Quit It)" } ?? (bridgeConnected ? "Not Plugged In" : "Needs the Bridge Running"))
             : cubeFrames == 0 ? "Connected, No Animations Yet" : cubeVia == "wifi" ? "On Wi-Fi" : "Plugged In"
         let rot = cubeSettings["rotation", default: 0], mirror = cubeSettings["mirror", default: 0] == 1
         let bri = cubeSettings["brightness"]

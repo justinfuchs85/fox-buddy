@@ -500,8 +500,11 @@ it: bash cube/flash.sh frames.
   first time; it slows down by itself if the USB struggles, and if it stops, running it again carries on).
   bash cube/flash.sh program sends just the program; bash cube/flash.sh frames just the animations.
 - Right-click › Fox Cube has the settings, no Terminal needed (the cube remembers each one, even unplugged):
-  - The top line says whether the cube is Plugged In, Not Plugged In, Switched Off, or Needs the Bridge
-    Running (the cube goes through his helper, so in Just the Fox mode use cube_link.py instead).
+  - The top line says whether the cube is Plugged In, On Wi-Fi, Not Plugged In, Switched Off, or Needs the
+    Bridge Running (the cube goes through his helper, so in Just the Fox mode use cube_link.py instead).
+    Port in Use by Arduino IDE (Quit It) means the Arduino IDE (or another app it names) has the cube's USB
+    port open, which happens whenever the IDE is left open after exporting; he also says so once. Quit that
+    app and he picks the cube up within a few seconds.
   - Use the Cube: on by default. Switch it off and the helper lets go of the cube and stops looking for
     it, which frees the USB port for flashing new firmware. Switch it back on and he finds it in a few seconds.
   - Turn Around (180°), Turn a Quarter (90°) and Mirror Left to Right fix him when he's upside down,

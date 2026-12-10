@@ -1655,6 +1655,7 @@ class Buddy:
                     "cube_enabled": getattr(getattr(self, "cube", None), "enabled", True),
                     "cube_via": getattr(getattr(self, "cube", None), "via", None),
                     "cube_wifi": getattr(getattr(self, "cube", None), "wifi", None),
+                    "cube_busy": getattr(getattr(self, "cube", None), "busy", None),
                     "slack": {"letters": {v.get("from"): int(now - v["since"]) for v in self.letters_locked(now).values()},
                               "watch": getattr(getattr(self, "slack", None), "status", None)},
                     "sessions": {(k if k.startswith(("app:", "web:")) else k[:8]): {"state": v["state"], "age_s": int(now - v["t"]), "cwd": v["cwd"],
@@ -1781,6 +1782,7 @@ class Cube:
         self.app_at = 0.0        # when the app last said what to show
         self.wifi = None         # the cube's Wi-Fi: {"state": "on"/"searching"/"off", "saved": n, "ip", "ssid"}
         self.next_net = 0.0
+        self.busy = None         # who has the cube's USB port when the bridge can't open it
         if start:
             threading.Thread(target=self._run, daemon=True).start()
 
@@ -1849,12 +1851,35 @@ class Cube:
         elif w[:1] == ["frames"] and len(nums) == 1: self.settings.update(frames=nums[0])
         return False
 
+    @staticmethod
+    def holder(path):
+        """Which app has the port open, in plain words (the Arduino IDE, most often), or None."""
+        import subprocess
+        try:
+            pids = subprocess.run(["lsof", "-t", path], capture_output=True, text=True, timeout=3).stdout.split()
+            if not pids: return None
+            name = subprocess.run(["ps", "-o", "comm=", "-p", pids[0]], capture_output=True, text=True, timeout=3).stdout.strip()
+        except Exception:
+            return None
+        base = os.path.basename(name)
+        if re.search(r"arduino|serial-monitor|serial-discovery", name, re.I): return "the Arduino IDE"
+        if re.search(r"esptool|flash", name, re.I): return "the flashing tool"
+        if "python" in base.lower(): return "a Python script (cube_link.py?)"
+        return base or None
+
     def _find(self):
         now = time.time()
-        for path in sorted(p for pat in self.PATTERNS for p in glob.glob(pat)):
+        ports = sorted(p for pat in self.PATTERNS for p in glob.glob(pat))
+        if set(ports) != getattr(self, "_ports", set()):        # unplugged or plugged in: look at everything afresh
+            self._ports, self.skip = set(ports), {}
+        self.busy = None
+        for path in ports:
             if self.skip.get(path, 0) > now: continue
             try: p = CubePort(path)
-            except OSError: continue
+            except OSError:
+                who = self.holder(path)
+                if who: self.busy = who                      # shown in the Fox Cube menu: "Quit the Arduino IDE"
+                continue
             if self._hello(p, now + 3.5):
                 log.info("fox cube on %s", path)
                 try: p.write("token")                     # for Wi-Fi later: the reply is saved in cube.json
