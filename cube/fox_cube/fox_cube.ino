@@ -5,8 +5,9 @@
 //   s <mood>     show a mood (idle, working, alert, done, night, awake, letter, flag, and the bridge's others)
 //   h <seconds>  heartbeat (seconds since local midnight); with none for a minute he goes back to idle, dimmed
 //   b <0-100>    backlight brightness
-//   o <r> <m>    orientation: rotation 0-3 and mirror 0/1 (left-right), remembered across restarts
-//   n <dx> <dy>  nudge him by that many pixels (right and down are positive), remembered too
+//   orient <r> <m>  rotation 0-3 and mirror 0/1 (left-right), remembered across restarts
+//   nudge <dx> <dy> move him by that many pixels (right and down are positive), remembered too
+//   (Whole words, because Fox Buddy's helper speaks the old Lump protocol, where "o" and "n" mean other things.)
 //   ?            answers "fox cube ready" (so the Mac knows it found the cube and not some other USB gadget)
 //
 // Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Disabled (the USB-C port
@@ -153,16 +154,18 @@ static void handle(String cmd) {
   if (!cmd.length()) return;
   lastHeard = millis();
   if (cmd == "?") { LINK.println("fox cube ready"); return; }
-  char k = cmd[0];
-  String arg = cmd.length() > 2 ? cmd.substring(2) : "";
+  int space = cmd.indexOf(' ');
+  String word = space > 0 ? cmd.substring(0, space) : cmd;
+  String arg = space > 0 ? cmd.substring(space + 1) : "";
   arg.trim();
+  char k = word.length() == 1 ? word[0] : 0;
   if (k == 's') wantClip = clipFor(arg);
-  else if (k == 'o') {
+  else if (word == "orient") {
     int sp = arg.indexOf(' ');
     applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
     clipStart = millis(); forceRedraw = true;
     LINK.printf("orientation %d %d\n", rotation, mirrorX ? 1 : 0);
-  } else if (k == 'n') {
+  } else if (word == "nudge") {
     int sp = arg.indexOf(' ');
     nudgeX = constrain(arg.toInt(), -60, 60);
     nudgeY = sp > 0 ? constrain(arg.substring(sp + 1).toInt(), -60, 60) : 0;

@@ -388,10 +388,10 @@ class DeviceLinks(unittest.TestCase):
         def bad(): raise RuntimeError("boom")
         bridge.Device._call(bad)                                # must not raise
 
-    def test_usb_first_then_wifi_when_paired(self):
+    def test_wifi_when_paired_and_usb_left_to_the_cube(self):
         self.write_config({"lump_token": "abcdef123456"})
         with mock.patch.object(bridge.Device, "usb_ports", staticmethod(lambda: ["/dev/cu.usbmodem1"])):
-            self.assertEqual(self.device()._targets(), ["/dev/cu.usbmodem1", "socket://lump.local:4210"])
+            self.assertEqual(self.device()._targets(), ["socket://lump.local:4210"])
 
     def test_no_wifi_without_pairing(self):
         self.write_config({"calendar_ics": "x"})
@@ -803,7 +803,7 @@ class FoxBuddyAppTest(BridgeTest):
         with open(os.path.join(HOME, "config.json"), "w") as f:
             json.dump({}, f)
         with mock.patch.object(bridge.Device, "usb_ports", staticmethod(lambda: ["/dev/cu.usbmodem1"])):
-            self.assertEqual(bridge.Device._targets(bridge.Device), ["/dev/cu.usbmodem1"])
+            self.assertEqual(bridge.Device._targets(bridge.Device), [])      # never: the cube is the Cube class's
 
     def test_clip_names_include_desktop_clips_only_on_the_desktop(self):
         self.assertEqual(bridge.clip_names(), ["coffee", "juggle"])

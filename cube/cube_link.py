@@ -224,11 +224,11 @@ def orient():
     p.write("s idle")
     tries = [(r, m) for m in (0, 1) for r in (0, 2, 1, 3)]
     for i, (r, m) in enumerate(tries, 1):
-        p.write(f"o {r} {m}"); time.sleep(0.3); p.lines(0.2)
+        p.write(f"orient {r} {m}"); time.sleep(0.3); p.lines(0.2)
         ans = input(f"Try {i} of {len(tries)}: is he the right way up and facing the right way? [y/N] ").strip().lower()
         if ans.startswith("y"):
             print(f"Saved (rotation {r}, mirror {m}). The cube remembers it, even unplugged."); p.close(); return
-    p.write("o 0 0"); p.close()
+    p.write("orient 0 0"); p.close()
     print("None looked right, so it's back to the start. Tell Claude what you saw.")
 
 
@@ -244,7 +244,7 @@ def nudge():
         if a.startswith("--nudge="):
             parts = a.split("=", 1)[1].split(",")
             dx = int(parts[0]); dy = int(parts[1]) if len(parts) > 1 else 0
-            p.write(f"n {dx} {dy}"); print(f"Nudged to {dx}, {dy} and saved."); p.close(); return
+            p.write(f"nudge {dx} {dy}"); print(f"Nudged to {dx}, {dy} and saved."); p.close(); return
     print("Arrow keys move him 2 pixels (hold Shift for 8). Press Return when he's centred, q to put him back.")
     fd, old = sys.stdin.fileno(), termios.tcgetattr(sys.stdin.fileno())
     try:
@@ -252,7 +252,7 @@ def nudge():
         while True:
             c = sys.stdin.read(1)
             if c in ("\n", "\r"): break
-            if c == "q": dx = dy = 0; p.write("n 0 0"); break
+            if c == "q": dx = dy = 0; p.write("nudge 0 0"); break
             if c == "\x1b":
                 seq = sys.stdin.read(2)
                 if seq == "[1":                               # Shift+arrow: ESC [ 1 ; 2 A
@@ -261,7 +261,7 @@ def nudge():
                     seq, step = seq[-1:], 2
                 dx += {"C": step, "D": -step}.get(seq, 0); dy += {"B": step, "A": -step}.get(seq, 0)
                 dx, dy = max(-60, min(60, dx)), max(-60, min(60, dy))
-                p.write(f"n {dx} {dy}")
+                p.write(f"nudge {dx} {dy}")
                 print(f"\r  {dx:+d} right, {dy:+d} down   ", end="", flush=True)
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)

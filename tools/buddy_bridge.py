@@ -453,9 +453,9 @@ class Device:
         cfg = read_config()
         net = [f"socket://{cfg.get('lump_host') or 'lump.local'}:{NET_PORT}"] if cfg.get("lump_token") else []
         desktop = [f"socket://{DESKTOP_HOST}:{NET_PORT}"] if cfg.get("desktop_lump") else []
-        # With the desktop fox, USB boards are left alone: a Fox Cube on USB has its own link
-        # (cube/cube_link.py), and grabbing its port whenever the desktop fox blinked broke that link.
-        return desktop + net if desktop else self.usb_ports() + net
+        # USB boards are left alone: Fox Buddy has no Lump board, and a Fox Cube on USB is the Cube
+        # class's (it speaks a different protocol: this one's "o 1 0 0" overlay once reset its orientation).
+        return desktop + net
 
     def _fail(self, p, e):
         msg = str(e)
@@ -2450,7 +2450,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e: log.info("bad jump: %s", e)
         elif self.path == "/cube":                # cube/cube_link.py --orient / --nudge: a raw line for the Fox Cube
             line = body.decode(errors="replace").strip()[:80]
-            ok = bool(line) and line[0] in "onbs" and getattr(buddy, "cube", None) is not None and buddy.cube.send(line)
+            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s") and getattr(buddy, "cube", None) is not None and buddy.cube.send(line)
             self._reply(204 if ok else 409)
         elif self.path == "/usage":               # from tools/statusline.sh (status line JSON)
             self._reply(204)
