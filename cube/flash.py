@@ -64,6 +64,14 @@ def esptool_run(port, speed, args, quiet=False):
             n += write(self, data[i:i + chunk]); self.flush(); time.sleep(gap)
         return n
     serial.Serial.write = paced
+    # esptool leaves the port open when it fails partway, and the open port keeps it locked, so the next
+    # try would find it "busy". Every port opened during the run gets closed at the end.
+    opened = []
+    init = getattr(serial.Serial, "_fox_init", serial.Serial.__init__)
+    serial.Serial._fox_init = init
+    def tracked(self, *a, **k):
+        opened.append(self); init(self, *a, **k)
+    serial.Serial.__init__ = tracked
     try:
         esptool.main(["--chip", "esp32s3", "--port", port, "--baud", str(baud), "--no-stub", *args])
         return True
@@ -72,6 +80,11 @@ def esptool_run(port, speed, args, quiet=False):
     except Exception as e:                      # FatalError, serial errors: try again slower
         if not quiet: print(f"  ({type(e).__name__}: {e})")
         return False
+    finally:
+        for s in opened:
+            try: s.close()
+            except Exception: pass
+        time.sleep(0.3)
 
 
 class Sender:
