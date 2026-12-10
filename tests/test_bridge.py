@@ -794,11 +794,16 @@ class FoxBuddyAppTest(BridgeTest):
         p = mock.patch.dict(bridge.LINK, {"kind": "desktop"})
         p.start(); self.addCleanup(p.stop)
 
-    def test_targets_desktop_first(self):
+    def test_targets_desktop_only_leaves_usb_alone(self):
+        # with the desktop fox, a USB board (a Fox Cube) is cube_link.py's, never the bridge's
         with open(os.path.join(HOME, "config.json"), "w") as f:
             json.dump({"desktop_lump": True}, f)
         with mock.patch.object(bridge.Device, "usb_ports", staticmethod(lambda: ["/dev/cu.usbmodem1"])):
-            self.assertEqual(bridge.Device._targets(bridge.Device), ["socket://127.0.0.1:4210", "/dev/cu.usbmodem1"])
+            self.assertEqual(bridge.Device._targets(bridge.Device), ["socket://127.0.0.1:4210"])
+        with open(os.path.join(HOME, "config.json"), "w") as f:
+            json.dump({}, f)
+        with mock.patch.object(bridge.Device, "usb_ports", staticmethod(lambda: ["/dev/cu.usbmodem1"])):
+            self.assertEqual(bridge.Device._targets(bridge.Device), ["/dev/cu.usbmodem1"])
 
     def test_clip_names_include_desktop_clips_only_on_the_desktop(self):
         self.assertEqual(bridge.clip_names(), ["coffee", "juggle"])

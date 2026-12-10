@@ -453,7 +453,9 @@ class Device:
         cfg = read_config()
         net = [f"socket://{cfg.get('lump_host') or 'lump.local'}:{NET_PORT}"] if cfg.get("lump_token") else []
         desktop = [f"socket://{DESKTOP_HOST}:{NET_PORT}"] if cfg.get("desktop_lump") else []
-        return desktop + self.usb_ports() + net
+        # With the desktop fox, USB boards are left alone: a Fox Cube on USB has its own link
+        # (cube/cube_link.py), and grabbing its port whenever the desktop fox blinked broke that link.
+        return desktop + net if desktop else self.usb_ports() + net
 
     def _fail(self, p, e):
         msg = str(e)
