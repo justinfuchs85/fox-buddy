@@ -179,7 +179,25 @@ def doctor():
         print("   -> Heard nothing at all. Unplug the cube, plug it back in, and run --doctor again.")
 
 
+def orient():
+    """python3 cube/cube_link.py --orient: shows him each way round until he looks right, and the cube keeps it."""
+    p = find_cube()
+    if p is None:
+        print("Can't find the cube. Try  python3 cube/cube_link.py --doctor"); return
+    p.write("s idle")
+    tries = [(r, m) for m in (0, 1) for r in (0, 2, 1, 3)]
+    for i, (r, m) in enumerate(tries, 1):
+        p.write(f"o {r} {m}"); time.sleep(0.3); p.lines(0.2)
+        ans = input(f"Try {i} of {len(tries)}: is he the right way up and facing the right way? [y/N] ").strip().lower()
+        if ans.startswith("y"):
+            print(f"Saved (rotation {r}, mirror {m}). The cube remembers it, even unplugged."); p.close(); return
+    p.write("o 0 0"); p.close()
+    print("None looked right, so it's back to the start. Tell Claude what you saw.")
+
+
 if __name__ == "__main__":
+    if "--orient" in sys.argv:
+        orient(); sys.exit(0)
     if "--doctor" in sys.argv:
         doctor(); sys.exit(0)
     if "--listen" in sys.argv:

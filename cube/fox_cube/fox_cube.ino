@@ -5,6 +5,7 @@
 //   s <mood>     show a mood (idle, working, alert, done, night, awake, letter, flag, and the bridge's others)
 //   h <seconds>  heartbeat (seconds since local midnight); with none for a minute he goes back to idle, dimmed
 //   b <0-100>    backlight brightness
+//   o <r> <m>    orientation: rotation 0-3 and mirror 0/1 (left-right), remembered across restarts
 //   ?            answers "fox cube ready" (so the Mac knows it found the cube and not some other USB gadget)
 //
 // Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Disabled (the USB-C port
@@ -15,6 +16,7 @@
 #include <Arduino_GFX_Library.h>
 #include <JPEGDEC.h>
 #include <esp_heap_caps.h>
+#include <Preferences.h>
 #include "frames.h"
 
 // The USB-C port reaches the ESP32 through a CH343 USB-serial chip on UART0, not the chip's own USB.
@@ -42,8 +44,12 @@
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_LCD_DC, PIN_LCD_CS, PIN_LCD_SCK, PIN_LCD_MOSI, GFX_NOT_DEFINED);
 // 240 x 240 ST7789: an IPS panel (colours inverted), with the usual 80-row offset when it's turned upside down.
-// Rotation 2: the right way up in the prism cube's stand (0 showed him upside down).
-Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_LCD_RST, 2 /* rotation */, true /* IPS */, 240, 240, 0, 0, 0, 80);
+// Which way up he is depends on how the screen sits under the prism, so it's set from the Mac
+// (python3 cube/cube_link.py --orient) and remembered: rotation 0-3, and a left-right mirror.
+Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_LCD_RST, 0 /* rotation */, true /* IPS */, 240, 240, 0, 0, 0, 80);
+Preferences prefs;
+static int rotation = 0;
+static bool mirrorX = false;
 
 JPEGDEC jpeg;
 static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to the screen in one go (no tearing)
@@ -52,6 +58,7 @@ static uint8_t jpgBuf[48 * 1024];                 // one frame's JPEG, decoded f
 static int clipIndex = 0, wantClip = 0;
 static uint32_t clipStart = 0, lastHeard = 0;
 static int brightness = -1;
+static bool forceRedraw = false;
 static String line;
 
 // ---- backlight (Arduino-ESP32 core 3.x and 2.x name the PWM calls differently) ----
@@ -112,9 +119,18 @@ static int onBlock(JPEGDRAW *d) {                   // JPEGDEC hands over the pi
   for (int y = 0; y < d->iHeight; y++) {
     int ty = d->y + y;
     if (ty >= FRAME_SIZE) break;
-    memcpy(frameBuf + ty * FRAME_SIZE + d->x, d->pPixels + y * d->iWidth, min(d->iWidth, FRAME_SIZE - d->x) * 2);
+    int w = min(d->iWidth, FRAME_SIZE - d->x);
+    uint16_t *src = d->pPixels + y * d->iWidth, *row = frameBuf + ty * FRAME_SIZE;
+    if (mirrorX) for (int x = 0; x < w; x++) row[FRAME_SIZE - 1 - (d->x + x)] = src[x];
+    else memcpy(row + d->x, src, w * 2);
   }
   return 1;
+}
+static void applyOrientation(int r, bool m, bool save) {
+  rotation = constrain(r, 0, 3); mirrorX = m;
+  gfx->setRotation(rotation);
+  gfx->fillScreen(0x0000);
+  if (save) { prefs.putInt("rot", rotation); prefs.putBool("mirror", mirrorX); }
 }
 
 static void drawFrame(int f) {
@@ -139,6 +155,12 @@ static void handle(String cmd) {
   String arg = cmd.length() > 2 ? cmd.substring(2) : "";
   arg.trim();
   if (k == 's') wantClip = clipFor(arg);
+  else if (k == 'o') {
+    int sp = arg.indexOf(' ');
+    applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
+    clipStart = millis(); forceRedraw = true;
+    LINK.printf("orientation %d %d\n", rotation, mirrorX ? 1 : 0);
+  }
   else if (k == 'b') setBacklight(arg.toInt());
   // 'h' (heartbeat) only needs to count as hearing from the Mac; anything else is ignored for now
 }
@@ -148,7 +170,8 @@ void setup() {
   backlightBegin();
   setBacklight(0);
   gfx->begin(80000000);
-  gfx->fillScreen(0x0000);
+  prefs.begin("foxcube", false);
+  applyOrientation(prefs.getInt("rot", 0), prefs.getBool("mirror", false), false);
   frameBuf = (uint16_t *)heap_caps_malloc(FRAME_SIZE * FRAME_SIZE * 2, MALLOC_CAP_8BIT);
   setBacklight(BRIGHT_DAY);
   clipIndex = wantClip = clipFor("awake");          // he wakes up when he's plugged in
@@ -172,6 +195,6 @@ void loop() {
   static int shown = -1;
   const Clip &clip = CLIPS[clipIndex];
   int f = clip.first + ((now - clipStart) * FRAME_FPS / 1000) % clip.count;
-  if (f != shown && frameBuf) { drawFrame(f); shown = f; }
+  if ((f != shown || forceRedraw) && frameBuf) { drawFrame(f); shown = f; forceRedraw = false; }
   delay(1);
 }
