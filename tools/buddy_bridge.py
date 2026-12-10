@@ -1704,8 +1704,10 @@ class Cube:
     """A Fox Cube (cube/fox_cube: Narmeset on a little USB display) shows the same mood as the desktop fox.
 
     Any USB serial device that answers "?" with "fox cube ready" is a cube; nothing else is touched for
-    long (a device that doesn't answer is left alone for a few minutes). Mood changes and a heartbeat go
-    to it; POST /cube sends it a raw line (cube/cube_link.py --orient and --nudge use that).
+    long (a device that doesn't answer is left alone for a few minutes). A heartbeat goes to it, and what
+    to show: while Fox Buddy's app is running it says (POST /cube "s <mood>" / "e <clip>": exactly what the
+    desktop fox plays, re-sent every 30 seconds); otherwise the bridge's own mood. POST /cube also passes
+    on settings (cube/cube_link.py --orient and --nudge, and the app's Fox Cube menu).
     config.json "cube": false (Fox Cube > Use the Cube, in the fox's menu) lets go of it and stops looking."""
 
     PATTERNS = ("/dev/cu.usbmodem*", "/dev/cu.wchusbserial*")
@@ -1714,7 +1716,8 @@ class Cube:
         self.buddy, self.port, self.sent, self.beat = buddy, None, None, 0.0
         self.lock, self.skip, self.next_scan = threading.Lock(), {}, 0.0
         self.enabled, self.checked = True, 0.0
-        self.settings = {}       # what the cube last said about itself: rotation, mirror, nudge, brightness
+        self.settings = {}       # what the cube last said about itself: rotation, mirror, nudge, brightness, frames
+        self.app_at = 0.0        # when the app last said what to show
         if start:
             threading.Thread(target=self._run, daemon=True).start()
 
@@ -1728,6 +1731,13 @@ class Cube:
             try: self.port.write(line); return True
             except OSError: self._drop(); return False
 
+    APP_FOR = 75                 # seconds the app's word counts for (it repeats the mood every 30)
+
+    def from_app(self, line):
+        """A line from POST /cube. Showing something ("s"/"e") means the app is driving for a while."""
+        if line[:2] in ("s ", "e "): self.app_at = time.time()
+        return self.send(line)
+
     def _drop(self):
         if self.port:
             log.info("fox cube on %s gone", self.port.path); self.port.close()
@@ -1738,7 +1748,7 @@ class Cube:
         (older firmware says just "fox cube ready"), and the replies to orient, nudge and b. Returns True when
         the line says it (re)started."""
         w = line.split()
-        nums = [int(x) for x in w if re.fullmatch(r"-?\d{1,3}", x)]
+        nums = [int(x) for x in w if re.fullmatch(r"-?\d{1,6}", x)]
         if line.startswith("fox cube ready"):
             if len(nums) == 5:
                 self.settings = dict(zip(("rotation", "mirror", "nudge_x", "nudge_y", "brightness"), nums))
@@ -1746,6 +1756,7 @@ class Cube:
         if w[:1] == ["orientation"] and len(nums) == 2: self.settings.update(rotation=nums[0], mirror=nums[1])
         elif w[:1] == ["nudge"] and len(nums) == 2: self.settings.update(nudge_x=nums[0], nudge_y=nums[1])
         elif w[:1] == ["brightness"] and len(nums) == 1: self.settings.update(brightness=nums[0])
+        elif w[:1] == ["frames"] and len(nums) == 1: self.settings.update(frames=nums[0])
         return False
 
     def _find(self):
@@ -1785,8 +1796,11 @@ class Cube:
             p = self._find()
             with self.lock: self.port, self.sent, self.beat = p, None, 0.0
             if not p: return
-        with self.buddy.lock: mood = self.buddy.mood_locked(now)
-        if mood != self.sent and self.send("s " + mood): self.sent = mood
+        if now - self.app_at < self.APP_FOR:
+            self.sent = None                     # the app is saying what to show; when it stops, the bridge's mood goes again
+        else:
+            with self.buddy.lock: mood = self.buddy.mood_locked(now)
+            if mood != self.sent and self.send("s " + mood): self.sent = mood
         if now - self.beat >= 15:
             lt = time.localtime(now)
             if self.send(f"h {lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec}"): self.beat = now
@@ -2478,7 +2492,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e: log.info("bad jump: %s", e)
         elif self.path == "/cube":                # cube/cube_link.py --orient / --nudge: a raw line for the Fox Cube
             line = body.decode(errors="replace").strip()[:80]
-            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s") and getattr(buddy, "cube", None) is not None and buddy.cube.send(line)
+            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s", "e") and getattr(buddy, "cube", None) is not None and buddy.cube.from_app(line)
             self._reply(204 if ok else 409)
         elif self.path == "/usage":               # from tools/statusline.sh (status line JSON)
             self._reply(204)

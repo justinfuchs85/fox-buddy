@@ -58,7 +58,15 @@
   let target = 'idle', curMood = 'idle', cur = loopOf('idle'), seqStart = 0, loopSince = 0, nextFidget = 0, pendingEvent = null;
   let prepMode = false, demo = false;
   const tapClips = new Set();
-  function startSeq(s) { cur = s; seqStart = millis(); }
+  // The Fox Cube (a little USB display, through the app and the bridge) plays what he plays: each mood he
+  // settles into ("s idle") and each clip ("e tap_disco_working"; the cube has the idle version of each).
+  let cubeMood = '';
+  function toCube(ln) { tell({ cube: ln }); }
+  function startSeq(s) {
+    cur = s; seqStart = millis();
+    if (s.kind === 'loop' && s.from !== cubeMood) { cubeMood = s.from; toCube('s ' + s.from); }
+    else if (s.kind === 'event') toCube('e ' + s.key);
+  }
   function nextHop(a, b) {
     const direct = transOf(a, b); if (direct) return direct;
     if (BASE[a] !== a) return transOf(a, BASE[a]);
@@ -294,6 +302,7 @@
   function setExtra(kind, value, ms) {
     if (value === null || value === false || value === undefined) { delete extras[kind]; return; }
     extras[kind] = { value, from: millis(), until: ms > 0 ? millis() + ms : Infinity };
+    if (kind === 'phone' || kind === 'parcel' || kind === 'flash') toCube('e x_' + kind);    // a message, a download, a screenshot
   }
   function extrasNow(now) {
     const out = {};

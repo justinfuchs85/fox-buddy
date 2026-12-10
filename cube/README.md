@@ -1,22 +1,24 @@
 # Fox Cube
 
 Narmeset on a little desk display: a **Waveshare ESP32-S3-LCD-1.3** (240 × 240), ideally in its prism
-cube, plugged into the Mac with USB. He plays the same moods as on your desktop, at 12 frames a second.
+cube, plugged into the Mac with USB. He plays what the desktop fox plays, at 12 frames a second: every
+mood (working, the letter for an email, the boombox with music, the meeting, the 3D printer...), every gag,
+stretches, waking up, and a phone buzzing for a message, a parcel for a download, a flash for a screenshot.
+No speech bubbles: just him.
 
 ```
-Fox Buddy's bridge ──(his mood)──> cube_link.py on the Mac ──(USB)──> the cube
+the desktop fox ──(what he's playing)──> Fox Buddy's helper ──(USB)──> the cube
 ```
 
 What's here:
 
 | File | What it is |
 |---|---|
-| `fox_cube/fox_cube.ino` | The cube's program (Arduino). |
-| `fox_cube/frames.h` | His moods as pictures, made by `make_frames.py`. Already made: you don't need to run it. |
-| `fox_cube/partitions.csv` | Extra room for the pictures, only needed for 24 frames a second (see below). |
+| `fox_cube/fox_cube.ino` | The cube's program (Arduino). Small: his animations aren't in it. |
+| `frames.bin` | All his animations (about 9 MB), made by `make_frames.py`. Already made: you don't need to run it. |
+| `flash.sh` (with `flash.py`) | Puts the program and the animations on the cube (the Arduino IDE's Upload button tends to fail on this board). |
 | `cube_link.py` | Setup checks (`--doctor`, `--orient`, `--nudge`), and the link for when Fox Buddy can't drive the cube himself. |
-| `flash.sh` | Puts the program on the cube (the Arduino IDE's Upload button tends to fail on this board). |
-| `make_frames.py`, `export.html` | Redraw `frames.h` after changing his drawings. |
+| `make_frames.py`, `export.html` | Redraw `frames.bin` after changing his drawings. |
 
 ## 1. Set up the Arduino IDE (once)
 
@@ -35,25 +37,32 @@ What's here:
    - Port: the one that looks like `/dev/cu.usbmodem…`
    - USB CDC On Boot: **Disabled** (the USB-C port goes through a separate USB chip, not the ESP32's own USB)
    - Flash Size: **16MB (128Mb)**
-   - Partition Scheme: **16M Flash (3MB APP/9.9MB FATFS)** (the default is far too small for his pictures)
+   - Partition Scheme: **16M Flash (3MB APP/9.9MB FATFS)** (his animations go in the 9.9 MB part)
    - PSRAM: **OPI PSRAM** (not required, harmless)
-4. **Sketch › Export Compiled Binary.** This only builds the program (a minute or so; the pictures are big).
-5. In Terminal, from the fox-buddy folder: `bash cube/flash.sh`. It sends the program to the cube in small,
-   paced bursts; the first run also sets up Espressif's flashing tool. A couple of minutes.
+4. **Sketch › Export Compiled Binary.** This only builds the program (under a minute).
+5. Quit the Arduino IDE (it can hold on to the cube's port).
+6. In Terminal, from the fox-buddy folder: `bash cube/flash.sh`. It sends the program, then his animations
+   (`frames.bin`, about 9 MB, in 18 pieces), in small paced bursts; the first run also sets up Espressif's
+   flashing tool. The program takes a minute; the animations 5 to 25 minutes the first time, depending on
+   how fast the cube's USB copes (it slows down by itself when something doesn't get through).
+   - If it stops partway, run it again: pieces already on the cube are skipped.
+   - Later, `bash cube/flash.sh program` sends just the program (after a new export) and
+     `bash cube/flash.sh frames` just the animations (after they're redrawn; only changed pieces go).
 
 Why not the Upload button: the board's USB goes through a CH343 chip that, with macOS's built-in driver,
 drops data during a normal upload ("No more data to read from the serial port"). The original desk-buddy
 project hit the same thing on this board and paced its uploads; `flash.sh` does the same.
 
-He should appear and wake up (press **RESET** or replug if he doesn't). With nothing telling him
-otherwise, he settles into a dimmer idle after a minute.
+He should appear and wake up (replug if he doesn't). With nothing telling him otherwise, he settles into a
+dimmer idle after a minute. If the screen says **No animations yet**, the program's on but `frames.bin`
+isn't: `bash cube/flash.sh frames`.
 
 If `flash.sh` can't connect: unplug the cube, hold **BOOT**, plug it back in, let go, and run it again.
 
 ## 3. Connect him to Fox Buddy
 
 Nothing to do, from Fox Buddy 1.1.15: plug the cube in and within a few seconds Fox Buddy finds it and
-it follows along. (Fox Buddy's helper looks for USB devices that answer like a Fox Cube; anything else
+it follows along. From 1.1.17 it plays exactly what the desktop fox plays; before that, just his moods. (Fox Buddy's helper looks for USB devices that answer like a Fox Cube; anything else
 plugged in is left alone.) `python3 cube/cube_link.py --doctor` tells you whether it's connected.
 
 On an older Fox Buddy, or with Just the Fox (no helper), run the link yourself and leave the window open:
@@ -74,22 +83,22 @@ python3 cube/cube_link.py
   --orient` and `--nudge` do the same from the Terminal.
 - **Flashing says the port is busy.** Right-click › Fox Cube › switch off **Use the Cube** first (flash.sh
   also pauses Fox Buddy's helper by itself), and switch it back on afterwards.
-- **"Text section exceeds available space"** or **"Sketch too big"**. Check Flash Size is **16MB** and
-  Partition Scheme is **16M Flash (3MB APP/9.9MB FATFS)**.
-- **Smoother, at 24 frames a second** (like the Mac). Set `FPS = 24` in `make_frames.py` and run it; the
-  pictures double to about 4 MB. Then pick Partition Scheme **Custom** if your Arduino IDE lists it, so it
-  uses `partitions.csv` (12 MB for the program).
+- **"frames.bin doesn't fit"** or **"Sketch too big"**. Check Flash Size is **16MB** and Partition
+  Scheme is **16M Flash (3MB APP/9.9MB FATFS)**.
 
 ## What it understands
 
-`cube_link.py` sends one line at a time: `s <mood>` (his mood), `h <seconds>` (a heartbeat; with none for
-a minute he goes back to idle, dimmed), `b <0-100>` (brightness). You can try them by hand in the Arduino
-IDE's **Serial Monitor** (115200 baud, "Newline"): type `s done` and he celebrates.
+One line at a time: `s <mood>` (a mood, round and round), `e <clip>` (a clip once, then back to the mood),
+`h <seconds>` (a heartbeat; with none for a minute he goes back to idle, dimmed), `b <10-100>`
+(brightness), `orient <r> <m>`, `nudge <dx> <dy>`, and `?`. You can try them by hand in the Arduino IDE's
+**Serial Monitor** (115200 baud, "Newline"): type `s done` and he celebrates, `e tap_disco` and he dances.
 
-Moods with pictures: idle, working, alert, done, night (dimmed), awake, letter, flag. The bridge's other
-moods use the closest one.
+Moods: idle, working, alert, done, waiting, longhaul, night (dimmed), meeting, awake, letter, flag,
+boombox, hop, printdone, printfail. Clips: the 14 gags (`tap_pounce` … `tap_dubstep`), `tap_prep`,
+`tap_startle`, `stretch`, `pounce`, `hello`, `oops`, the three fidgets, `wake`, and `x_phone`, `x_parcel`,
+`x_flash`. The desktop asks for its own names (`tap_disco_working`); the cube drops the mood off the end.
 
 ## Next steps
 
-- His usage colour (turning red near a limit), gags on a shake (the board has a motion sensor), and
-  over Wi-Fi.
+- His usage colour (turning red near a limit), gags on a shake (the board has a motion sensor), the
+  lantern and coffee mug, and over Wi-Fi.

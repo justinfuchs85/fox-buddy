@@ -1,81 +1,116 @@
 #!/usr/bin/env python3
-"""Draws Narmeset's moods as short JPEG loops for the prism cube and writes fox_cube/frames.h.
+"""Draws all of Narmeset's animations as JPEG frames for the prism cube and writes cube/frames.bin.
 
 Run it after changing his drawings (characters/fox). Needs Python 3, Pillow and Playwright with Chromium:
     pip3 install pillow playwright && python3 -m playwright install chromium
-    python3 cube/make_frames.py            # add --mirror if the cube shows him back to front
-                                           # add --preview to also write cube/preview.png
+    python3 cube/make_frames.py            # add --preview to also write cube/preview.png
 
 He's drawn on black: the prism cube turns black into clear glass, so he floats.
-The frames are stored as base64 text inside frames.h so the sketch needs no file system;
-the board decodes one frame at a time (about 9 KB), so it doesn't need PSRAM either. At 12 frames a
-second it all fits the usual 3 MB app space; at 24 it's about 4 MB, and the Arduino IDE needs
-Partition Scheme: Custom so fox_cube/partitions.csv (12 MB for the app) is used.
+frames.bin goes in the board's data area (bash cube/flash.sh writes it there), not in the program, so
+there's room for everything the desktop fox plays: his moods (loops), and the one-off clips (gags,
+stretches, waking up, and the app's little extras: a message buzzing on a phone, a download dropping in,
+a screenshot's flash). The program reads one frame at a time (a few KB), so it needs no PSRAM.
+
+frames.bin, all little-endian:
+  "FOXF", u16 version (1), u16 fps, u16 size, u16 clip count, u32 frame count
+  per clip:  char name[24] (zero-padded), u8 kind (0 a loop, 1 plays once), 3 bytes padding, u32 first, u32 count
+  per frame: u32 offset (from the start of the file), u32 length
+  then the JPEGs.
 """
-import argparse, asyncio, base64, io, pathlib
-from PIL import Image, ImageOps
-from playwright.async_api import async_playwright
+import argparse, asyncio, base64, io, pathlib, struct
 
 HERE = pathlib.Path(__file__).resolve().parent
-FPS = 12                      # frames a second on the cube (24 matches the Mac but needs Partition Scheme: Custom)
+OUT = HERE / "frames.bin"
+FPS = 12                      # frames a second on the cube (the Mac draws 24)
 SIZE = 240                    # the ESP32-S3-LCD-1.3 is 240 x 240
+QUALITY = 75                  # about 7 KB a frame; frames.bin must fit the 9.9 MB data area
 # mood -> how many of his 24-a-second ticks to take. Long loops (working rotates through a minute of
 # acts) are cut to a few seconds that loop cleanly enough.
-CLIPS = {
-    "idle": 48, "working": 72, "alert": 18, "done": 24, "night": 64,
-    "awake": 40, "letter": 24, "flag": 24,
+LOOPS = {
+    "idle": 48, "working": 72, "alert": 18, "done": 24, "waiting": 18, "longhaul": 72, "night": 64,
+    "meeting": 18, "awake": 40, "letter": 24, "flag": 24, "boombox": 32, "hop": 8, "printdone": 24,
+    "printfail": 66,
 }
+# name on the cube -> the desktop clip it's drawn from. Gags and stretches come in a version per mood on
+# the desktop; the cube has the idle one of each (it asks for "tap_disco" when the Mac plays "tap_disco_working").
+GAGS = ["pounce", "tailchase", "sneeze", "howl", "zoomies", "hiccup", "leaf", "boop", "yawn", "peekaboo",
+        "disco", "floss", "dab", "dubstep"]
+EVENTS = {**{f"tap_{g}": f"tap_{g}_idle" for g in GAGS},
+          "tap_prep": "tap_prep_idle", "tap_startle": "tap_startle_night", "stretch": "stretch_idle",
+          "pounce": "pounce_idle", "hello": "hello", "oops": "oops", "fidget_toss": "fidget_toss",
+          "fidget_twitch": "fidget_twitch", "fidget_bubble": "fidget_bubble", "wake": "wake_idle"}
+# the app's extras, drawn over him idling: name -> (extra, ticks)
+EXTRAS = {"x_phone": ("phone", 60), "x_parcel": ("parcel", 60), "x_flash": ("flash", 18)}
 
-async def render(mirror):
-    out = {}
+def png(url, im_list):
+    from PIL import Image
+    im_list.append(Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB"))
+
+async def render():
+    from playwright.async_api import async_playwright
+    out = {}                  # name -> (kind, frames)
+    step = 24 // FPS
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": SIZE, "height": SIZE})
         await pg.goto((HERE / "export.html").as_uri())
         await pg.wait_for_function("window.frame && window.__character")
-        for mood, ticks in CLIPS.items():
+        for mood, ticks in LOOPS.items():
             n = min(ticks, await pg.evaluate(f"loopLen('{mood}')"))
+            if not n: print(f"{mood}: not drawn, skipped"); continue
             frames = []
-            for t in range(0, n, 24 // FPS):
-                url = await pg.evaluate(f"frame('{mood}', {t}, {SIZE})")
-                im = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB")
-                if mirror: im = ImageOps.mirror(im)
-                frames.append(im)
-            out[mood] = frames
-            print(f"{mood}: {len(frames)} frames")
+            for t in range(0, n, step): png(await pg.evaluate(f"frame('{mood}', {t}, {SIZE})"), frames)
+            out[mood] = (0, frames)
+        for name, src in EVENTS.items():
+            if not await pg.evaluate(f"hasClip('{src}')"): print(f"{name}: no clip {src}, skipped"); continue
+            n, frames = await pg.evaluate(f"clipLen('{src}')"), []
+            for t in range(0, n, step): png(await pg.evaluate(f"clipFrame('{src}', {t}, {SIZE})"), frames)
+            out[name] = (1, frames)
+        for name, (extra, n) in EXTRAS.items():
+            frames = []
+            for t in range(0, n, step): png(await pg.evaluate(f"frame('idle', {t}, {SIZE}, '{extra}')"), frames)
+            out[name] = (1, frames)
         await b.close()
+    for name, (kind, frames) in out.items(): print(f"{name}: {len(frames)} frames{' (once)' if kind else ''}")
     return out
 
 def jpeg(im):
     buf = io.BytesIO()
-    im.save(buf, "JPEG", quality=82, subsampling=2)     # about 9 KB a frame
+    im.save(buf, "JPEG", quality=QUALITY, subsampling=2, optimize=True)
     return buf.getvalue()
 
-def write_header(clips):
-    blobs, table, clip_rows = [], [], []
-    for mood, frames in clips.items():
-        clip_rows.append((mood, len(table), len(frames)))
-        for im in frames:
-            b = base64.b64encode(jpeg(im)).decode()
-            table.append((sum(len(x) for x in blobs), len(b)))
-            blobs.append(b)
-    text = "".join(blobs)
-    lines = [f'  "{text[i:i + 120]}"' for i in range(0, len(text), 120)]
-    h = ["// Made by cube/make_frames.py: Narmeset's moods as JPEG frames (base64). Don't edit by hand.",
-         "#pragma once", "#include <stdint.h>", "",
-         f"#define FRAME_SIZE {SIZE}", f"#define FRAME_FPS {FPS}", "",
-         "struct Clip { const char *mood; uint16_t first, count; };",
-         f"static const Clip CLIPS[] = {{", *[f'  {{"{m}", {a}, {n}}},' for m, a, n in clip_rows], "};",
-         f"static const uint16_t CLIP_COUNT = {len(clip_rows)};", "",
-         "struct FrameRef { uint32_t offset, length; };   // into FRAMES_B64",
-         "static const FrameRef FRAMES[] = {", *[f"  {{{o}, {n}}}," for o, n in table], "};", "",
-         "static const char FRAMES_B64[] =", *lines, ";", ""]
-    path = HERE / "fox_cube" / "frames.h"
-    path.write_text("\n".join(h))
-    print(f"{len(table)} frames, {len(text) * 3 // 4 // 1024} KB of JPEG -> {path.relative_to(HERE.parent)}")
+def pack(clips):
+    """clips: name -> (kind, [JPEG bytes]); returns frames.bin's bytes."""
+    names = list(clips)
+    total = sum(len(f) for _, f in clips.values())
+    head = struct.pack("<4sHHHHI", b"FOXF", 1, FPS, SIZE, len(names), total)
+    table_end = len(head) + 36 * len(names) + 8 * total
+    clip_rows, frame_rows, data, first = [], [], [], 0
+    for name in names:
+        kind, frames = clips[name]
+        assert len(name.encode()) < 24, name
+        clip_rows.append(struct.pack("<24sB3xII", name.encode(), kind, first, len(frames)))
+        for j in frames:
+            frame_rows.append(struct.pack("<II", table_end + sum(len(d) for d in data), len(j)))
+            data.append(j)
+        first += len(frames)
+    return head + b"".join(clip_rows) + b"".join(frame_rows) + b"".join(data)
+
+def unpack(blob):
+    """frames.bin -> {name: (kind, [JPEG bytes])} (for the tests and --check)."""
+    magic, ver, fps, size, nclips, nframes = struct.unpack_from("<4sHHHHI", blob)
+    assert magic == b"FOXF" and ver == 1
+    at, clips, refs = 16, [], []
+    for _ in range(nclips):
+        name, kind, first, count = struct.unpack_from("<24sB3xII", blob, at); at += 36
+        clips.append((name.rstrip(b"\0").decode(), kind, first, count))
+    for _ in range(nframes):
+        refs.append(struct.unpack_from("<II", blob, at)); at += 8
+    return {n: (k, [blob[o:o + l] for o, l in refs[f:f + c]]) for n, k, f, c in clips}
 
 def preview(clips):
-    rows = [fr[:: max(1, len(fr) // 6)][:6] for fr in clips.values()]
+    from PIL import Image
+    rows = [fr[:: max(1, len(fr) // 6)][:6] for _, fr in clips.values()]
     sheet = Image.new("RGB", (6 * 128, len(rows) * 128), "black")
     for y, row in enumerate(rows):
         for x, im in enumerate(row):
@@ -84,9 +119,10 @@ def preview(clips):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mirror", action="store_true", help="flip him left to right (for a prism that mirrors)")
     ap.add_argument("--preview", action="store_true", help="also write cube/preview.png")
     a = ap.parse_args()
-    clips = asyncio.run(render(a.mirror))
-    write_header(clips)
+    clips = asyncio.run(render())
     if a.preview: preview(clips)
+    blob = pack({n: (k, [jpeg(im) for im in fr]) for n, (k, fr) in clips.items()})
+    OUT.write_bytes(blob)
+    print(f"{sum(len(f) for _, f in clips.values())} frames in {len(clips)} animations, {len(blob) // 1024} KB -> {OUT.relative_to(HERE.parent)}")

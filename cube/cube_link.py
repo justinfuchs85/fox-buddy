@@ -179,6 +179,11 @@ def doctor():
         print("   -> No cube on USB. Use a data cable, straight into the Mac."); return
     port = ports[0]
     if bridge_cube():
+        try:
+            with urllib.request.urlopen(STATUS, timeout=1) as r: frames = (json.load(r).get("cube_settings") or {}).get("frames")
+        except Exception: frames = None
+        if frames == 0:
+            print(f"2. Fox Buddy has the cube on {bridge_cube()}, but its animations aren't on it yet:  bash cube/flash.sh frames"); return
         print(f"2. Fox Buddy is driving the cube on {bridge_cube()}. Everything works: nothing to run."); return
     held = subprocess.run(["lsof", "-t", port], capture_output=True, text=True).stdout.split()
     if held:
@@ -195,6 +200,8 @@ def doctor():
             heard.extend(l for l in p.lines(0.2) if l)
     p.write("?"); take(2)
     if any("fox cube ready" in l for l in heard):
+        if "frames 0" in heard:
+            print("3. The cube answered, but its animations aren't on it yet:  bash cube/flash.sh frames"); p.close(); return
         print("3. The cube answered. Everything works: run  python3 cube/cube_link.py"); p.close(); return
     print("3. No answer to '?'. Restarting the cube through the USB chip and listening to it start up…")
     try:                                                  # RTS on, DTR off pulls the board's reset line

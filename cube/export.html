@@ -6,15 +6,30 @@
 <script>
 const L = window.__character;
 const expand = seq => { const out = []; for (const [id, n] of seq) for (let k = 0; k < n; k++) out.push(id); return out; };
-const ids = m => expand(L.LOOPS[m] || []).filter(id => L.D[id]);
-window.loopLen = m => ids(m).length;
-// One frame of a mood's loop at tick (24 ticks a second), size x size, on black; a PNG data URL.
-window.frame = (m, tick, size) => {
+const loopIds = m => expand(L.LOOPS[m] || []).filter(id => L.D[id]);
+const clipIds = n => expand((L.CLIPS[n] || {}).seq || []).filter(id => L.D[id]);
+window.loopLen = m => loopIds(m).length;
+window.clipLen = n => clipIds(n).length;
+window.hasClip = n => !!L.CLIPS[n];
+function draw(size, paint) {
   const c = document.getElementById('c'); c.width = c.height = size;
   const ctx = c.getContext('2d'); ctx.setTransform(size / 240, 0, 0, size / 240, 0, 0);
-  const list = ids(m);
   L.setTint('#ff7a45'); L.setLine('glow');
-  L.render(ctx, m, list[tick % list.length], tick, { dim: false, time: tick / 24 });
+  paint(ctx);
   return c.toDataURL('image/png');
-};
+}
+// One frame of a mood's loop at tick (24 ticks a second), size x size, on black; a PNG data URL.
+// extra: one of the app's little extras drawn over him (phone, parcel, flash), age in seconds from the tick.
+window.frame = (m, tick, size, extra) => draw(size, ctx => {
+  const list = loopIds(m), age = tick / 24, X = {};
+  if (extra === 'phone') { X.phone = true; X.phoneAge = age; }
+  if (extra === 'parcel') X.parcel = Math.min(1, age / 1.6);
+  if (extra === 'flash') X.flash = Math.max(0, 1 - age / 0.5);
+  L.render(ctx, m, list[tick % list.length], tick, { dim: false, time: age, extras: extra ? X : undefined });
+});
+// One frame of a clip (a gag, a stretch, waking up...), drawn the way the desktop draws it.
+window.clipFrame = (n, tick, size) => draw(size, ctx => {
+  const list = clipIds(n), id = list[Math.min(tick, list.length - 1)];
+  L.render(ctx, L.fxFor(id), id, tick, { dim: false, time: tick / 24 });
+});
 </script>

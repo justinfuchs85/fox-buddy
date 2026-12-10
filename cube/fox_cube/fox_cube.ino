@@ -1,15 +1,22 @@
 // Fox Cube: Narmeset on a Waveshare ESP32-S3-LCD-1.3 (240 x 240 ST7789, often in a prism cube).
 //
-// Plug it into the Mac with USB. cube/cube_link.py on the Mac reads his mood from Fox Buddy's bridge and
-// sends it here, one line at a time:
-//   s <mood>     show a mood (idle, working, alert, done, night, awake, letter, flag, and the bridge's others)
+// Plug it into the Mac with USB. Fox Buddy (or cube/cube_link.py) sends it what the desktop fox is doing,
+// one line at a time:
+//   s <mood>     show a mood, round and round (idle, working, alert, done, waiting, night, letter, boombox...)
+//   e <clip>     play a clip once, then back to the mood (a gag, a stretch, waking up, a phone buzzing...).
+//                "tap_disco_working" finds "tap_disco": the cube has one version of each, not one per mood
 //   h <seconds>  heartbeat (seconds since local midnight); with none for a minute he goes back to idle, dimmed
 //   b <10-100>   daytime brightness (night and offline are a share of it), remembered
 //   orient <r> <m>  rotation 0-3 and mirror 0/1 (left-right), remembered across restarts
 //   nudge <dx> <dy> move him by that many pixels (right and down are positive), remembered too
 //   (Whole words, because Fox Buddy's helper speaks the old Lump protocol, where "o" and "n" mean other things.)
 //   ?            answers "fox cube ready <rotation> <mirror> <nudge x> <nudge y> <brightness>" (so the Mac
-//                knows it found the cube, not some other USB gadget, and how it's set up)
+//                knows it found the cube, not some other USB gadget, and how it's set up), then
+//                "frames <count>" (0: the animations haven't been put on it yet)
+//
+// His animations aren't in this program: they're cube/frames.bin (made by cube/make_frames.py), which
+// cube/flash.sh writes into the board's data area. So the program stays small and quick to send, and
+// there's room for everything the desktop fox plays.
 //
 // Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Disabled (the USB-C port
 // is a CH343 USB-serial chip on UART0, not the ESP32's own USB),
@@ -20,7 +27,7 @@
 #include <JPEGDEC.h>
 #include <esp_heap_caps.h>
 #include <Preferences.h>
-#include "frames.h"
+#include <esp_partition.h>
 
 // The USB-C port reaches the ESP32 through a CH343 USB-serial chip on UART0, not the chip's own USB.
 // With "USB CDC On Boot" enabled, Serial means the chip's own USB (which goes nowhere here) and UART0 is
@@ -57,11 +64,21 @@ static int nudgeX = 0, nudgeY = 0;
 static int dayLevel = BRIGHT_DAY;           // the user's brightness; night and offline scale from it
 
 JPEGDEC jpeg;
+#define FRAME_SIZE 240
 static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to the screen in one go (no tearing)
-static uint8_t jpgBuf[48 * 1024];                 // one frame's JPEG, decoded from base64
+static uint8_t jpgBuf[48 * 1024];                 // one frame's JPEG, read from the data area
 
-static int clipIndex = 0, wantClip = 0;
-static uint32_t clipStart = 0, lastHeard = 0;
+// frames.bin (see cube/make_frames.py): a header, the clips, where each frame is, then the JPEGs.
+struct Clip { char name[24]; uint8_t kind; uint8_t pad[3]; uint32_t first, count; };   // kind 1: plays once
+struct FrameRef { uint32_t offset, length; };
+static const esp_partition_t *store = nullptr;
+static Clip *clips = nullptr;
+static FrameRef *frames = nullptr;
+static uint16_t clipCount = 0, fps = 12;
+static uint32_t frameCount = 0;
+
+static int moodClip = -1, eventClip = -1;         // what he's doing, and a clip playing over it (or -1)
+static uint32_t moodStart = 0, eventStart = 0, lastHeard = 0;
 static int brightness = -1;
 static bool forceRedraw = false;
 static String line;
@@ -87,39 +104,55 @@ static void backlightBegin() {
 #endif
 }
 
-// ---- moods ----
-static int clipFor(const String &mood) {
-  for (int i = 0; i < CLIP_COUNT; i++) if (mood == CLIPS[i].mood) return i;
-  // the bridge's moods that have no loop of their own here, mapped to the closest one
-  const char *alias[][2] = {
-    {"waiting", "alert"}, {"longhaul", "working"}, {"meeting", "alert"}, {"boombox", "done"},
-    {"hop", "awake"}, {"printdone", "done"}, {"printfail", "alert"},
-  };
-  for (auto &a : alias) if (mood == a[0]) return clipFor(a[1]);
-  return 0;                                         // idle
+// ---- his animations ----
+static bool loadFrames() {
+  esp_partition_iterator_t it = esp_partition_find(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, NULL);
+  while (it) {                                       // whichever data partition holds frames.bin
+    const esp_partition_t *p = esp_partition_get(it);
+    uint8_t head[16];
+    if (esp_partition_read(p, 0, head, sizeof head) == ESP_OK && !memcmp(head, "FOXF", 4) && head[4] == 1) {
+      store = p; esp_partition_iterator_release(it); break;
+    }
+    it = esp_partition_next(it);
+  }
+  if (!store) return false;
+  uint8_t head[16];
+  esp_partition_read(store, 0, head, sizeof head);
+  memcpy(&fps, head + 6, 2); memcpy(&clipCount, head + 10, 2); memcpy(&frameCount, head + 12, 4);
+  if (!fps || !clipCount || !frameCount || clipCount > 500 || frameCount > 20000) { store = nullptr; return false; }
+  clips = (Clip *)malloc(clipCount * sizeof(Clip));
+  frames = (FrameRef *)malloc(frameCount * sizeof(FrameRef));
+  if (!clips || !frames) { store = nullptr; return false; }
+  esp_partition_read(store, 16, clips, clipCount * sizeof(Clip));
+  esp_partition_read(store, 16 + clipCount * sizeof(Clip), frames, frameCount * sizeof(FrameRef));
+  for (int i = 0; i < clipCount; i++) clips[i].name[23] = 0;
+  return true;
 }
-static bool isNight() { return strcmp(CLIPS[clipIndex].mood, "night") == 0; }
+
+static int findClip(String name, int kind) {        // "tap_disco_working" -> tap_disco, "wake_night" -> wake
+  while (name.length()) {
+    for (int i = 0; i < clipCount; i++) if (clips[i].kind == kind && name == clips[i].name) return i;
+    int u = name.lastIndexOf('_');
+    if (u <= 0) break;
+    name = name.substring(0, u);
+  }
+  return -1;
+}
+static int moodFor(const String &mood) {
+  int i = findClip(mood, 0);
+  if (i >= 0) return i;
+  const char *alias[][2] = {{"waiting", "alert"}, {"longhaul", "working"}, {"meeting", "alert"}, {"printfail", "alert"},
+                            {"printdone", "done"}, {"boombox", "done"}, {"hop", "awake"}};   // older frames.bin
+  for (auto &a : alias) if (mood == a[0]) return findClip(a[1], 0);
+  return findClip("idle", 0);
+}
+static void setMood(const String &mood) {
+  int i = moodFor(mood);
+  if (i != moodClip) { moodClip = i; moodStart = millis(); }
+}
+static bool isNight() { return moodClip >= 0 && !strcmp(clips[moodClip].name, "night"); }
 
 // ---- drawing ----
-static int base64Decode(const char *in, uint32_t len, uint8_t *out, uint32_t cap) {
-  static int8_t table[256];
-  static bool ready = false;
-  if (!ready) {
-    memset(table, -1, sizeof table);
-    const char *abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    for (int i = 0; i < 64; i++) table[(uint8_t)abc[i]] = i;
-    ready = true;
-  }
-  uint32_t n = 0, acc = 0; int bits = 0;
-  for (uint32_t i = 0; i < len; i++) {
-    int8_t v = table[(uint8_t)in[i]];
-    if (v < 0) continue;                              // '=' padding
-    acc = (acc << 6) | v; bits += 6;
-    if (bits >= 8) { bits -= 8; if (n >= cap) return -1; out[n++] = (acc >> bits) & 0xFF; }
-  }
-  return n;
-}
-
 static int onBlock(JPEGDRAW *d) {                   // JPEGDEC hands over the picture a block at a time
   for (int y = 0; y < d->iHeight; y++) {
     int ty = d->y + y;
@@ -138,11 +171,11 @@ static void applyOrientation(int r, bool m, bool save) {
   if (save) { prefs.putInt("rot", rotation); prefs.putBool("mirror", mirrorX); }
 }
 
-static void drawFrame(int f) {
-  const FrameRef &r = FRAMES[f];
-  int n = base64Decode(FRAMES_B64 + r.offset, r.length, jpgBuf, sizeof jpgBuf);
-  if (n <= 0) return;
-  if (jpeg.openRAM(jpgBuf, n, onBlock)) {
+static void drawFrame(uint32_t f) {
+  if (f >= frameCount) return;
+  const FrameRef &r = frames[f];
+  if (r.length > sizeof jpgBuf || esp_partition_read(store, r.offset, jpgBuf, r.length) != ESP_OK) return;
+  if (jpeg.openRAM(jpgBuf, r.length, onBlock)) {
     jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
     jpeg.decode(0, 0, 0);
     jpeg.close();
@@ -150,9 +183,19 @@ static void drawFrame(int f) {
   }
 }
 
+static void noFrames() {                            // the program's on, but frames.bin isn't yet
+  gfx->fillScreen(0x0000);
+  gfx->setTextColor(0xFBE8); gfx->setTextSize(2);
+  gfx->setCursor(24, 84);  gfx->println("No animations yet");
+  gfx->setTextColor(0xFFFF); gfx->setTextSize(1);
+  gfx->setCursor(24, 120); gfx->println("On the Mac, from fox-buddy:");
+  gfx->setCursor(24, 138); gfx->println("bash cube/flash.sh frames");
+}
+
 // ---- the Mac ----
 static void hello() {
   LINK.printf("fox cube ready %d %d %d %d %d\n", rotation, mirrorX ? 1 : 0, nudgeX, nudgeY, dayLevel);
+  LINK.printf("frames %u\n", store ? frameCount : 0);
 }
 
 static void handle(String cmd) {
@@ -165,11 +208,15 @@ static void handle(String cmd) {
   String arg = space > 0 ? cmd.substring(space + 1) : "";
   arg.trim();
   char k = word.length() == 1 ? word[0] : 0;
-  if (k == 's') wantClip = clipFor(arg);
+  if (k == 's' && store) setMood(arg);
+  else if (k == 'e' && store) {
+    int i = findClip(arg, 1);
+    if (i >= 0) { eventClip = i; eventStart = millis(); }
+  }
   else if (word == "orient") {
     int sp = arg.indexOf(' ');
     applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
-    clipStart = millis(); forceRedraw = true;
+    forceRedraw = true;
     LINK.printf("orientation %d %d\n", rotation, mirrorX ? 1 : 0);
   } else if (word == "nudge") {
     int sp = arg.indexOf(' ');
@@ -197,8 +244,8 @@ void setup() {
   dayLevel = prefs.getInt("bri", BRIGHT_DAY);
   frameBuf = (uint16_t *)heap_caps_malloc(FRAME_SIZE * FRAME_SIZE * 2, MALLOC_CAP_8BIT);
   setBacklight(dayLevel);
-  clipIndex = wantClip = clipFor("awake");          // he wakes up when he's plugged in
-  clipStart = millis();
+  if (loadFrames()) setMood("awake");               // he wakes up when he's plugged in
+  else noFrames();
   hello();
 }
 
@@ -210,14 +257,18 @@ void loop() {
   }
   uint32_t now = millis();
   bool offline = lastHeard == 0 ? now > OFFLINE_AFTER_MS : now - lastHeard > OFFLINE_AFTER_MS;
-  if (offline) wantClip = clipFor("idle");
-  if (wantClip != clipIndex) { clipIndex = wantClip; clipStart = now; }
   setBacklight(offline ? dayLevel * BRIGHT_OFFLINE / 100 : isNight() ? dayLevel * BRIGHT_NIGHT / 100 : dayLevel);
+  if (!store || !frameBuf) { delay(20); return; }
+  if (offline && moodClip >= 0 && strcmp(clips[moodClip].name, "idle")) setMood("idle");
 
-  // which frame belongs to this moment: by the clock, so a slow frame skips ahead instead of slowing him down
-  static int shown = -1;
-  const Clip &clip = CLIPS[clipIndex];
-  int f = clip.first + ((now - clipStart) * FRAME_FPS / 1000) % clip.count;
-  if ((f != shown || forceRedraw) && frameBuf) { drawFrame(f); shown = f; forceRedraw = false; }
+  // which frame belongs to this moment: by the clock, so a slow frame skips ahead instead of slowing him down.
+  // A clip plays once over his mood, then he's back to the mood where it would have been.
+  static uint32_t shown = UINT32_MAX;
+  uint32_t f;
+  if (eventClip >= 0 && (uint64_t)(now - eventStart) * fps / 1000 >= clips[eventClip].count) eventClip = -1;
+  if (eventClip >= 0) f = clips[eventClip].first + (uint64_t)(now - eventStart) * fps / 1000;
+  else if (moodClip >= 0) f = clips[moodClip].first + ((uint64_t)(now - moodStart) * fps / 1000) % clips[moodClip].count;
+  else return;
+  if ((f != shown || forceRedraw)) { drawFrame(f); shown = f; forceRedraw = false; }
   delay(1);
 }

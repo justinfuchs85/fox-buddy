@@ -1706,6 +1706,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         guard let body = m.body as? [String: Any] else { return }
         if m.name == "bubble" { fromBubble(body); return }
         if let s = body["say"] as? String { link.send(s) }
+        if let c = body["cube"] as? String { cubeShow(c) }
         if body["ready"] as? Bool == true {
             ready = true
             clips = (body["clips"] as? [String]) ?? []
@@ -3666,6 +3667,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     var cubePath: String? = nil
     var cubeSettings: [String: Int] = [:]
     var cubeChecked = false
+    var cubeFrames: Int? = nil                // how many animation frames the cube has (0: none yet; nil: older firmware)
 
     var cubeEnabled: Bool {
         get {
@@ -3693,8 +3695,22 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                 self.cubeSettings = ((j?["cube_settings"] as? [String: Any]) ?? [:]).compactMapValues { ($0 as? NSNumber)?.intValue }
                 if self.cubeChecked, was == nil, self.cubePath != nil { self.say("Found my cube. I'm on two screens now.") }
                 self.cubeChecked = true
+                self.cubeFrames = (j?["cube_settings"] as? [String: Any])?["frames"] as? Int
+                if !self.cubeMoodLine.isEmpty { self.cubeShow(self.cubeMoodLine) }       // still here, still showing this
             }
         }.resume()
+    }
+
+    /// What the desktop fox is playing, passed on to the cube: "s <mood>" when he settles into a mood, "e <clip>"
+    /// for a clip. Quietly: only while a cube is plugged in. The mood is sent again every 30 seconds (checkCube),
+    /// so the bridge knows the app is still the one saying what the cube shows.
+    var cubeMoodLine = ""
+    func cubeShow(_ line: String) {
+        guard line.range(of: #"^[se] [a-z0-9_]{1,40}$"#, options: .regularExpression) != nil else { return }
+        if line.hasPrefix("s ") { cubeMoodLine = line }
+        guard cubeEnabled, cubePath != nil, let url = URL(string: BRIDGE + "/cube") else { return }
+        var req = URLRequest(url: url); req.httpMethod = "POST"; req.httpBody = line.data(using: .utf8); req.timeoutInterval = 2
+        URLSession.shared.dataTask(with: req).resume()
     }
 
     /// Sends the cube one setting through the bridge ("orient r m", "nudge dx dy" or "b level").
@@ -3702,7 +3718,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         guard let url = URL(string: BRIDGE + "/cube") else { return }
         var req = URLRequest(url: url); req.httpMethod = "POST"; req.httpBody = line.data(using: .utf8); req.timeoutInterval = 3
         URLSession.shared.dataTask(with: req) { [weak self] _, resp, _ in
-            let ok = (resp as? HTTPURLResponse)?.statusCode == 200
+            let ok = ((resp as? HTTPURLResponse)?.statusCode).map { (200..<300).contains($0) } ?? false
             DispatchQueue.main.async {
                 guard let self else { return }
                 if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.checkCube() } }
@@ -3714,7 +3730,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     func cubeItems() -> [NSMenuItem] {
         checkCube()
         let on = cubeEnabled, there = on && cubePath != nil
-        let status = !on ? "Switched Off" : cubePath != nil ? "Plugged In" : bridgeConnected ? "Not Plugged In" : "Needs the Bridge Running"
+        let status = !on ? "Switched Off" : cubePath == nil ? (bridgeConnected ? "Not Plugged In" : "Needs the Bridge Running")
+            : cubeFrames == 0 ? "Plugged In, No Animations Yet" : "Plugged In"
         let rot = cubeSettings["rotation", default: 0], mirror = cubeSettings["mirror", default: 0] == 1
         let bri = cubeSettings["brightness"]
         var items = [item("Cube: \(status)", nil),

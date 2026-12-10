@@ -1,0 +1,27 @@
+# Builds the Fox Cube's program (cube/fox_cube) the way the Arduino IDE does, so a mistake shows up here
+# instead of on someone's desk, and checks that cube/frames.bin fits the data area flash.sh writes it to.
+name: Fox Cube
+on:
+  push:
+    branches: [main, "ci/**"]
+    paths: ["cube/**", ".github/workflows/cube.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: ESP32 boards and the two libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "GFX Library for Arduino" JPEGDEC
+      - name: Build (ESP32S3 Dev Module, 16MB, 3MB APP/9.9MB FATFS)
+        run: |
+          arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" \
+            --export-binaries cube/fox_cube
+          ls -l cube/fox_cube/build/*/
+      - name: frames.bin fits the data area
+        run: python3 cube/flash.py --check cube/fox_cube/build/*/fox_cube.ino.partitions.bin cube/frames.bin

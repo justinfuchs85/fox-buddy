@@ -810,6 +810,22 @@ class FoxCube(BridgeTest):
         self.cube._find = lambda: self.fail("looked for a cube while switched off")
         self.cube.step(self.clock() + 20)
 
+    def test_the_app_drives_it_while_it_reports(self):
+        shows = lambda: [l for l in self.port.out if l[0] in "se"]
+        self.cube.step(self.clock())
+        self.assertEqual(shows(), ["s idle"])
+        self.cube.from_app("s boombox"); self.cube.from_app("e tap_disco_working")
+        self.hook("UserPromptSubmit", "a"); self.clock.advance(1)
+        self.cube.step(self.clock())                                  # the bridge thinks "working": the app's word wins
+        self.assertEqual(shows(), ["s idle", "s boombox", "e tap_disco_working"])
+        self.clock.advance(bridge.Cube.APP_FOR + 1)
+        self.cube.step(self.clock())                                  # the app went quiet: the bridge's mood again
+        self.assertEqual(shows()[-1], "s working")
+
+    def test_frames_count(self):
+        self.cube.heard("frames 1205")
+        self.assertEqual(self.cube.settings["frames"], 1205)
+
     def test_keeps_track_of_its_settings(self):
         self.assertTrue(self.cube.heard("fox cube ready 2 1 -4 3 75"))
         self.assertEqual(self.cube.settings, {"rotation": 2, "mirror": 1, "nudge_x": -4, "nudge_y": 3, "brightness": 75})

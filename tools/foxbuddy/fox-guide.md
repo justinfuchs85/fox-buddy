@@ -483,15 +483,22 @@ into iCloud Drive. If nothing happens: check the automation is set to Run Immedi
 ## Fox Cube (Narmeset on a little desk display)
 
 The repo's cube/ folder makes a Fox Cube: Narmeset on a Waveshare ESP32-S3-LCD-1.3 (240 × 240 screen,
-usually in its prism cube), plugged into the Mac with USB. It plays his moods (idle, working, needs you,
-done, night, awake, letter, the "It's live!" flag) at 12 frames a second and dims at night.
+usually in its prism cube), plugged into the Mac with USB. It plays whatever the desktop fox is playing, at
+12 frames a second, and dims at night: every mood (working, needs you, the letter for an email alert, the
+boombox when music plays, meetings, the 3D printer, the "It's live!" flag...), every gag and clip
+(stretches, pounces, waking up), and three of the little extras as short clips: a phone buzzing for a
+Message Alert, a parcel for a download, a camera flash for a screenshot. No speech bubbles, no paint chips,
+signs, lantern or mug: just him. If the cube shows "No animations yet", its animations still need putting on
+it: bash cube/flash.sh frames.
 - Fox Buddy drives it by himself: plug it in and within a few seconds it follows the desktop fox. His
   helper only talks to USB devices that answer like a Fox Cube. Without the helper (Just the Fox), run
   python3 cube/cube_link.py from the fox-buddy folder and leave it open.
 - Setting it up is in cube/README.md: Arduino IDE with the "GFX Library for Arduino" and "JPEGDEC"
   libraries, board ESP32S3 Dev Module, Flash Size 16MB, Partition Scheme 16M Flash (3MB APP/9.9MB FATFS);
-  Sketch › Export Compiled Binary; then bash cube/flash.sh (the IDE's Upload button fails on this board's
-  USB chip; slower: BAUD=115200 CHUNK=32 GAP=0.003 bash cube/flash.sh).
+  Sketch › Export Compiled Binary; quit the IDE; then bash cube/flash.sh (the IDE's Upload button fails on
+  this board's USB chip). That sends the program and then his animations (about 9 MB: 5 to 25 minutes the
+  first time; it slows down by itself if the USB struggles, and if it stops, running it again carries on).
+  bash cube/flash.sh program sends just the program; bash cube/flash.sh frames just the animations.
 - Right-click › Fox Cube has the settings, no Terminal needed (the cube remembers each one, even unplugged):
   - The top line says whether the cube is Plugged In, Not Plugged In, Switched Off, or Needs the Bridge
     Running (the cube goes through his helper, so in Just the Fox mode use cube_link.py instead).
