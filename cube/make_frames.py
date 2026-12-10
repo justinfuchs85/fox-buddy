@@ -8,15 +8,16 @@ Run it after changing his drawings (characters/fox). Needs Python 3, Pillow and 
 
 He's drawn on black: the prism cube turns black into clear glass, so he floats.
 The frames are stored as base64 text inside frames.h so the sketch needs no file system;
-the board decodes one frame at a time (about 9 KB), so it doesn't need PSRAM either. All of it is
-about 4 MB, more than the usual 3 MB app space: fox_cube/partitions.csv gives the sketch 12 MB.
+the board decodes one frame at a time (about 9 KB), so it doesn't need PSRAM either. At 12 frames a
+second it all fits the usual 3 MB app space; at 24 it's about 4 MB, and the Arduino IDE needs
+Partition Scheme: Custom so fox_cube/partitions.csv (12 MB for the app) is used.
 """
 import argparse, asyncio, base64, io, pathlib
 from PIL import Image, ImageOps
 from playwright.async_api import async_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
-FPS = 24                      # frames a second on the cube, the same as on the Mac (12 halves the size)
+FPS = 12                      # frames a second on the cube (24 matches the Mac but needs Partition Scheme: Custom)
 SIZE = 240                    # the ESP32-S3-LCD-1.3 is 240 x 240
 # mood -> how many of his 24-a-second ticks to take. Long loops (working rotates through a minute of
 # acts) are cut to a few seconds that loop cleanly enough.

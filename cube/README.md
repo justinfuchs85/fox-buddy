@@ -1,7 +1,7 @@
 # Fox Cube
 
 Narmeset on a little desk display: a **Waveshare ESP32-S3-LCD-1.3** (240 × 240), ideally in its prism
-cube, plugged into the Mac with USB. He plays the same moods as on your desktop, at 24 frames a second.
+cube, plugged into the Mac with USB. He plays the same moods as on your desktop, at 12 frames a second.
 
 ```
 Fox Buddy's bridge ──(his mood)──> cube_link.py on the Mac ──(USB)──> the cube
@@ -13,7 +13,7 @@ What's here:
 |---|---|
 | `fox_cube/fox_cube.ino` | The cube's program (Arduino). |
 | `fox_cube/frames.h` | His moods as pictures, made by `make_frames.py`. Already made: you don't need to run it. |
-| `fox_cube/partitions.csv` | Gives the program room for the pictures (about 4 MB). |
+| `fox_cube/partitions.csv` | Extra room for the pictures, only needed for 24 frames a second (see below). |
 | `cube_link.py` | Runs on the Mac: tells the cube his mood. |
 | `make_frames.py`, `export.html` | Redraw `frames.h` after changing his drawings. |
 
@@ -34,8 +34,9 @@ What's here:
    - Port: the one that looks like `/dev/cu.usbmodem…`
    - USB CDC On Boot: **Enabled**
    - Flash Size: **16MB (128Mb)**
+   - Partition Scheme: **16M Flash (3MB APP/9.9MB FATFS)** (the default is far too small for his pictures)
    - PSRAM: **OPI PSRAM** (not required, harmless)
-4. Click **Upload** (the → button). Compiling takes a minute or two; the pictures are big.
+4. Click **Upload** (the → button). Compiling takes a minute or so; the pictures are big.
 
 He should appear and wake up. With nothing telling him otherwise, he settles into a dimmer idle after a minute.
 
@@ -62,8 +63,11 @@ session and the cube should follow along: working, needs you, done.
 - **He's back to front** in the prism. Run `python3 cube/make_frames.py --mirror` (it needs Pillow and
   Playwright: see the top of that file), then upload again.
 - **He's shifted or cut off.** Try a different rotation (the `0 /* rotation */` number: 0 to 3).
-- **"Sketch too big"** when uploading. Check Flash Size is 16MB. If it still complains, set `FPS = 12` in
-  `make_frames.py` and run it: half the pictures, half the size.
+- **"Text section exceeds available space"** or **"Sketch too big"**. Check Flash Size is **16MB** and
+  Partition Scheme is **16M Flash (3MB APP/9.9MB FATFS)**.
+- **Smoother, at 24 frames a second** (like the Mac). Set `FPS = 24` in `make_frames.py` and run it; the
+  pictures double to about 4 MB. Then pick Partition Scheme **Custom** if your Arduino IDE lists it, so it
+  uses `partitions.csv` (12 MB for the program).
 
 ## What it understands
 
