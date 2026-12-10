@@ -26,8 +26,20 @@ if [ ! -x "$VENV/bin/python" ]; then
   python3 -m venv "$VENV" && "$VENV/bin/pip" -q install esptool
 fi
 
-# Anything else holding the port (the link script, the Serial Monitor) would break the upload.
-pkill -f "cube/cube_link.py" 2>/dev/null && echo "Paused cube_link.py (start it again afterwards)." || true
+# Anything else holding the port would break the upload: the link script, and Fox Buddy's bridge, which
+# looks for USB boards whenever it isn't talking to the desktop fox. Pause the bridge; it restarts after.
+pkill -f "cube/cube_link.py" 2>/dev/null && echo "Stopped cube_link.py (start it again afterwards)." || true
+BRIDGE="$HOME/Library/LaunchAgents/com.deskbuddy.bridge.plist"
+if [ -f "$BRIDGE" ]; then
+  launchctl bootout "gui/$(id -u)/com.deskbuddy.bridge" 2>/dev/null || true
+  trap 'launchctl bootstrap "gui/$(id -u)" "$BRIDGE" 2>/dev/null || true; echo "Fox Buddy'"'"'s bridge is back on."' EXIT
+  echo "Paused Fox Buddy's bridge while flashing."
+  sleep 1
+fi
+if command -v lsof >/dev/null && lsof "$PORT" >/dev/null 2>&1; then
+  echo "Something else still has $PORT open (quit the Arduino IDE's Serial Monitor, or the IDE):"
+  lsof "$PORT"; exit 1
+fi
 
 MERGED="$(ls "$BUILD"*.merged.bin 2>/dev/null | head -1 || true)"
 if [ -n "$MERGED" ]; then
