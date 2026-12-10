@@ -1820,10 +1820,19 @@ class Cube:
         if w[:1] == ["token"] and len(w) == 2:
             if self.via == "usb": save_cube_token(w[1])
             return False
+        if w[:2] in (["wifi", "seen"], ["wifi", "tried"]):          # what it can see, and what it's trying to join
+            names = []
+            for h in w[2:12]:
+                try: names.append(bytes.fromhex(h).decode(errors="replace"))
+                except ValueError: pass
+            self.wifi = {**(self.wifi or {"state": "searching", "saved": 0}), w[1]: names if w[1] == "seen" else (names[:1] or [""])[0]}
+            return False
         if w[:1] == ["wifi"] and len(w) >= 3 and w[1] in ("on", "searching", "off", "saved") and w[2].isdigit():
-            if w[1] == "saved": self.wifi = {**(self.wifi or {"state": "searching"}), "saved": int(w[2])}
+            if w[1] == "saved":                       # a new list: what it saw and tried before no longer says much
+                self.wifi = {**{k: v for k, v in (self.wifi or {"state": "searching"}).items() if k not in ("seen", "tried")}, "saved": int(w[2])}
             else:
-                self.wifi = {"state": w[1], "saved": int(w[2])}
+                keep = {k: v for k, v in (self.wifi or {}).items() if k in ("seen", "tried")} if w[1] == "searching" else {}
+                self.wifi = {"state": w[1], "saved": int(w[2]), **keep}
                 if w[1] == "on" and len(w) >= 5:
                     try: self.wifi.update(ip=w[3], ssid=bytes.fromhex(w[4]).decode(errors="replace"))
                     except ValueError: pass

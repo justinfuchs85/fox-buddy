@@ -839,6 +839,10 @@ class FoxCube(BridgeTest):
         self.cube.heard("wifi on 2 172.20.10.3 " + "Justin's iPhone".encode().hex())
         self.assertEqual(self.cube.wifi, {"state": "on", "saved": 2, "ip": "172.20.10.3", "ssid": "Justin's iPhone"})
         self.cube.heard("wifi searching 2"); self.assertEqual(self.cube.wifi, {"state": "searching", "saved": 2})
+        self.cube.heard("wifi seen " + "Home".encode().hex() + " " + "Justin’s iPhone".encode().hex())
+        self.cube.heard("wifi tried " + "Justin’s iPhone".encode().hex())
+        self.cube.heard("wifi searching 2")                              # still looking: what it saw is kept
+        self.assertEqual(self.cube.wifi, {"state": "searching", "saved": 2, "seen": ["Home", "Justin’s iPhone"], "tried": "Justin’s iPhone"})
         self.cube.heard("wifi saved 3"); self.assertEqual(self.cube.wifi["saved"], 3)
         self.cube.heard("wifi saved 0"); self.assertEqual(self.cube.wifi, {"state": "off", "saved": 0})
         self.assertNotIn("172.20.10.3", self.cube.settings.values())

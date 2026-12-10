@@ -313,7 +313,18 @@ static void wifiCommand(const String &arg) {
   }
 }
 
+// Network names compared the forgiving way: any case, and curly apostrophes ("Justin’s iPhone", as
+// iPhones name their hotspot) the same as straight ones.
+static String plainName(const String &s) {
+  String t = s;
+  t.replace("\xE2\x80\x99", "'"); t.replace("\xE2\x80\x98", "'");
+  t.trim(); t.toLowerCase();
+  return t;
+}
+
 // Joins the strongest saved network it can see. The scan runs in the background so he keeps moving.
+// After each look it says what it saw ("wifi seen <names in hex>", strongest first) and which one it's
+// trying ("wifi tried <name>"), so the Mac can say why it isn't joining.
 static void wifiStep(uint32_t now) {
   if (!netCount) {
     if (WiFi.getMode() != WIFI_OFF && WiFi.status() != WL_CONNECTED) WiFi.mode(WIFI_OFF);
@@ -330,11 +341,18 @@ static void wifiStep(uint32_t now) {
       int n = WiFi.scanComplete();
       if (n >= 0) {
         int best = -1, bestRssi = -1000;
+        String bestName, seen;
         for (int k = 0; k < n; k++)
           for (int i = 0; i < netCount; i++)
-            if (WiFi.SSID(k) == netSsid[i] && WiFi.RSSI(k) > bestRssi) { best = i; bestRssi = WiFi.RSSI(k); }
+            if (plainName(WiFi.SSID(k)) == plainName(netSsid[i]) && WiFi.RSSI(k) > bestRssi) { best = i; bestRssi = WiFi.RSSI(k); bestName = WiFi.SSID(k); }
+        for (int k = 0, shown = 0; k < n && shown < 10; k++) {       // (the scan comes back strongest first)
+          String name = WiFi.SSID(k);
+          if (!name.length() || (seen + " ").indexOf(" " + hexOf(name) + " ") >= 0) continue;
+          seen += " " + hexOf(name); shown++;
+        }
         WiFi.scanDelete(); scanning = false;
-        if (best >= 0) WiFi.begin(netSsid[best].c_str(), netPass[best].c_str());
+        tellBoth("wifi seen" + seen);
+        if (best >= 0) { WiFi.begin(bestName.c_str(), netPass[best].c_str()); tellBoth("wifi tried " + hexOf(bestName)); }
         nextTry = now + 15000;                       // give it time to join before looking again
       } else if (n == WIFI_SCAN_FAILED) { scanning = false; nextTry = now + 5000; }
     } else if (now >= nextTry) {

@@ -3750,6 +3750,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         items += [25, 50, 75, 100].map { level in item("Brightness \(level)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { abs($0 - level) < 13 } ?? false, rep: level) }
         items.append(.separator())
         items.append(item("Wi-Fi: \(cubeWifiText())", nil))
+        if cubeWifi?["state"] as? String == "searching", let seen = cubeWifi?["seen"] as? [String], !seen.isEmpty {
+            items.append(item("It Can See: \(seen.prefix(6).joined(separator: ", "))", nil))     // to spot a misspelled name or a 5 GHz network
+        }
         let usb = there && cubeVia == "usb" && cubeWifi != nil         // setting up Wi-Fi goes over USB
         items.append(item("Add a Wi-Fi Network…", usb ? #selector(cubeAddWifi) : nil))
         items.append(item("Forget Its Wi-Fi Networks", usb && (cubeWifi?["saved"] as? Int ?? 0) > 0 ? #selector(cubeForgetWifi) : nil))
@@ -3764,7 +3767,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         let saved = w["saved"] as? Int ?? 0
         switch w["state"] as? String {
         case "on": return "On \(w["ssid"] as? String ?? "a Network")"
-        case "searching": return "Looking for \(saved == 1 ? "Its Network" : "Its \(saved) Networks")"
+        case "searching":
+            if let t = w["tried"] as? String, !t.isEmpty { return "Can't Join \(t) (Check the Password)" }
+            if let seen = w["seen"] as? [String], !seen.isEmpty { return "Can't See \(saved == 1 ? "Its Network" : "Any of Its \(saved) Networks")" }
+            return "Looking for \(saved == 1 ? "Its Network" : "Its \(saved) Networks")"
         default: return cubeVia == "usb" ? "Not Set Up" : "Not Set Up (Plug It In to Add a Network)"
         }
     }

@@ -513,7 +513,10 @@ it: bash cube/flash.sh frames.
   - How to Make a Fox Cube… opens cube/README.md on GitHub (parts, Arduino setup, flashing).
   - Wi-Fi: the cube can also work without the USB cable (it still needs power, from any USB charger).
     The Wi-Fi line says what it's doing: On (a network), Looking for its networks, Not Set Up, or Needs
-    Newer Cube Firmware (reflash it).
+    Newer Cube Firmware (reflash it). If it can't join, it says why: Can't See Its Network (then "It Can
+    See:" lists the networks it does see: the name may be spelled differently, or the network may be 5 GHz
+    only), or Can't Join (name) (Check the Password). Names match whatever the capitals, and a curly
+    apostrophe (iPhone hotspots: "Justin’s iPhone") matches a straight one.
     - Add a Wi-Fi Network… (only while it's plugged into the Mac): the network's name and password. The
       password goes to the cube over the cable and is kept only on the cube, never by Fox Buddy. It
       remembers up to four networks and joins whichever it can see. 2.4 GHz only: for an iPhone hotspot,
