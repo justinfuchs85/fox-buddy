@@ -12,7 +12,18 @@
 //   (Whole words, because Fox Buddy's helper speaks the old Lump protocol, where "o" and "n" mean other things.)
 //   ?            answers "fox cube ready <rotation> <mirror> <nudge x> <nudge y> <brightness>" (so the Mac
 //                knows it found the cube, not some other USB gadget, and how it's set up), then
-//                "frames <count>" (0: the animations haven't been put on it yet)
+//                "frames <count>" (0: the animations haven't been put on it yet) and the Wi-Fi line below
+//
+// Wi-Fi (the same lines, over the network): it joins whichever saved network it can see (2.4 GHz only),
+// calls itself foxcube.local, and listens on TCP port 4211. The first line from the Mac must be
+// "auth <token>"; anything else, or the wrong token, and it hangs up. The token is made on the cube the
+// first time it starts and only ever handed out over USB, so pairing means plugging it in once.
+// Over USB only (refused over the network):
+//   token                  answers "token <32 hex digits>"
+//   wifi add <ssid> <pw>   both in hex (so spaces and anything else survive); remembers up to 4 networks
+//   wifi forget <ssid>     (hex) / wifi clear: forgets one, or all
+// Over either: whenever Wi-Fi changes, and after "?", it says "wifi off 0" (nothing saved),
+// "wifi searching <saved>", or "wifi on <saved> <ip> <ssid in hex>".
 //
 // His animations aren't in this program: they're cube/frames.bin (made by cube/make_frames.py), which
 // cube/flash.sh writes into the board's data area. So the program stays small and quick to send, and
@@ -28,6 +39,8 @@
 #include <esp_heap_caps.h>
 #include <Preferences.h>
 #include <esp_partition.h>
+#include <WiFi.h>
+#include <ESPmDNS.h>
 
 // The USB-C port reaches the ESP32 through a CH343 USB-serial chip on UART0, not the chip's own USB.
 // With "USB CDC On Boot" enabled, Serial means the chip's own USB (which goes nowhere here) and UART0 is
@@ -76,6 +89,24 @@ static Clip *clips = nullptr;
 static FrameRef *frames = nullptr;
 static uint16_t clipCount = 0, fps = 12;
 static uint32_t frameCount = 0;
+
+// ---- Wi-Fi ----
+#define MAX_NETS 4
+#define WIFI_PORT 4211
+WiFiServer server(WIFI_PORT);
+WiFiClient client;
+static bool clientAuthed = false;
+static uint32_t clientSince = 0;
+static String tcpLine;
+static String netSsid[MAX_NETS], netPass[MAX_NETS];
+static int netCount = 0;
+static String token;
+static bool scanning = false, mdnsUp = false;
+static uint32_t nextTry = 0;
+static String lastWifiState;
+
+static Print *out = &LINK;                       // where replies go: whoever sent the line being handled
+static bool fromUsb = true;
 
 static int moodClip = -1, eventClip = -1;         // what he's doing, and a clip playing over it (or -1)
 static uint32_t moodStart = 0, eventStart = 0, lastHeard = 0;
@@ -193,15 +224,135 @@ static void noFrames() {                            // the program's on, but fra
 }
 
 // ---- the Mac ----
+static String hexOf(const String &s) {
+  static const char *d = "0123456789abcdef";
+  String h; for (size_t i = 0; i < s.length(); i++) { uint8_t c = s[i]; h += d[c >> 4]; h += d[c & 15]; }
+  return h;
+}
+static bool unhex(const String &h, String &outStr) {
+  if (h.length() % 2 || h.length() > 200) return false;
+  outStr = "";
+  for (size_t i = 0; i < h.length(); i += 2) {
+    char b[3] = {h[i], h[i + 1], 0}; char *end;
+    long v = strtol(b, &end, 16);
+    if (*end) return false;
+    outStr += (char)v;
+  }
+  return true;
+}
+static String wifiState() {
+  if (!netCount) return "wifi off 0";
+  if (WiFi.status() == WL_CONNECTED)
+    return "wifi on " + String(netCount) + " " + WiFi.localIP().toString() + " " + hexOf(WiFi.SSID());
+  return "wifi searching " + String(netCount);
+}
+static void tellBoth(const String &ln) {         // news for whoever's listening, on USB and the network
+  LINK.println(ln);
+  if (client && client.connected() && clientAuthed) client.println(ln);
+}
+
 static void hello() {
-  LINK.printf("fox cube ready %d %d %d %d %d\n", rotation, mirrorX ? 1 : 0, nudgeX, nudgeY, dayLevel);
-  LINK.printf("frames %u\n", store ? frameCount : 0);
+  out->printf("fox cube ready %d %d %d %d %d\n", rotation, mirrorX ? 1 : 0, nudgeX, nudgeY, dayLevel);
+  out->printf("frames %u\n", store ? frameCount : 0);
+  out->println(wifiState());
+}
+
+static void loadNets() {
+  netCount = constrain(prefs.getInt("nets", 0), 0, MAX_NETS);
+  for (int i = 0; i < netCount; i++) {
+    netSsid[i] = prefs.getString(("ssid" + String(i)).c_str(), "");
+    netPass[i] = prefs.getString(("pass" + String(i)).c_str(), "");
+  }
+  token = prefs.getString("token", "");
+  if (token.length() != 32) {                        // first start: make the pairing token
+    token = "";
+    for (int i = 0; i < 4; i++) { char b[9]; snprintf(b, sizeof b, "%08lx", (unsigned long)esp_random()); token += b; }
+    prefs.putString("token", token);
+  }
+}
+static void saveNets() {
+  prefs.putInt("nets", netCount);
+  for (int i = 0; i < MAX_NETS; i++) {
+    String k = String(i);
+    if (i < netCount) { prefs.putString(("ssid" + k).c_str(), netSsid[i]); prefs.putString(("pass" + k).c_str(), netPass[i]); }
+    else { prefs.remove(("ssid" + k).c_str()); prefs.remove(("pass" + k).c_str()); }
+  }
+  WiFi.disconnect(); scanning = false; nextTry = 0;  // try again with the new list
+}
+static void wifiCommand(const String &arg) {
+  int sp = arg.indexOf(' ');
+  String sub = sp > 0 ? arg.substring(0, sp) : arg, rest = sp > 0 ? arg.substring(sp + 1) : "";
+  rest.trim();
+  if (sub == "add") {
+    int sp2 = rest.indexOf(' ');
+    String ssid, pass;
+    if (!unhex(sp2 > 0 ? rest.substring(0, sp2) : rest, ssid) || !unhex(sp2 > 0 ? rest.substring(sp2 + 1) : "", pass) || !ssid.length() || ssid.length() > 32 || pass.length() > 63) {
+      out->println("err wifi add <ssid hex> <password hex>"); return;
+    }
+    int at = -1;
+    for (int i = 0; i < netCount; i++) if (netSsid[i] == ssid) at = i;
+    if (at < 0) {
+      if (netCount == MAX_NETS) { for (int i = 1; i < MAX_NETS; i++) { netSsid[i - 1] = netSsid[i]; netPass[i - 1] = netPass[i]; } netCount--; }
+      at = netCount++;
+    }
+    netSsid[at] = ssid; netPass[at] = pass;
+    saveNets();
+    out->printf("wifi saved %d\n", netCount);
+  } else if (sub == "forget") {
+    String ssid;
+    if (!unhex(rest, ssid)) { out->println("err wifi forget <ssid hex>"); return; }
+    int w = 0;
+    for (int i = 0; i < netCount; i++) if (netSsid[i] != ssid) { netSsid[w] = netSsid[i]; netPass[w] = netPass[i]; w++; }
+    netCount = w; saveNets();
+    out->printf("wifi saved %d\n", netCount);
+  } else if (sub == "clear") {
+    netCount = 0; saveNets();
+    out->println("wifi saved 0");
+  } else {
+    out->println("err wifi add|forget|clear");
+  }
+}
+
+// Joins the strongest saved network it can see. The scan runs in the background so he keeps moving.
+static void wifiStep(uint32_t now) {
+  if (!netCount) {
+    if (WiFi.getMode() != WIFI_OFF && WiFi.status() != WL_CONNECTED) WiFi.mode(WIFI_OFF);
+  } else if (WiFi.status() == WL_CONNECTED) {
+    if (!mdnsUp) {
+      mdnsUp = MDNS.begin("foxcube");
+      if (mdnsUp) MDNS.addService("foxcube", "tcp", WIFI_PORT);
+      static bool listening = false;
+      if (!listening) { server.begin(); server.setNoDelay(true); listening = true; }
+    }
+  } else {
+    if (mdnsUp) { MDNS.end(); mdnsUp = false; }
+    if (scanning) {
+      int n = WiFi.scanComplete();
+      if (n >= 0) {
+        int best = -1, bestRssi = -1000;
+        for (int k = 0; k < n; k++)
+          for (int i = 0; i < netCount; i++)
+            if (WiFi.SSID(k) == netSsid[i] && WiFi.RSSI(k) > bestRssi) { best = i; bestRssi = WiFi.RSSI(k); }
+        WiFi.scanDelete(); scanning = false;
+        if (best >= 0) WiFi.begin(netSsid[best].c_str(), netPass[best].c_str());
+        nextTry = now + 15000;                       // give it time to join before looking again
+      } else if (n == WIFI_SCAN_FAILED) { scanning = false; nextTry = now + 5000; }
+    } else if (now >= nextTry) {
+      WiFi.mode(WIFI_STA); WiFi.setHostname("foxcube"); WiFi.setSleep(false); WiFi.setAutoReconnect(true);
+      WiFi.disconnect();
+      WiFi.scanNetworks(true); scanning = true;
+    }
+  }
+  String st = wifiState();
+  if (st != lastWifiState) { lastWifiState = st; tellBoth(st); }
 }
 
 static void handle(String cmd) {
   cmd.trim();
   if (!cmd.length()) return;
   lastHeard = millis();
+  if (cmd == "token") { if (fromUsb) out->println("token " + token); else out->println("err usb only"); return; }
+  if (cmd.startsWith("wifi ")) { if (fromUsb) wifiCommand(cmd.substring(5)); else out->println("err usb only"); return; }
   if (cmd == "?") { hello(); return; }
   int space = cmd.indexOf(' ');
   String word = space > 0 ? cmd.substring(0, space) : cmd;
@@ -217,18 +368,18 @@ static void handle(String cmd) {
     int sp = arg.indexOf(' ');
     applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
     forceRedraw = true;
-    LINK.printf("orientation %d %d\n", rotation, mirrorX ? 1 : 0);
+    out->printf("orientation %d %d\n", rotation, mirrorX ? 1 : 0);
   } else if (word == "nudge") {
     int sp = arg.indexOf(' ');
     nudgeX = constrain(arg.toInt(), -60, 60);
     nudgeY = sp > 0 ? constrain(arg.substring(sp + 1).toInt(), -60, 60) : 0;
     prefs.putInt("nx", nudgeX); prefs.putInt("ny", nudgeY);
     gfx->fillScreen(0x0000); forceRedraw = true;
-    LINK.printf("nudge %d %d\n", nudgeX, nudgeY);
+    out->printf("nudge %d %d\n", nudgeX, nudgeY);
   }
   else if (k == 'b') {
     dayLevel = constrain(arg.toInt(), 10, 100); prefs.putInt("bri", dayLevel);
-    LINK.printf("brightness %d\n", dayLevel);
+    out->printf("brightness %d\n", dayLevel);
   }
   // 'h' (heartbeat) only needs to count as hearing from the Mac; anything else is ignored for now
 }
@@ -242,6 +393,7 @@ void setup() {
   applyOrientation(prefs.getInt("rot", 0), prefs.getBool("mirror", false), false);
   nudgeX = prefs.getInt("nx", 0); nudgeY = prefs.getInt("ny", 0);
   dayLevel = prefs.getInt("bri", BRIGHT_DAY);
+  loadNets();
   frameBuf = (uint16_t *)heap_caps_malloc(FRAME_SIZE * FRAME_SIZE * 2, MALLOC_CAP_8BIT);
   setBacklight(dayLevel);
   if (loadFrames()) setMood("awake");               // he wakes up when he's plugged in
@@ -252,10 +404,33 @@ void setup() {
 void loop() {
   while (LINK.available()) {
     char c = LINK.read();
-    if (c == '\n') { handle(line); line = ""; }
-    else if (line.length() < 200) line += c;
+    if (c == '\n') { out = &LINK; fromUsb = true; handle(line); line = ""; }
+    else if (line.length() < 300) line += c;
   }
   uint32_t now = millis();
+  wifiStep(now);
+  if (WiFi.status() == WL_CONNECTED && server.hasClient()) {               // a new connection replaces the old one (the Mac reconnecting)
+    if (client) client.stop();
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    client = server.accept();
+#else
+    client = server.available();
+#endif
+    clientAuthed = false; clientSince = now; tcpLine = "";
+  }
+  if (client) {
+    if (!client.connected() || (!clientAuthed && now - clientSince > 5000)) { client.stop(); clientAuthed = false; }
+    while (client && client.available()) {
+      char c = client.read();
+      if (c != '\n') { if (tcpLine.length() < 300) tcpLine += c; continue; }
+      String ln = tcpLine; tcpLine = ""; ln.trim();
+      if (!clientAuthed) {
+        if (token.length() == 32 && ln == "auth " + token) { clientAuthed = true; out = &client; fromUsb = false; hello(); }
+        else { client.stop(); break; }
+      } else { out = &client; fromUsb = false; handle(ln); }
+    }
+    out = &LINK; fromUsb = true;
+  }
   bool offline = lastHeard == 0 ? now > OFFLINE_AFTER_MS : now - lastHeard > OFFLINE_AFTER_MS;
   setBacklight(offline ? dayLevel * BRIGHT_OFFLINE / 100 : isNight() ? dayLevel * BRIGHT_NIGHT / 100 : dayLevel);
   if (!store || !frameBuf) { delay(20); return; }
