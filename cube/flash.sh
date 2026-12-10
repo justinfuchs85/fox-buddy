@@ -1,0 +1,53 @@
+#!/bin/bash
+# Put the Fox Cube program on the board over USB, slowly enough that it arrives intact.
+#
+# Why not the Arduino IDE's Upload button: this board talks USB through a CH343 chip, and with macOS's
+# built-in driver it drops bytes when it's sent big bursts, so uploads die with "No more data to read from
+# the serial port". This sends the same program in small bursts with tiny pauses. (The idea comes from
+# the original desk-buddy project, which hit the same problem on the same board.)
+#
+# 1. In the Arduino IDE: Sketch > Export Compiled Binary (with the Tools settings from README.md).
+# 2. In Terminal, from the fox-buddy folder:  bash cube/flash.sh
+#
+# The first run sets up esptool (Espressif's flashing tool) in cube/.venv; that needs the internet once.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+VENV="$HERE/.venv"
+PORT="${PORT:-$(ls /dev/cu.usbmodem* /dev/cu.wchusbserial* 2>/dev/null | head -1 || true)}"
+[ -n "$PORT" ] || { echo "No cube found: plug it in with a USB-C data cable (some cables only charge)."; exit 1; }
+
+BUILD="$(ls -d "$HERE"/fox_cube/build/*/ 2>/dev/null | head -1 || true)"
+[ -n "$BUILD" ] || { echo "No exported program yet. In the Arduino IDE: Sketch > Export Compiled Binary, then run this again."; exit 1; }
+
+if [ ! -x "$VENV/bin/python" ]; then
+  echo "Setting up esptool (once)…"
+  python3 -m venv "$VENV" && "$VENV/bin/pip" -q install esptool
+fi
+
+# Anything else holding the port (the link script, the Serial Monitor) would break the upload.
+pkill -f "cube/cube_link.py" 2>/dev/null && echo "Paused cube_link.py (start it again afterwards)." || true
+
+MERGED="$(ls "$BUILD"*.merged.bin 2>/dev/null | head -1 || true)"
+if [ -n "$MERGED" ]; then
+  PARTS=(0x0 "$MERGED")
+else                                                  # older Arduino-ESP32: the pieces, plus the boot selector
+  APP0="$(ls ~/Library/Arduino15/packages/esp32/hardware/esp32/*/tools/partitions/boot_app0.bin 2>/dev/null | tail -1)"
+  PARTS=(0x0 "$(ls "$BUILD"*.bootloader.bin)" 0x8000 "$(ls "$BUILD"*.partitions.bin)" 0xe000 "$APP0" 0x10000 "$(ls "$BUILD"*.ino.bin)")
+fi
+
+echo "Sending the program to the cube on $PORT. This takes a couple of minutes…"
+"$VENV/bin/python" -I - --chip esp32s3 --port "$PORT" --baud 921600 --no-stub \
+  write_flash --flash_mode dio --flash_size 16MB "${PARTS[@]}" <<'PY'
+import os, sys, time, serial, esptool
+CHUNK, GAP = int(os.environ.get("CHUNK", "64")), float(os.environ.get("GAP", "0.001"))
+_write = serial.Serial.write
+def paced(self, data):                                # small bursts with a pause between them
+    n = 0
+    for i in range(0, len(data), CHUNK):
+        n += _write(self, data[i:i + CHUNK]); self.flush(); time.sleep(GAP)
+    return n
+serial.Serial.write = paced
+sys.argv[0] = "esptool"
+esptool.main(sys.argv[1:])
+PY
+echo "Done. If he doesn't appear, press RESET on the board (or unplug it and plug it back in)."

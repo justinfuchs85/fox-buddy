@@ -7,9 +7,10 @@
 //   b <0-100>    backlight brightness
 //   ?            answers "fox cube ready" (so the Mac knows it found the cube and not some other USB gadget)
 //
-// Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Enabled,
+// Arduino IDE settings (Tools menu): board "ESP32S3 Dev Module", USB CDC On Boot: Disabled (the USB-C port
+// is a CH343 USB-serial chip on UART0, not the ESP32's own USB),
 // Flash Size: 16MB (128Mb), Partition Scheme: 16M Flash (3MB APP/9.9MB FATFS), PSRAM: OPI PSRAM (not required). Libraries: "GFX Library for Arduino" (Arduino_GFX) and "JPEGDEC".
-// See cube/README.md for the whole walkthrough.
+// Build with Sketch > Export Compiled Binary, then put it on the board with cube/flash.sh (see cube/README.md).
 
 #include <Arduino_GFX_Library.h>
 #include <JPEGDEC.h>

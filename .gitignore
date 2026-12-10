@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 cube/preview.png
+cube/.venv/
+cube/fox_cube/build/

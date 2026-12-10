@@ -15,6 +15,7 @@ What's here:
 | `fox_cube/frames.h` | His moods as pictures, made by `make_frames.py`. Already made: you don't need to run it. |
 | `fox_cube/partitions.csv` | Extra room for the pictures, only needed for 24 frames a second (see below). |
 | `cube_link.py` | Runs on the Mac: tells the cube his mood. |
+| `flash.sh` | Puts the program on the cube (the Arduino IDE's Upload button tends to fail on this board). |
 | `make_frames.py`, `export.html` | Redraw `frames.h` after changing his drawings. |
 
 ## 1. Set up the Arduino IDE (once)
@@ -32,16 +33,22 @@ What's here:
 3. In the **Tools** menu:
    - Board: **ESP32S3 Dev Module**
    - Port: the one that looks like `/dev/cu.usbmodem…`
-   - USB CDC On Boot: **Enabled**
+   - USB CDC On Boot: **Disabled** (the USB-C port goes through a separate USB chip, not the ESP32's own USB)
    - Flash Size: **16MB (128Mb)**
    - Partition Scheme: **16M Flash (3MB APP/9.9MB FATFS)** (the default is far too small for his pictures)
    - PSRAM: **OPI PSRAM** (not required, harmless)
-4. Click **Upload** (the → button). Compiling takes a minute or so; the pictures are big.
+4. **Sketch › Export Compiled Binary.** This only builds the program (a minute or so; the pictures are big).
+5. In Terminal, from the fox-buddy folder: `bash cube/flash.sh`. It sends the program to the cube in small,
+   paced bursts; the first run also sets up Espressif's flashing tool. A couple of minutes.
 
-He should appear and wake up. With nothing telling him otherwise, he settles into a dimmer idle after a minute.
+Why not the Upload button: the board's USB goes through a CH343 chip that, with macOS's built-in driver,
+drops data during a normal upload ("No more data to read from the serial port"). The original desk-buddy
+project hit the same thing on this board and paced its uploads; `flash.sh` does the same.
 
-If uploading says it can't find the board: hold the **BOOT** button, tap **RESET**, let go of BOOT, then
-Upload again.
+He should appear and wake up (press **RESET** or replug if he doesn't). With nothing telling him
+otherwise, he settles into a dimmer idle after a minute.
+
+If `flash.sh` can't connect: unplug the cube, hold **BOOT**, plug it back in, let go, and run it again.
 
 ## 3. Connect him to Fox Buddy
 
