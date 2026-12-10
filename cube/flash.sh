@@ -9,6 +9,8 @@
 # 1. In the Arduino IDE: Sketch > Export Compiled Binary (with the Tools settings from README.md).
 # 2. In Terminal, from the fox-buddy folder:  bash cube/flash.sh
 #
+# Still failing ("serial noise or corruption")? Go slower:  BAUD=115200 CHUNK=32 GAP=0.003 bash cube/flash.sh
+#
 # The first run sets up esptool (Espressif's flashing tool) in cube/.venv; that needs the internet once.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -36,7 +38,7 @@ else                                                  # older Arduino-ESP32: the
 fi
 
 echo "Sending the program to the cube on $PORT. This takes a couple of minutes…"
-"$VENV/bin/python" -I - --chip esp32s3 --port "$PORT" --baud 921600 --no-stub \
+"$VENV/bin/python" -I - --chip esp32s3 --port "$PORT" --baud "${BAUD:-921600}" --no-stub \
   write_flash --flash_mode dio --flash_size 16MB "${PARTS[@]}" <<'PY'
 import os, sys, time, serial, esptool
 CHUNK, GAP = int(os.environ.get("CHUNK", "64")), float(os.environ.get("GAP", "0.001"))
