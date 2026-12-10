@@ -69,7 +69,8 @@ session and the cube should follow along: working, needs you, done.
   starts `Arduino_GFX *gfx`.
 - **He's back to front** in the prism. Run `python3 cube/make_frames.py --mirror` (it needs Pillow and
   Playwright: see the top of that file), then upload again.
-- **He's shifted or cut off.** Try a different rotation (the `0 /* rotation */` number: 0 to 3).
+- **He's upside down, shifted or cut off.** Change the rotation (the `2 /* rotation */` number: 0 to 3; 2 is
+  right way up in the prism stand).
 - **"Text section exceeds available space"** or **"Sketch too big"**. Check Flash Size is **16MB** and
   Partition Scheme is **16M Flash (3MB APP/9.9MB FATFS)**.
 - **Smoother, at 24 frames a second** (like the Mac). Set `FPS = 24` in `make_frames.py` and run it; the

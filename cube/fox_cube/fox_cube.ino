@@ -42,7 +42,8 @@
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_LCD_DC, PIN_LCD_CS, PIN_LCD_SCK, PIN_LCD_MOSI, GFX_NOT_DEFINED);
 // 240 x 240 ST7789: an IPS panel (colours inverted), with the usual 80-row offset when it's turned upside down.
-Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_LCD_RST, 0 /* rotation */, true /* IPS */, 240, 240, 0, 0, 0, 80);
+// Rotation 2: the right way up in the prism cube's stand (0 showed him upside down).
+Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_LCD_RST, 2 /* rotation */, true /* IPS */, 240, 240, 0, 0, 0, 80);
 
 JPEGDEC jpeg;
 static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to the screen in one go (no tearing)
