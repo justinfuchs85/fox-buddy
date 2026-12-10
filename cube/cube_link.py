@@ -10,7 +10,7 @@ one that answers "fox cube ready". Unplug it and plug it back in whenever you li
 
 No extra installs: plain macOS Python, no pyserial.
 """
-import glob, json, os, select, sys, termios, time, urllib.request
+import fcntl, glob, json, os, select, struct, sys, termios, time, urllib.request
 
 STATUS = "http://127.0.0.1:47823/status"
 HEARTBEAT_EVERY = 15
@@ -22,14 +22,26 @@ class Port:
     def __init__(self, path):
         self.path = path
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        # The board's USB chip wires DTR and RTS to its reset and boot pins (that's how uploads restart it).
+        # Opening a port raises both, which holds the cube in reset or drops it into upload mode, where it
+        # never answers. Let go of both straight away, as the original desk-buddy bridge did.
+        self.release_reset()
         a = termios.tcgetattr(self.fd)
         a[0] = 0                                                   # iflag: raw
         a[1] = 0                                                   # oflag: raw
-        a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL        # cflag: 8N1, ignore modem lines
+        a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL        # cflag: 8N1, ignore modem lines, and no
+                                                                   # HUPCL, so closing doesn't reset it either
         a[3] = 0                                                   # lflag: no echo, no line editing
         a[4] = a[5] = termios.B115200
         termios.tcsetattr(self.fd, termios.TCSANOW, a)
+        self.release_reset()
         self.buf = b""
+
+    def release_reset(self):
+        try:
+            fcntl.ioctl(self.fd, termios.TIOCMBIC, struct.pack("I", termios.TIOCM_DTR | termios.TIOCM_RTS))
+        except (OSError, AttributeError):
+            pass
 
     def write(self, text):
         os.write(self.fd, (text + "\n").encode())
@@ -59,9 +71,10 @@ def find_cube():
         except OSError:
             continue
         try:
-            p.write("?")
-            deadline = time.time() + 2
+            deadline, asked = time.time() + 4, 0.0          # if opening restarted it, it says so once it's up
             while time.time() < deadline:
+                if time.time() - asked > 1:
+                    p.write("?"); asked = time.time()
                 if any("fox cube ready" in l for l in p.lines(0.2)):
                     return p
         except OSError:
