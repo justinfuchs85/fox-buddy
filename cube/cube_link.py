@@ -135,7 +135,53 @@ def listen():
     print("Done listening.")
 
 
+def doctor():
+    """python3 cube/cube_link.py --doctor: checks everything in one go and says what's wrong."""
+    import subprocess
+    ports = sorted(glob.glob("/dev/cu.usbmodem*")) + sorted(glob.glob("/dev/cu.wchusbserial*"))
+    print("1. USB ports:", ", ".join(ports) or "none")
+    if not ports:
+        print("   -> No cube on USB. Use a data cable, straight into the Mac."); return
+    port = ports[0]
+    held = subprocess.run(["lsof", "-t", port], capture_output=True, text=True).stdout.split()
+    if held:
+        cmd = subprocess.run(["ps", "-ww", "-o", "command=", "-p", ",".join(held)], capture_output=True, text=True).stdout.strip()
+        print(f"2. Port in use by process {', '.join(held)}: {cmd[:160]}")
+        print("   -> That program is catching the cube's replies. Quit it (or: kill " + " ".join(held) + ") and run --doctor again.")
+        return
+    print("2. Port is free.")
+    p = Port(port)
+    heard = []
+    def take(secs):
+        end = time.time() + secs
+        while time.time() < end:
+            heard.extend(l for l in p.lines(0.2) if l)
+    p.write("?"); take(2)
+    if any("fox cube ready" in l for l in heard):
+        print("3. The cube answered. Everything works: run  python3 cube/cube_link.py"); p.close(); return
+    print("3. No answer to '?'. Restarting the cube through the USB chip and listening to it start up…")
+    try:                                                  # RTS on, DTR off pulls the board's reset line
+        fcntl.ioctl(p.fd, termios.TIOCMBIC, struct.pack("I", termios.TIOCM_DTR))
+        fcntl.ioctl(p.fd, termios.TIOCMBIS, struct.pack("I", termios.TIOCM_RTS))
+        time.sleep(0.15)
+        p.release_reset()
+    except OSError as e:
+        print("   (couldn't restart it:", e, ")")
+    heard.clear(); take(5); p.write("?"); take(2); p.close()
+    for l in heard[:12]: print("   cube:", l)
+    if any("fox cube ready" in l for l in heard):
+        print("   -> It answers after a restart. Run  python3 cube/cube_link.py  (it handles this).")
+    elif any(l.startswith(("ESP-ROM", "entry", "rst:")) for l in heard):
+        print("   -> The chip starts, but the program never speaks on this port: it's an old copy.")
+        print("      git pull; in the Arduino IDE reopen fox_cube.ino (check it has '#define LINK Serial0');")
+        print("      Sketch > Export Compiled Binary; then  bash cube/flash.sh")
+    else:
+        print("   -> Heard nothing at all. Unplug the cube, plug it back in, and run --doctor again.")
+
+
 if __name__ == "__main__":
+    if "--doctor" in sys.argv:
+        doctor(); sys.exit(0)
     if "--listen" in sys.argv:
         listen(); sys.exit(0)
     try: main()
