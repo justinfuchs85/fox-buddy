@@ -17,6 +17,15 @@
 #include <esp_heap_caps.h>
 #include "frames.h"
 
+// The USB-C port reaches the ESP32 through a CH343 USB-serial chip on UART0, not the chip's own USB.
+// With "USB CDC On Boot" enabled, Serial means the chip's own USB (which goes nowhere here) and UART0 is
+// Serial0; disabled, Serial is UART0. LINK is UART0 either way, so that setting no longer matters.
+#if ARDUINO_USB_CDC_ON_BOOT
+#define LINK Serial0
+#else
+#define LINK Serial
+#endif
+
 // The board's wiring (from Waveshare's demo for the ESP32-S3-LCD-1.3). If the screen stays dark, check
 // the backlight pin first: some revisions of Waveshare's own examples say GPIO 4 instead of 20.
 #define PIN_LCD_SCK  40
@@ -124,7 +133,7 @@ static void handle(String cmd) {
   cmd.trim();
   if (!cmd.length()) return;
   lastHeard = millis();
-  if (cmd == "?") { Serial.println("fox cube ready"); return; }
+  if (cmd == "?") { LINK.println("fox cube ready"); return; }
   char k = cmd[0];
   String arg = cmd.length() > 2 ? cmd.substring(2) : "";
   arg.trim();
@@ -134,7 +143,7 @@ static void handle(String cmd) {
 }
 
 void setup() {
-  Serial.begin(115200);
+  LINK.begin(115200);
   backlightBegin();
   setBacklight(0);
   gfx->begin(80000000);
@@ -143,12 +152,12 @@ void setup() {
   setBacklight(BRIGHT_DAY);
   clipIndex = wantClip = clipFor("awake");          // he wakes up when he's plugged in
   clipStart = millis();
-  Serial.println("fox cube ready");
+  LINK.println("fox cube ready");
 }
 
 void loop() {
-  while (Serial.available()) {
-    char c = Serial.read();
+  while (LINK.available()) {
+    char c = LINK.read();
     if (c == '\n') { handle(line); line = ""; }
     else if (line.length() < 200) line += c;
   }
