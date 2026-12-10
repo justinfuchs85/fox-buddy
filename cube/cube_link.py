@@ -118,6 +118,25 @@ def main():
             say("The cube was unplugged."); cube.close(); cube = None
 
 
+def listen():
+    """python3 cube/cube_link.py --listen: print everything the cube says for 20 seconds (press its RESET)."""
+    ports = sorted(glob.glob("/dev/cu.usbmodem*")) + sorted(glob.glob("/dev/cu.wchusbserial*"))
+    if not ports:
+        print("No USB serial port found. Is the cube plugged in with a data cable?"); return
+    p = Port(ports[0])
+    print(f"Listening on {ports[0]} for 20 seconds. Press RESET on the cube now.", flush=True)
+    end, asked = time.time() + 20, 0.0
+    while time.time() < end:
+        if time.time() - asked > 3:
+            p.write("?"); asked = time.time()
+        for line in p.lines(0.2):
+            if line: print("cube:", line, flush=True)
+    p.close()
+    print("Done listening.")
+
+
 if __name__ == "__main__":
+    if "--listen" in sys.argv:
+        listen(); sys.exit(0)
     try: main()
     except KeyboardInterrupt: sys.exit(0)
