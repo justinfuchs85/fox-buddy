@@ -1650,10 +1650,124 @@ class Buddy:
                     "app_watcher": None if not app or not app.seen else {"trusted": app.trusted, "last_report_s": int(now - app.seen)},
                     "browser_watcher": None if not getattr(self, "browser", None) or not self.browser.seen else {"last_report_s": int(now - self.browser.seen)},
                     "printer": getattr(getattr(self, "printer", None), "status", None),
+                    "cube": getattr(getattr(self, "cube", None), "path", None),
                     "slack": {"letters": {v.get("from"): int(now - v["since"]) for v in self.letters_locked(now).values()},
                               "watch": getattr(getattr(self, "slack", None), "status", None)},
                     "sessions": {(k if k.startswith(("app:", "web:")) else k[:8]): {"state": v["state"], "age_s": int(now - v["t"]), "cwd": v["cwd"],
                                                                           "account": v.get("account", PERSONAL)} for k, v in self.sessions.items()}}
+
+
+class CubePort:
+    """A raw 115200-baud USB serial port without pyserial (the app runs this on macOS's own Python)."""
+
+    def __init__(self, path):
+        import termios
+        self.path, self.buf = path, b""
+        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        self.release_reset()                   # the cube's USB chip wires DTR/RTS to reset: let go at once
+        a = termios.tcgetattr(self.fd)
+        a[0] = a[1] = a[3] = 0
+        a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL      # no HUPCL: closing mustn't reset it either
+        a[4] = a[5] = termios.B115200
+        termios.tcsetattr(self.fd, termios.TCSANOW, a)
+        self.release_reset()
+
+    def release_reset(self):
+        import fcntl, struct, termios
+        try: fcntl.ioctl(self.fd, termios.TIOCMBIC, struct.pack("I", termios.TIOCM_DTR | termios.TIOCM_RTS))
+        except (OSError, AttributeError): pass
+
+    def write(self, line):
+        os.write(self.fd, (line + "\n").encode())
+
+    def lines(self, wait=0.0):
+        import select
+        r, _, _ = select.select([self.fd], [], [], wait)
+        if r:
+            data = os.read(self.fd, 1024)
+            if not data: raise OSError("unplugged")
+            self.buf += data
+        out = []
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            out.append(line.decode(errors="replace").strip())
+        return out
+
+    def close(self):
+        try: os.close(self.fd)
+        except OSError: pass
+
+
+class Cube:
+    """A Fox Cube (cube/fox_cube: Narmeset on a little USB display) shows the same mood as the desktop fox.
+
+    Any USB serial device that answers "?" with "fox cube ready" is a cube; nothing else is touched for
+    long (a device that doesn't answer is left alone for a few minutes). Mood changes and a heartbeat go
+    to it; POST /cube sends it a raw line (cube/cube_link.py --orient and --nudge use that)."""
+
+    PATTERNS = ("/dev/cu.usbmodem*", "/dev/cu.wchusbserial*")
+
+    def __init__(self, buddy, start=True):
+        self.buddy, self.port, self.sent, self.beat = buddy, None, None, 0.0
+        self.lock, self.skip, self.next_scan = threading.Lock(), {}, 0.0
+        if start:
+            threading.Thread(target=self._run, daemon=True).start()
+
+    @property
+    def path(self):
+        return self.port.path if self.port else None
+
+    def send(self, line):
+        with self.lock:
+            if not self.port: return False
+            try: self.port.write(line); return True
+            except OSError: self._drop(); return False
+
+    def _drop(self):
+        if self.port:
+            log.info("fox cube on %s gone", self.port.path); self.port.close()
+        self.port, self.sent = None, None
+
+    def _find(self):
+        now = time.time()
+        for path in sorted(p for pat in self.PATTERNS for p in glob.glob(pat)):
+            if self.skip.get(path, 0) > now: continue
+            try: p = CubePort(path)
+            except OSError: continue
+            found, deadline, asked = False, now + 3.5, 0.0
+            try:
+                while time.time() < deadline and not found:
+                    if time.time() - asked > 1: p.write("?"); asked = time.time()
+                    found = any("fox cube ready" in l for l in p.lines(0.2))
+            except OSError: pass
+            if found:
+                log.info("fox cube on %s", path); return p
+            p.close(); self.skip[path] = now + 300          # not a cube (or not answering): leave it be for a while
+        return None
+
+    def _run(self):
+        while True:
+            try: self.step(time.time())
+            except Exception: log.exception("fox cube step failed")
+            time.sleep(0.5)
+
+    def step(self, now):
+        if not self.port:
+            if now < self.next_scan: return
+            self.next_scan = now + 5
+            p = self._find()
+            with self.lock: self.port, self.sent, self.beat = p, None, 0.0
+            if not p: return
+        with self.buddy.lock: mood = self.buddy.mood_locked(now)
+        if mood != self.sent and self.send("s " + mood): self.sent = mood
+        if now - self.beat >= 15:
+            lt = time.localtime(now)
+            if self.send(f"h {lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec}"): self.beat = now
+        with self.lock:
+            if not self.port: return
+            try:
+                if any("fox cube ready" in l for l in self.port.lines(0)): self.sent = None    # it restarted
+            except OSError: self._drop()
 
 
 class AppPages:
@@ -2334,6 +2448,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 key = (json.loads(body or b"{}").get("web") or "")[:60]
                 if key: buddy.focus_tab = (key, time.time())
             except Exception as e: log.info("bad jump: %s", e)
+        elif self.path == "/cube":                # cube/cube_link.py --orient / --nudge: a raw line for the Fox Cube
+            line = body.decode(errors="replace").strip()[:80]
+            ok = bool(line) and line[0] in "onbs" and getattr(buddy, "cube", None) is not None and buddy.cube.send(line)
+            self._reply(204 if ok else 409)
         elif self.path == "/usage":               # from tools/statusline.sh (status line JSON)
             self._reply(204)
             try:
@@ -2381,5 +2499,6 @@ if __name__ == "__main__":
     buddy.calendar = Calendar()
     buddy.slack = SlackWatch(buddy)
     buddy.printer = PrinterWatch(buddy)
+    buddy.cube = Cube(buddy)
     log.info("desk-buddy bridge listening on 127.0.0.1:%d", HTTP_PORT)
     http.server.ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), Handler).serve_forever()

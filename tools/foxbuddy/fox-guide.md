@@ -480,6 +480,21 @@ Buddy Messages.txt. Lines already in the file when he starts watching don't coun
 into iCloud Drive. If nothing happens: check the automation is set to Run Immediately, and look at the file
 (Show the Messages File) to see whether lines are arriving.
 
+## Fox Cube (Narmeset on a little desk display)
+
+The repo's cube/ folder makes a Fox Cube: Narmeset on a Waveshare ESP32-S3-LCD-1.3 (240 × 240 screen,
+usually in its prism cube), plugged into the Mac with USB. It plays his moods (idle, working, needs you,
+done, night, awake, letter, the "It's live!" flag) at 12 frames a second and dims at night.
+- Fox Buddy drives it by himself: plug it in and within a few seconds it follows the desktop fox. His
+  helper only talks to USB devices that answer like a Fox Cube. Without the helper (Just the Fox), run
+  python3 cube/cube_link.py from the fox-buddy folder and leave it open.
+- Setting it up is in cube/README.md: Arduino IDE with the "GFX Library for Arduino" and "JPEGDEC"
+  libraries, board ESP32S3 Dev Module, Flash Size 16MB, Partition Scheme 16M Flash (3MB APP/9.9MB FATFS);
+  Sketch › Export Compiled Binary; then bash cube/flash.sh (the IDE's Upload button fails on this board's
+  USB chip; slower: BAUD=115200 CHUNK=32 GAP=0.003 bash cube/flash.sh).
+- python3 cube/cube_link.py --doctor checks the connection step by step; --orient picks which way up he
+  is (the prism can flip him); --nudge moves him with the arrow keys. The cube remembers both.
+
 ## Little Touches
 
 Right-click › Little Touches. Small things he notices on the Mac by himself, no Claude involved. All on by

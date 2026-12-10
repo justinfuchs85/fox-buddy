@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Fox Cube link: shows Fox Buddy's mood on the cube over USB.
 
+Since Fox Buddy 1.1.15 you don't need this: Fox Buddy finds the cube and drives it himself. It's still
+here for setting the cube up (--doctor, --orient, --nudge), and for a Mac without Fox Buddy's helper
+(Just the Fox), where you run it like this:
+
     python3 cube/cube_link.py
 
 Leave it running in a Terminal window. It asks Fox Buddy's bridge (http://127.0.0.1:47823/status) what
@@ -83,6 +87,33 @@ def find_cube():
     return None
 
 
+def bridge_cube():
+    """Which port Fox Buddy's helper is driving the cube on, if it is (None: it isn't, or it's not running)."""
+    try:
+        with urllib.request.urlopen(STATUS, timeout=1) as r:
+            return json.load(r).get("cube")
+    except Exception:
+        return None
+
+
+def via_bridge(line):
+    """Send the cube a line through Fox Buddy's helper (which holds its port). True if it went."""
+    try:
+        req = urllib.request.Request(STATUS.replace("/status", "/cube"), data=line.encode(), method="POST")
+        with urllib.request.urlopen(req, timeout=2) as r:
+            return r.status == 204
+    except Exception:
+        return False
+
+
+class BridgeCube:
+    """Stands in for a Port when Fox Buddy's helper has the cube: writes go through the helper."""
+    path = "Fox Buddy"
+    def write(self, line): via_bridge(line)
+    def lines(self, wait=0.0): time.sleep(wait); return []
+    def close(self): pass
+
+
 def mood_now():
     try:
         with urllib.request.urlopen(STATUS, timeout=1) as r:
@@ -92,6 +123,10 @@ def mood_now():
 
 
 def main():
+    held = bridge_cube()
+    if held:
+        print(f"Fox Buddy is already driving the cube (on {held}), so there's nothing for this to do.")
+        return
     cube, sent, beat, said = None, None, 0.0, ""
     def say(msg):
         nonlocal said
@@ -143,6 +178,8 @@ def doctor():
     if not ports:
         print("   -> No cube on USB. Use a data cable, straight into the Mac."); return
     port = ports[0]
+    if bridge_cube():
+        print(f"2. Fox Buddy is driving the cube on {bridge_cube()}. Everything works: nothing to run."); return
     held = subprocess.run(["lsof", "-t", port], capture_output=True, text=True).stdout.split()
     if held:
         cmd = subprocess.run(["ps", "-ww", "-o", "command=", "-p", ",".join(held)], capture_output=True, text=True).stdout.strip()
@@ -181,7 +218,7 @@ def doctor():
 
 def orient():
     """python3 cube/cube_link.py --orient: shows him each way round until he looks right, and the cube keeps it."""
-    p = find_cube()
+    p = BridgeCube() if bridge_cube() else find_cube()
     if p is None:
         print("Can't find the cube. Try  python3 cube/cube_link.py --doctor"); return
     p.write("s idle")
@@ -198,7 +235,7 @@ def orient():
 def nudge():
     """python3 cube/cube_link.py --nudge: move him with the arrow keys until he's centred; the cube keeps it."""
     import tty
-    p = find_cube()
+    p = BridgeCube() if bridge_cube() else find_cube()
     if p is None:
         print("Can't find the cube. Try  python3 cube/cube_link.py --doctor"); return
     p.write("s idle")

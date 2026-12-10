@@ -14,7 +14,7 @@ What's here:
 | `fox_cube/fox_cube.ino` | The cube's program (Arduino). |
 | `fox_cube/frames.h` | His moods as pictures, made by `make_frames.py`. Already made: you don't need to run it. |
 | `fox_cube/partitions.csv` | Extra room for the pictures, only needed for 24 frames a second (see below). |
-| `cube_link.py` | Runs on the Mac: tells the cube his mood. |
+| `cube_link.py` | Setup checks (`--doctor`, `--orient`, `--nudge`), and the link for when Fox Buddy can't drive the cube himself. |
 | `flash.sh` | Puts the program on the cube (the Arduino IDE's Upload button tends to fail on this board). |
 | `make_frames.py`, `export.html` | Redraw `frames.h` after changing his drawings. |
 
@@ -52,14 +52,15 @@ If `flash.sh` can't connect: unplug the cube, hold **BOOT**, plug it back in, le
 
 ## 3. Connect him to Fox Buddy
 
-In Terminal, from the fox-buddy folder:
+Nothing to do, from Fox Buddy 1.1.15: plug the cube in and within a few seconds Fox Buddy finds it and
+it follows along. (Fox Buddy's helper looks for USB devices that answer like a Fox Cube; anything else
+plugged in is left alone.) `python3 cube/cube_link.py --doctor` tells you whether it's connected.
+
+On an older Fox Buddy, or with Just the Fox (no helper), run the link yourself and leave the window open:
 
 ```
 python3 cube/cube_link.py
 ```
-
-Leave that window open. It finds the cube by itself and prints each mood as it sends it. Start a Claude Code
-session and the cube should follow along: working, needs you, done.
 
 ## If something looks off
 
@@ -88,6 +89,5 @@ moods use the closest one.
 
 ## Next steps
 
-- Fox Buddy itself drives the cube, so `cube_link.py` isn't needed.
 - His usage colour (turning red near a limit), gags on a shake (the board has a motion sensor), and
   over Wi-Fi.
