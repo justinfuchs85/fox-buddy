@@ -3726,7 +3726,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         let moves: [(String, String)] = [("Nudge Left", "-2,0"), ("Nudge Right", "2,0"), ("Nudge Up", "0,-2"), ("Nudge Down", "0,2"), ("Re-centre", "0,0")]
         items += moves.map { item($0.0, there ? #selector(cubeNudge(_:)) : nil, rep: $0.1) }
         items.append(.separator())
-        items += [25, 50, 75, 100].map { item("Brightness \($0)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { b in abs(b - $0) < 13 } ?? false, rep: $0) }
+        items += [25, 50, 75, 100].map { level in item("Brightness \(level)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { abs($0 - level) < 13 } ?? false, rep: level) }
         items.append(.separator())
         items.append(item("How to Make a Fox Cube…", #selector(cubeGuide)))
         return items
