@@ -82,7 +82,7 @@ static uint16_t *frameBuf = nullptr;              // a whole frame, pushed to th
 static uint8_t jpgBuf[48 * 1024];                 // one frame's JPEG, read from the data area
 
 // frames.bin (see cube/make_frames.py): a header, the clips, where each frame is, then the JPEGs.
-struct Clip { char name[24]; uint8_t kind; uint8_t pad[3]; uint32_t first, count; };   // kind 1: plays once
+struct Clip { char name[24]; uint8_t kind, fps; uint8_t pad[2]; uint32_t first, count; };   // kind 1: plays once; fps 0: the file's
 struct FrameRef { uint32_t offset, length; };
 static const esp_partition_t *store = nullptr;
 static Clip *clips = nullptr;
@@ -458,9 +458,10 @@ void loop() {
   // A clip plays once over his mood, then he's back to the mood where it would have been.
   static uint32_t shown = UINT32_MAX;
   uint32_t f;
-  if (eventClip >= 0 && (uint64_t)(now - eventStart) * fps / 1000 >= clips[eventClip].count) eventClip = -1;
-  if (eventClip >= 0) f = clips[eventClip].first + (uint64_t)(now - eventStart) * fps / 1000;
-  else if (moodClip >= 0) f = clips[moodClip].first + ((uint64_t)(now - moodStart) * fps / 1000) % clips[moodClip].count;
+  #define CLIP_FPS(i) (clips[i].fps ? clips[i].fps : fps)
+  if (eventClip >= 0 && (uint64_t)(now - eventStart) * CLIP_FPS(eventClip) / 1000 >= clips[eventClip].count) eventClip = -1;
+  if (eventClip >= 0) f = clips[eventClip].first + (uint64_t)(now - eventStart) * CLIP_FPS(eventClip) / 1000;
+  else if (moodClip >= 0) f = clips[moodClip].first + ((uint64_t)(now - moodStart) * CLIP_FPS(moodClip) / 1000) % clips[moodClip].count;
   else return;
   if ((f != shown || forceRedraw)) { drawFrame(f); shown = f; forceRedraw = false; }
   delay(1);

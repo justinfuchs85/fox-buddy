@@ -484,7 +484,9 @@ into iCloud Drive. If nothing happens: check the automation is set to Run Immedi
 
 The repo's cube/ folder makes a Fox Cube: Narmeset on a Waveshare ESP32-S3-LCD-1.3 (240 × 240 screen,
 usually in its prism cube), plugged into the Mac with USB. It plays whatever the desktop fox is playing, at
-12 frames a second, and dims at night: every mood (working, needs you, the letter for an email alert, the
+12 frames a second, and dims at night. Working is a shorter version of the desktop's minute-long rotation:
+about 5 seconds each of the accountant, the typewriter and the mad scientist, poofs between them, at 8
+frames a second (the long-haul version, 2 seconds each). The rest: every mood (working, needs you, the letter for an email alert, the
 boombox when music plays, meetings, the 3D printer, the "It's live!" flag...), every gag and clip
 (stretches, pounces, waking up), and three of the little extras as short clips: a phone buzzing for a
 Message Alert, a parcel for a download, a camera flash for a screenshot. No speech bubbles, no paint chips,

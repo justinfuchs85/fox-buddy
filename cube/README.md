@@ -113,7 +113,9 @@ One line at a time: `s <mood>` (a mood, round and round), `e <clip>` (a clip onc
 **Serial Monitor** (115200 baud, "Newline"): type `s done` and he celebrates, `e tap_disco` and he dances.
 
 Moods: idle, working, alert, done, waiting, longhaul, night (dimmed), meeting, awake, letter, flag,
-boombox, hop, printdone, printfail. Clips: the 14 gags (`tap_pounce` … `tap_dubstep`), `tap_prep`,
+boombox, hop, printdone, printfail. Working and longhaul are a few seconds of each of the desktop's three work
+acts (accountant, typewriter, mad scientist) back to back, at 8 frames a second; each animation in
+`frames.bin` can carry its own speed. Clips: the 14 gags (`tap_pounce` … `tap_dubstep`), `tap_prep`,
 `tap_startle`, `stretch`, `pounce`, `hello`, `oops`, the three fidgets, `wake`, and `x_phone`, `x_parcel`,
 `x_flash`. The desktop asks for its own names (`tap_disco_working`); the cube drops the mood off the end.
 

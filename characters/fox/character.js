@@ -138,13 +138,18 @@
   }
   // the acts back to back, with a puff of smoke to swap his gear (and round from the last to the first)
   const POOF_SWAP = (prev, next) => [[mix(prev, { fx: 'poof', poof: 0.15 }), 3], [mix(prev, { fx: 'poof', poof: 0.45 }), 3], [mix(next, { fx: 'poof', poof: 0.75 }), 3], [mix(next, { fx: 'poof', poof: 1 }), 3]];
+  // ACT_TICKS.working (and .longhaul): where each act starts in the rotation, [poof starts, act starts], in
+  // ticks; for anything that plays a shorter version (the Fox Cube plays a few seconds of each).
+  const ACT_TICKS = {};
   function shift(tired) {
-    const frames = [];
+    const frames = [], starts = [], ticks = () => frames.reduce((n, f) => n + f[1], 0);
     for (const act of [accountant, typewriter, scientist]) {
-      const a = act(tired);
+      const a = act(tired), poof = ticks();
       if (frames.length) frames.push(...POOF_SWAP(frames[frames.length - 1][0], a[0][0]));
+      starts.push([poof, ticks()]);
       frames.push(...a);
     }
+    ACT_TICKS[tired ? 'longhaul' : 'working'] = starts;
     frames.push(...POOF_SWAP(frames[frames.length - 1][0], frames[0][0]));
     return frames;
   }
@@ -844,6 +849,7 @@
   });
 
   window.__character = {
+    ACT_TICKS,
     // silent: his gags ask the bridge for no sounds
     name: 'fox', GAGS, silent: true, render, fxFor, D, LOOPS, TRANS, CLIPS, MOMENTS, meta, SWAPS, ACTS: Object.keys(ACTS),
     setTint: v => { F.tint = v; }, setLine: v => { F.line = v; }, setProp: () => {},
