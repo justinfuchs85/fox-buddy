@@ -22,6 +22,12 @@
 //   token                  answers "token <32 hex digits>"
 //   wifi add <ssid> <pw>   both in hex (so spaces and anything else survive); remembers up to 4 networks
 //   wifi forget <ssid>     (hex) / wifi clear: forgets one, or all
+// New animations, over either (meant for the network: tens of seconds instead of many minutes over USB):
+//   fbegin <size>          stops him, wipes the start of the data area (so a half-finished copy shows
+//                          "No animations yet", not a mess); answers "fok begin <room>"
+//   fsum <offset> <length> answers "fsum <offset> <md5>" of what's there now (the Mac skips pieces that match)
+//   fput <offset> <length> then exactly <length> bytes (at most 32 KB, offset a multiple of 4 KB); "fok <offset>"
+//   fend                   loads them and answers "frames <count>" (the Mac sends the first piece last)
 // Over either: whenever Wi-Fi changes, and after "?", it says "wifi off 0" (nothing saved),
 // "wifi searching <saved>", or "wifi on <saved> <ip> <ssid in hex>".
 //
@@ -41,6 +47,7 @@
 #include <esp_partition.h>
 #include <WiFi.h>
 #include <ESPmDNS.h>
+#include <MD5Builder.h>
 
 // The USB-C port reaches the ESP32 through a CH343 USB-serial chip on UART0, not the chip's own USB.
 // With "USB CDC On Boot" enabled, Serial means the chip's own USB (which goes nowhere here) and UART0 is
@@ -106,6 +113,7 @@ static uint32_t nextTry = 0;
 static String lastWifiState;
 
 static Print *out = &LINK;                       // where replies go: whoever sent the line being handled
+static Stream *in = &LINK;                       // and where that line came from (fput reads its bytes from it)
 static bool fromUsb = true;
 
 static int moodClip = -1, eventClip = -1;         // what he's doing, and a clip playing over it (or -1)
@@ -137,6 +145,8 @@ static void backlightBegin() {
 
 // ---- his animations ----
 static bool loadFrames() {
+  free(clips); free(frames);                         // (again, after new animations arrive)
+  clips = nullptr; frames = nullptr; store = nullptr; clipCount = 0; frameCount = 0; moodClip = eventClip = -1;
   esp_partition_iterator_t it = esp_partition_find(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, NULL);
   while (it) {                                       // whichever data partition holds frames.bin
     const esp_partition_t *p = esp_partition_get(it);
@@ -365,6 +375,65 @@ static void wifiStep(uint32_t now) {
   if (st != lastWifiState) { lastWifiState = st; tellBoth(st); }
 }
 
+// ---- new animations over the network ----
+static const esp_partition_t *upload = nullptr;
+static uint32_t uploadSize = 0;
+
+static const esp_partition_t *framesArea() {         // where frames.bin lives (or goes, the first time)
+  if (store) return store;
+  const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, NULL);
+  if (!p) p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, NULL);
+  return p;
+}
+static void uploadScreen(uint32_t done) {
+  uint64_t p = uploadSize ? (uint64_t)done * 100 / uploadSize : 0;
+  int pct = p > 100 ? 100 : (int)p;
+  gfx->fillRect(0, 96, 240, 56, 0x0000);
+  gfx->setTextColor(0xFBE8); gfx->setTextSize(2);
+  gfx->setCursor(24, 100); gfx->print("New animations");
+  gfx->setTextColor(0xFFFF); gfx->setCursor(24, 126); gfx->printf("%d%%", pct);
+}
+static void framesCommand(const String &word, const String &arg) {
+  int sp = arg.indexOf(' ');
+  uint32_t a = strtoul(arg.c_str(), nullptr, 10), b = sp > 0 ? strtoul(arg.c_str() + sp + 1, nullptr, 10) : 0;
+  if (word == "fbegin") {
+    const esp_partition_t *p = framesArea();
+    if (!p || !a || a > p->size) { out->println("ferr no room"); return; }
+    store = nullptr;                                 // stop him
+    free(clips); free(frames); clips = nullptr; frames = nullptr; clipCount = 0; frameCount = 0; moodClip = eventClip = -1;
+    upload = p; uploadSize = a;
+    esp_partition_erase_range(p, 0, 4096);
+    gfx->fillScreen(0x0000); uploadScreen(0);
+    out->printf("fok begin %u\n", (unsigned)p->size);
+  } else if (!upload) {
+    out->println("ferr fbegin first");
+  } else if (word == "fsum") {
+    if (a + b > upload->size) { out->println("ferr range"); return; }
+    MD5Builder md5; md5.begin();
+    for (uint32_t at = 0; at < b; at += 4096) {
+      uint32_t n = b - at > 4096 ? 4096 : b - at;
+      if (esp_partition_read(upload, a + at, jpgBuf, n) != ESP_OK) { out->println("ferr read"); return; }
+      md5.add(jpgBuf, (uint16_t)n);
+    }
+    md5.calculate();
+    out->printf("fsum %u %s\n", (unsigned)a, md5.toString().c_str());
+  } else if (word == "fput") {
+    if (a % 4096 || !b || b > 32768 || a + b > upload->size) { out->println("ferr range"); return; }
+    in->setTimeout(10000);
+    if (in->readBytes(jpgBuf, b) != b) { out->println("ferr short"); return; }
+    uint32_t span = (b + 4095) & ~4095u;
+    if (esp_partition_erase_range(upload, a, span) != ESP_OK || esp_partition_write(upload, a, jpgBuf, b) != ESP_OK) {
+      out->println("ferr write"); return;
+    }
+    uploadScreen(a + b);
+    out->printf("fok %u\n", (unsigned)a);
+  } else if (word == "fend") {
+    upload = nullptr;
+    if (loadFrames()) { gfx->fillScreen(0x0000); setMood("awake"); forceRedraw = true; } else noFrames();
+    out->printf("frames %u\n", store ? frameCount : 0);
+  }
+}
+
 static void handle(String cmd) {
   cmd.trim();
   if (!cmd.length()) return;
@@ -374,6 +443,7 @@ static void handle(String cmd) {
   if (cmd == "?") { hello(); return; }
   int space = cmd.indexOf(' ');
   String word = space > 0 ? cmd.substring(0, space) : cmd;
+  if (word == "fbegin" || word == "fsum" || word == "fput" || word == "fend") { framesCommand(word, space > 0 ? cmd.substring(space + 1) : ""); return; }
   String arg = space > 0 ? cmd.substring(space + 1) : "";
   arg.trim();
   char k = word.length() == 1 ? word[0] : 0;
@@ -422,7 +492,7 @@ void setup() {
 void loop() {
   while (LINK.available()) {
     char c = LINK.read();
-    if (c == '\n') { out = &LINK; fromUsb = true; handle(line); line = ""; }
+    if (c == '\n') { out = &LINK; in = &LINK; fromUsb = true; handle(line); line = ""; }
     else if (line.length() < 300) line += c;
   }
   uint32_t now = millis();
@@ -443,11 +513,11 @@ void loop() {
       if (c != '\n') { if (tcpLine.length() < 300) tcpLine += c; continue; }
       String ln = tcpLine; tcpLine = ""; ln.trim();
       if (!clientAuthed) {
-        if (token.length() == 32 && ln == "auth " + token) { clientAuthed = true; out = &client; fromUsb = false; hello(); }
+        if (token.length() == 32 && ln == "auth " + token) { clientAuthed = true; out = &client; in = &client; fromUsb = false; hello(); }
         else { client.stop(); break; }
-      } else { out = &client; fromUsb = false; handle(ln); }
+      } else { out = &client; in = &client; fromUsb = false; handle(ln); }
     }
-    out = &LINK; fromUsb = true;
+    out = &LINK; in = &LINK; fromUsb = true;
   }
   bool offline = lastHeard == 0 ? now > OFFLINE_AFTER_MS : now - lastHeard > OFFLINE_AFTER_MS;
   setBacklight(offline ? dayLevel * BRIGHT_OFFLINE / 100 : isNight() ? dayLevel * BRIGHT_NIGHT / 100 : dayLevel);

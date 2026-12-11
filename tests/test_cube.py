@@ -1,5 +1,5 @@
 """The Fox Cube's pieces that run on the Mac: frames.bin's format, and flash.py's reading of the partition table."""
-import importlib.util, os, struct, sys, tempfile, unittest
+import importlib.util, os, struct, sys, tempfile, unittest, unittest.mock
 
 CUBE = os.path.join(os.path.dirname(__file__), "..", "cube")
 
@@ -16,6 +16,12 @@ class FramesFile(unittest.TestCase):
         blob = mf.pack(clips)
         self.assertEqual(blob[:4], b"FOXF")
         self.assertEqual(mf.unpack(blob), clips)
+
+    def test_repeated_frames_are_stored_once(self):
+        same = b"\xff\xd8" + b"held" * 500
+        blob = mf.pack({"idle": (0, [same, same, b"\xff\xd8x"]), "working": (0, [same])})
+        self.assertEqual(blob.count(same), 1)
+        self.assertEqual(mf.unpack(blob)["working"][1], [same])
 
     def test_the_header_the_firmware_reads(self):
         blob = mf.pack({"idle": (0, [b"x" * 10])})
@@ -60,3 +66,59 @@ class PartitionTable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeCube:
+    """Speaks the cube's side of the network upload, keeping its "flash" in a bytearray."""
+    def __init__(self, token, room=10 * 1024 * 1024):
+        import socket, threading
+        self.token, self.flash, self.puts = token, bytearray(b"\xff" * room), []
+        self.srv = socket.socket(); self.srv.bind(("127.0.0.1", 0)); self.srv.listen(1)
+        self.port = self.srv.getsockname()[1]
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        import hashlib
+        c, _ = self.srv.accept(); f = c.makefile("rwb")
+        say = lambda s: (f.write((s + "\n").encode()), f.flush())
+        if f.readline().decode().strip() != "auth " + self.token: c.close(); return
+        say("fox cube ready 0 0 0 0 100"); say("wifi on 1 127.0.0.1 6869")
+        while True:
+            line = f.readline().decode().strip()
+            if not line: return
+            w = line.split()
+            if w[0] == "fbegin":
+                self.flash[0:4096] = b"\xff" * 4096; say(f"fok begin {len(self.flash)}")
+            elif w[0] == "fsum":
+                a, b = int(w[1]), int(w[2]); say(f"fsum {a} {hashlib.md5(self.flash[a:a + b]).hexdigest()}")
+            elif w[0] == "fput":
+                a, b = int(w[1]), int(w[2]); self.flash[a:a + b] = f.read(b); self.puts.append(a); say(f"fok {a}")
+            elif w[0] == "fend":
+                say("frames 3"); c.close(); return
+
+
+class WifiUpload(unittest.TestCase):
+    def send(self, cube, blob):
+        path = tempfile.NamedTemporaryFile(delete=False, suffix=".bin").name; self.addCleanup(os.remove, path)
+        open(path, "wb").write(blob)
+        with unittest.mock.patch.object(fl, "cube_token", lambda: "ab" * 16):
+            return fl.send_frames_wifi(path, wait=1, host="127.0.0.1", port=cube.port)
+
+    def test_sends_everything_then_only_what_changed(self):
+        blob = os.urandom(100 * 1024)
+        cube = FakeCube("ab" * 16)
+        self.assertEqual(self.send(cube, blob), 0)
+        self.assertEqual(bytes(cube.flash[:len(blob)]), blob)
+        self.assertEqual(cube.puts[-1], 0)                             # the first piece (the header) goes last
+        again = FakeCube("ab" * 16); again.flash[:len(blob)] = blob
+        changed = bytearray(blob); changed[70000] ^= 1
+        self.assertEqual(self.send(again, bytes(changed)), 0)
+        self.assertEqual(again.puts, [65536, 0])                       # the changed piece, and the header
+
+    def test_wrong_pairing_falls_back_to_usb(self):
+        cube = FakeCube("cd" * 16)
+        self.assertEqual(self.send(cube, b"x" * 1000), fl.NOT_REACHED)
+
+    def test_unpaired_falls_back_to_usb(self):
+        with unittest.mock.patch.object(fl, "cube_token", lambda: None):
+            self.assertEqual(fl.send_frames_wifi(__file__, wait=0), fl.NOT_REACHED)

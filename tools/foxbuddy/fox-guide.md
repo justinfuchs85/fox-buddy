@@ -501,6 +501,8 @@ it: bash cube/flash.sh frames.
   this board's USB chip). That sends the program and then his animations (about 9 MB: 5 to 25 minutes the
   first time; it slows down by itself if the USB struggles, and if it stops, running it again carries on).
   bash cube/flash.sh program sends just the program; bash cube/flash.sh frames just the animations.
+  Once the cube's on Wi-Fi, flash.sh sends the animations over the network instead (under a minute, only
+  the pieces that changed); the program still goes over the cable.
 - Right-click › Fox Cube has the settings, no Terminal needed (the cube remembers each one, even unplugged):
   - The top line says whether the cube is Plugged In, On Wi-Fi, Not Plugged In, Switched Off, or Needs the
     Bridge Running (the cube goes through his helper, so in Just the Fox mode use cube_link.py instead).

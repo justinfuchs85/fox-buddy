@@ -46,6 +46,8 @@ What's here:
    flashing tool. The program takes a minute; the animations 5 to 25 minutes the first time, depending on
    how fast the cube's USB copes (it slows down by itself when something doesn't get through).
    - If it stops partway, run it again: pieces already on the cube are skipped.
+   - Once Wi-Fi's set up (section 4), the animations go over Wi-Fi instead whenever the cube and the Mac
+     are on the same network: under a minute, and nothing to quit first. The program still needs the cable.
    - Later, `bash cube/flash.sh program` sends just the program (after a new export) and
      `bash cube/flash.sh frames` just the animations (after they're redrawn; only changed pieces go).
 
@@ -89,6 +91,7 @@ Good to know:
 - The password goes to the cube over the cable and is stored only on the cube. **Forget Its Wi-Fi
   Networks** wipes them.
 - On the network it's `foxcube.local`, port 4211. Network setup and the token are USB-only.
+- `bash cube/flash.sh frames` sends new animations over Wi-Fi when it can (`USB=1` forces the cable).
 
 ## If something looks off
 

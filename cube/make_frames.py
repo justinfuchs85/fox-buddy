@@ -98,14 +98,15 @@ def pack(clips):
     total = sum(len(c[1]) for c in clips.values())
     head = struct.pack("<4sHHHHI", b"FOXF", 1, FPS, SIZE, len(names), total)
     table_end = len(head) + 36 * len(names) + 8 * total
-    clip_rows, frame_rows, data, first = [], [], [], 0
+    clip_rows, frame_rows, data, first, at, where = [], [], [], 0, table_end, {}
     for name in names:
         kind, frames, fps = clips[name]
         assert len(name.encode()) < 24, name
         clip_rows.append(struct.pack("<24sBB2xII", name.encode(), kind, fps, first, len(frames)))
         for j in frames:
-            frame_rows.append(struct.pack("<II", table_end + sum(len(d) for d in data), len(j)))
-            data.append(j)
+            if j not in where:                       # a frame that's appeared before (a held pose) is stored once
+                where[j] = at; data.append(j); at += len(j)
+            frame_rows.append(struct.pack("<II", where[j], len(j)))
         first += len(frames)
     return head + b"".join(clip_rows) + b"".join(frame_rows) + b"".join(data)
 

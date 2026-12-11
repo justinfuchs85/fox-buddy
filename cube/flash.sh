@@ -11,13 +11,15 @@
 #   bash cube/flash.sh frames    just the animations (cube/frames.bin, about 9 MB; pieces already there are skipped,
 #                                so if it stops, run it again and it carries on)
 #
+# The animations go over Wi-Fi when the cube is paired and on the same network as the Mac (under a minute),
+# otherwise over USB (many minutes). USB=1 bash cube/flash.sh frames skips the Wi-Fi try.
+#
 # For the program: in the Arduino IDE, Sketch > Export Compiled Binary first (Tools settings in README.md).
 # The first run sets up esptool (Espressif's flashing tool) in cube/.venv; that needs the internet once.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 VENV="$HERE/.venv"
 PORT="${PORT:-$(ls /dev/cu.usbmodem* /dev/cu.wchusbserial* 2>/dev/null | head -1 || true)}"
-[ -n "$PORT" ] || { echo "No cube found: plug it in with a USB-C data cable (some cables only charge)."; exit 1; }
 
 WHAT="${1:-all}"
 case "$WHAT" in all|program|frames) ;; *) echo "Use: bash cube/flash.sh [program|frames]"; exit 1 ;; esac
@@ -27,11 +29,6 @@ if [ "$WHAT" != frames ] && [ -z "$BUILD" ]; then
   echo "(Or bash cube/flash.sh frames to send just the animations.)"; exit 1
 fi
 [ "$WHAT" = program ] || [ -f "$HERE/frames.bin" ] || { echo "cube/frames.bin is missing: git pull, or python3 cube/make_frames.py."; exit 1; }
-
-if [ ! -x "$VENV/bin/python" ]; then
-  echo "Setting up esptool (once)…"
-  python3 -m venv "$VENV" && "$VENV/bin/pip" -q install esptool
-fi
 
 # Anything else holding the port would break the upload: the link script, and Fox Buddy's bridge, which
 # looks for USB boards whenever it isn't talking to the desktop fox. Pause the bridge; it restarts after.
@@ -43,10 +40,19 @@ if [ -f "$BRIDGE" ]; then
   echo "Paused Fox Buddy's bridge while flashing."
   sleep 1
 fi
-if command -v lsof >/dev/null && lsof "$PORT" >/dev/null 2>&1; then
-  echo "Something else still has $PORT open (quit the Arduino IDE's Serial Monitor, or the IDE):"
-  lsof "$PORT"; exit 1
-fi
+
+# Over USB: esptool, and a free port.
+usb_ready() {
+  [ -n "$PORT" ] || { echo "No cube found: plug it in with a USB-C data cable (some cables only charge)."; exit 1; }
+  if command -v lsof >/dev/null && lsof "$PORT" >/dev/null 2>&1; then
+    echo "Something else still has $PORT open (quit the Arduino IDE, or its Serial Monitor):"
+    lsof "$PORT"; exit 1
+  fi
+  if [ ! -x "$VENV/bin/python" ]; then
+    echo "Setting up esptool (once)…"
+    python3 -m venv "$VENV" && "$VENV/bin/pip" -q install esptool
+  fi
+}
 
 # The program's four pieces (much less to send than the merged 16 MB image), or the merged image.
 ARGS=(--port "$PORT")
@@ -68,10 +74,22 @@ if [ "$WHAT" != frames ]; then
   fi
   echo "Program built $(stat -f '%Sm' "${APP:-$MERGED}" 2>/dev/null || echo '(unknown time)')."
 fi
-if [ "$WHAT" != program ]; then
-  ARGS+=(--frames "$HERE/frames.bin")
-  [ -n "$PTAB" ] && ARGS+=(--table "$PTAB")
-  echo "The animations are about 9 MB: the first time, that's roughly 5 to 25 minutes, depending on how fast the cube's USB copes."
+if [ "$WHAT" != frames ]; then
+  usb_ready
+  "$VENV/bin/python" -I "$HERE/flash.py" "${ARGS[@]}"
 fi
-"$VENV/bin/python" -I "$HERE/flash.py" "${ARGS[@]}"
+if [ "$WHAT" != program ]; then
+  if [ -z "${USB:-}" ]; then
+    # Just reprogrammed: give it a moment to restart and join Wi-Fi.
+    WAIT=10; [ "$WHAT" = all ] && WAIT=40
+    set +e; python3 -I "$HERE/flash.py" --wifi "$HERE/frames.bin" --wait "$WAIT"; GOT=$?; set -e
+    if [ $GOT -eq 0 ]; then echo "Done."; exit 0; fi
+    [ $GOT -eq 3 ] || exit $GOT
+  fi
+  usb_ready
+  FARGS=(--port "$PORT" --frames "$HERE/frames.bin")
+  [ -n "$PTAB" ] && FARGS+=(--table "$PTAB")
+  echo "Over USB the animations (about 9 MB) take roughly 5 to 25 minutes, depending on how fast the cube's USB copes."
+  "$VENV/bin/python" -I "$HERE/flash.py" "${FARGS[@]}"
+fi
 echo "Done. If he doesn't appear, unplug the cube and plug it back in."
