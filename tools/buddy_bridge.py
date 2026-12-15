@@ -1656,6 +1656,7 @@ class Buddy:
                     "cube_via": getattr(getattr(self, "cube", None), "via", None),
                     "cube_wifi": getattr(getattr(self, "cube", None), "wifi", None),
                     "cube_busy": getattr(getattr(self, "cube", None), "busy", None),
+                    "weather": getattr(getattr(self, "weather", None), "now", None),
                     "slack": {"letters": {v.get("from"): int(now - v["since"]) for v in self.letters_locked(now).values()},
                               "watch": getattr(getattr(self, "slack", None), "status", None)},
                     "sessions": {(k if k.startswith(("app:", "web:")) else k[:8]): {"state": v["state"], "age_s": int(now - v["t"]), "cwd": v["cwd"],
@@ -1678,6 +1679,66 @@ def save_cube_token(t):
     fd = os.open(CUBE_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f: json.dump({"token": t}, f)
     log.info("fox cube paired (token saved for Wi-Fi)")
+
+
+def weather_icon(code, is_day=True):
+    """Open-Meteo's weather code (WMO) -> the cube's icon."""
+    code = int(code)
+    if code in (0, 1): return "sun" if is_day else "moon"
+    if code == 2: return "partsun" if is_day else "partmoon"
+    if code == 3: return "cloud"
+    if code in (45, 48): return "fog"
+    if 71 <= code <= 77 or code in (85, 86): return "snow"
+    if code >= 95: return "storm"
+    if 51 <= code <= 67 or 80 <= code <= 82: return "rain"
+    return "cloud"
+
+
+class Weather:
+    """The weather where config.json's "weather" says ({"lat", "lon", "place", "units": "F"/"C"}, set from
+    Fox Cube > Weather Location… in the fox's menu), from Open-Meteo (free, no account or key), every 15
+    minutes, for the cube's sleeping corner. "cube_weather": false turns it off."""
+    URL = "https://api.open-meteo.com/v1/forecast"
+
+    def __init__(self, start=True, fetch=None):
+        self.now, self.at, self.key, self.tried = None, 0.0, None, 0.0
+        self.fetch = fetch or self._fetch
+        if start: threading.Thread(target=self._run, daemon=True, name="weather").start()
+
+    @staticmethod
+    def wanted():
+        c = read_config(); w = c.get("weather") or {}
+        if c.get("cube_weather") is False: return None
+        try: return round(float(w["lat"]), 3), round(float(w["lon"]), 3), "C" if w.get("units") == "C" else "F"
+        except (KeyError, TypeError, ValueError): return None
+
+    def step(self, now):
+        key = self.wanted()
+        if key is None:
+            self.now, self.key = None, None; return
+        if key != self.key or (now - self.at >= 900 and now - self.tried >= 120):
+            self.tried = now
+            try:
+                self.now, self.at, self.key = self.fetch(*key), now, key
+            except Exception as e:
+                log.info("weather: couldn't fetch (%s)", e)
+                if key != self.key: self.now, self.key = None, key
+
+    def _fetch(self, lat, lon, units):
+        import urllib.parse, urllib.request
+        q = urllib.parse.urlencode({"latitude": lat, "longitude": lon, "current": "temperature_2m,weather_code,is_day",
+                                    "daily": "temperature_2m_max,temperature_2m_min", "timezone": "auto", "forecast_days": 1,
+                                    "temperature_unit": "celsius" if units == "C" else "fahrenheit"})
+        with urllib.request.urlopen(f"{self.URL}?{q}", timeout=10) as r: j = json.load(r)
+        cur, day = j["current"], j["daily"]
+        return {"temp": round(cur["temperature_2m"]), "icon": weather_icon(cur["weather_code"], cur.get("is_day", 1)),
+                "high": round(day["temperature_2m_max"][0]), "low": round(day["temperature_2m_min"][0]), "units": units}
+
+    def _run(self):
+        while True:
+            try: self.step(time.time())
+            except Exception: log.exception("weather step failed")
+            time.sleep(20)
 
 
 class CubeNet:
@@ -1783,6 +1844,7 @@ class Cube:
         self.wifi = None         # the cube's Wi-Fi: {"state": "on"/"searching"/"off", "saved": n, "ip", "ssid"}
         self.next_net = 0.0
         self.busy = None         # who has the cube's USB port when the bridge can't open it
+        self.info_at, self.info_key = 0.0, None   # the clock and weather for his sleeping corner: when last sent, and for what
         if start:
             threading.Thread(target=self._run, daemon=True).start()
 
@@ -1808,6 +1870,13 @@ class Cube:
         if line.startswith("wifi ") and self.via != "usb": return False
         if line[:2] in ("s ", "e "): self.app_at = time.time()
         return self.send(line)
+
+    def send_info(self, now):
+        """The time and the weather, for his sleeping corner (the cube keeps the clock going between these)."""
+        clock, clock24, wx = self.info_key or (True, False, None)
+        t = f"t {int(now)} {time.localtime(now).tm_gmtoff} {1 if clock24 else 0}" if clock else "t off"
+        w = f"w {wx['temp']} {wx['icon']} {wx['high']} {wx['low']}" if wx else "w off"
+        return self.send(t) and self.send(w)
 
     def _drop(self):
         if self.port:
@@ -1919,7 +1988,11 @@ class Cube:
 
     def step(self, now):
         if now - self.checked >= 3:
-            self.checked, self.enabled = now, read_config().get("cube", True) is not False
+            cfg = read_config()
+            self.checked, self.enabled = now, cfg.get("cube", True) is not False
+            wx = getattr(self.buddy, "weather", None)
+            key = (cfg.get("cube_clock", True) is not False, bool(cfg.get("cube_clock24")), wx and wx.now and dict(wx.now))
+            if key != self.info_key: self.info_key, self.info_at = key, 0.0     # changed: tell the cube now
         if not self.enabled:
             with self.lock: self._drop()
             return
@@ -1936,7 +2009,7 @@ class Cube:
             self.next_scan = now + 5
             self.settings, self.wifi = {}, None
             p = self._find() or self._find_net(now)
-            with self.lock: self.port, self.sent, self.beat = p, None, 0.0
+            with self.lock: self.port, self.sent, self.beat, self.info_at = p, None, 0.0, 0.0
             if not p: return
         if now - self.app_at < self.APP_FOR:
             self.sent = None                     # the app is saying what to show; when it stops, the bridge's mood goes again
@@ -1946,11 +2019,12 @@ class Cube:
         if now - self.beat >= 15:
             lt = time.localtime(now)
             if self.send(f"h {lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec}"): self.beat = now
+        if now - self.info_at >= 600 and self.send_info(now): self.info_at = now
         with self.lock:
             if not self.port: return
             try:
                 for l in self.port.lines(0):
-                    if self.heard(l.strip()): self.sent = None                                   # it restarted
+                    if self.heard(l.strip()): self.sent, self.info_at = None, 0.0               # it restarted
             except OSError: self._drop()
 
 
@@ -2683,6 +2757,7 @@ if __name__ == "__main__":
     buddy.calendar = Calendar()
     buddy.slack = SlackWatch(buddy)
     buddy.printer = PrinterWatch(buddy)
+    buddy.weather = Weather()
     buddy.cube = Cube(buddy)
     log.info("desk-buddy bridge listening on 127.0.0.1:%d", HTTP_PORT)
     http.server.ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), Handler).serve_forever()

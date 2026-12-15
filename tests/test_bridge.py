@@ -861,6 +861,23 @@ class FoxCube(BridgeTest):
         self.assertFalse(self.cube.from_app("wifi clear"))
         self.assertTrue(self.cube.from_app("s idle"))
 
+    def config(self, **kv):
+        with open(bridge.CONFIG_FILE, "w") as f: json.dump(kv, f)
+        self.addCleanup(lambda: os.path.exists(bridge.CONFIG_FILE) and os.remove(bridge.CONFIG_FILE))
+
+    def test_sends_the_time_and_weather_for_his_sleeping_corner(self):
+        self.b.weather = bridge.Weather(start=False, fetch=lambda lat, lon, u: {"temp": 34, "icon": "snow", "high": 36, "low": 28, "units": u})
+        self.config(weather={"lat": 42.96, "lon": -85.67, "place": "Grand Rapids", "units": "F"})
+        self.b.weather.step(self.clock())
+        self.cube.step(self.clock())
+        t = [l for l in self.port.out if l.startswith("t ")][-1].split()
+        self.assertEqual((t[1], t[2], t[3]), (str(int(self.clock())), str(time.localtime(self.clock()).tm_gmtoff), "0"))
+        self.assertIn("w 34 snow 36 28", self.port.out)
+        self.config(weather={"lat": 42.96, "lon": -85.67}, cube_clock=False, cube_weather=False)
+        self.b.weather.step(self.clock() + 4)
+        self.clock.advance(4); self.cube.step(self.clock())           # turned off: told straight away
+        self.assertEqual(self.port.out[-2:], ["t off", "w off"])
+
     def test_keeps_track_of_its_settings(self):
         self.assertTrue(self.cube.heard("fox cube ready 2 1 -4 3 75"))
         self.assertEqual(self.cube.settings, {"rotation": 2, "mirror": 1, "nudge_x": -4, "nudge_y": 3, "brightness": 75})
@@ -869,6 +886,14 @@ class FoxCube(BridgeTest):
         self.assertEqual(self.cube.settings, {"rotation": 0, "mirror": 0, "nudge_x": 5, "nudge_y": -2, "brightness": 40})
         self.assertTrue(self.cube.heard("fox cube ready"))             # older firmware: settings not known, kept as they were
         self.assertEqual(self.cube.settings["brightness"], 40)
+
+
+class WeatherIcons(unittest.TestCase):
+    def test_codes(self):
+        self.assertEqual([bridge.weather_icon(c) for c in (0, 2, 3, 45, 61, 73, 81, 95)],
+                         ["sun", "partsun", "cloud", "fog", "rain", "snow", "rain", "storm"])
+        self.assertEqual(bridge.weather_icon(0, 0), "moon")
+        self.assertEqual(bridge.weather_icon(2, False), "partmoon")
 
 
 class CubeOverWifi(unittest.TestCase):

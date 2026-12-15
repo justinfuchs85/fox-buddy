@@ -517,6 +517,16 @@ it: bash cube/flash.sh frames.
     Re-centre puts him back in the middle.
   - Brightness 25%, 50%, 75% or 100% sets the daytime brightness; at night he dims to a quarter of it,
     and when the Mac is asleep or unplugged, to 40% of it.
+  - While he sleeps (idle, or night), the cube curls him up small at the bottom with a clock above him and
+    the weather under it (or the date, without weather). The Mac keeps the cube's clock right; the cube
+    keeps it going if the Mac sleeps. In the same menu:
+    - Show the Clock While He Sleeps: on by default. 24-Hour Clock: 14:30 instead of 2:30.
+    - Weather Location…: type a town or city (it's looked up with Open-Meteo, free, no account). The cube
+      then shows the temperature, an icon, and today's high and low, updated every 15 minutes. The line
+      under it says what it's showing (Weather: 34° in Grand Rapids, Michigan). "No Weather" in the same box
+      removes the location. Fahrenheit or Celsius follows your Mac's region.
+    - Show the Weather While He Sleeps: turns the weather off without forgetting the location.
+    - Both are turned off, he sleeps full size like before.
   - How to Make a Fox Cube… opens cube/README.md on GitHub (parts, Arduino setup, flashing).
   - Wi-Fi: the cube can also work without the USB cable (it still needs power, from any USB charger).
     The Wi-Fi line says what it's doing: On (a network), Looking for its networks, Not Set Up, or Needs

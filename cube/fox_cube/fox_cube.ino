@@ -22,6 +22,12 @@
 //   token                  answers "token <32 hex digits>"
 //   wifi add <ssid> <pw>   both in hex (so spaces and anything else survive); remembers up to 4 networks
 //   wifi forget <ssid>     (hex) / wifi clear: forgets one, or all
+// While he's asleep (idle or night), he curls up at half size at the bottom with the clock above him and
+// the weather under it (the Mac sends both; Fox Cube in the fox's menu turns them on and off):
+//   t <unix time> <offset from UTC, seconds> <24-hour: 0/1>   the time (sent every ten minutes; it keeps going)
+//   t off
+//   w <temperature> <sun|moon|partsun|partmoon|cloud|fog|rain|snow|storm> <high> <low>   (hidden after 3 hours)
+//   w off
 // New animations, over either (meant for the network: tens of seconds instead of many minutes over USB):
 //   fbegin <size>          stops him, wipes the start of the data area (so a half-finished copy shows
 //                          "No animations yet", not a mess); answers "fok begin <room>"
@@ -48,6 +54,7 @@
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <MD5Builder.h>
+#include "font.h"
 
 // The USB-C port reaches the ESP32 through a CH343 USB-serial chip on UART0, not the chip's own USB.
 // With "USB CDC On Boot" enabled, Serial means the chip's own USB (which goes nowhere here) and UART0 is
@@ -212,16 +219,132 @@ static void applyOrientation(int r, bool m, bool save) {
   if (save) { prefs.putInt("rot", rotation); prefs.putBool("mirror", mirrorX); }
 }
 
+static bool sleepingCorner();
+static void drawCorner();
 static void drawFrame(uint32_t f) {
   if (f >= frameCount) return;
   const FrameRef &r = frames[f];
   if (r.length > sizeof jpgBuf || esp_partition_read(store, r.offset, jpgBuf, r.length) != ESP_OK) return;
   if (jpeg.openRAM(jpgBuf, r.length, onBlock)) {
     jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
-    jpeg.decode(0, 0, 0);
+    if (sleepingCorner()) {                          // asleep: half size, low down, the clock and weather above
+      memset(frameBuf, 0, FRAME_SIZE * FRAME_SIZE * 2);
+      jpeg.decode(60, 116, JPEG_SCALE_HALF);
+      drawCorner();
+    } else {
+      jpeg.decode(0, 0, 0);
+    }
     jpeg.close();
     gfx->draw16bitRGBBitmap(nudgeX, nudgeY, frameBuf, FRAME_SIZE, FRAME_SIZE);
   }
+}
+
+// ---- his sleeping corner: the clock and the weather ----
+static bool clockOn = false, clock24 = false, wxOn = false;
+static int64_t clockBase = 0;                        // local time (seconds since 1970) at clockAt
+static uint32_t clockAt = 0, wxAt = 0;
+static int wxTemp = 0, wxHi = 0, wxLo = 0;
+static char wxIcon = 'e';
+#define CREAM 0xFF38                                 // his line colour, warm white
+#define DIM   0xBD11
+#define SUNNY 0xFE8F
+
+static bool wxFresh() { return wxOn && millis() - wxAt < 3UL * 3600 * 1000; }
+static bool sleepingCorner() {
+  if (eventClip >= 0 || moodClip < 0 || !(clockOn || wxFresh())) return false;
+  return !strcmp(clips[moodClip].name, "idle") || !strcmp(clips[moodClip].name, "night");
+}
+static inline uint16_t blend565(uint16_t bg, uint16_t fg, uint8_t a) {     // a: 0 (bg) to 15 (fg)
+  if (a >= 15) return fg;
+  if (!a) return bg;
+  uint32_t r = ((fg >> 11) * a + (bg >> 11) * (15 - a)) / 15;
+  uint32_t g = (((fg >> 5) & 63) * a + ((bg >> 5) & 63) * (15 - a)) / 15;
+  uint32_t b = ((fg & 31) * a + (bg & 31) * (15 - a)) / 15;
+  return (r << 11) | (g << 5) | b;
+}
+static int textWidth(const FoxFont &f, const char *s) {
+  int w = 0;
+  for (; *s; s++) { uint8_t c = *s; if (c >= f.first && c < f.first + f.count) w += f.glyphs[c - f.first].advance; }
+  return w;
+}
+// Into the frame (so it's mirrored with him when the prism needs it); returns where the next letter goes.
+static int drawText(const FoxFont &f, const char *s, int x, int baseline, uint16_t colour) {
+  for (; *s; s++) {
+    uint8_t c = *s;
+    if (c < f.first || c >= f.first + f.count) continue;
+    const FoxGlyph &g = f.glyphs[c - f.first];
+    for (int yy = 0; yy < g.h; yy++) {
+      int py = baseline - g.top + yy;
+      if (py < 0 || py >= FRAME_SIZE) continue;
+      for (int xx = 0; xx < g.w; xx++) {
+        int px = x + g.left + xx;
+        if (px < 0 || px >= FRAME_SIZE) continue;
+        uint32_t i = (uint32_t)yy * g.w + xx;
+        uint8_t v = f.bits[g.offset + i / 2], a = (i & 1) ? (v & 15) : (v >> 4);
+        if (!a) continue;
+        uint16_t &p = frameBuf[py * FRAME_SIZE + (mirrorX ? FRAME_SIZE - 1 - px : px)];
+        p = blend565(p, colour, a);
+      }
+    }
+    x += g.advance;
+  }
+  return x;
+}
+static void civil(int64_t z, int &y, unsigned &m, unsigned &d) {   // days since 1970 -> date (Howard Hinnant's)
+  z += 719468;
+  int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+  unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+  d = doy - (153 * mp + 2) / 5 + 1; m = mp < 10 ? mp + 3 : mp - 9; y = (int)(yoe + era * 400) + (m <= 2);
+}
+static void drawCorner() {
+  char buf[40];
+  if (clockOn) {
+    int64_t now = clockBase + (millis() - clockAt) / 1000;
+    int secs = (int)(((now % 86400) + 86400) % 86400), h = secs / 3600, m = secs / 60 % 60;
+    if (clock24) snprintf(buf, sizeof buf, "%d:%02d", h, m);
+    else snprintf(buf, sizeof buf, "%d:%02d", h % 12 ? h % 12 : 12, m);
+    drawText(FONT_CLOCK, buf, 120 - textWidth(FONT_CLOCK, buf) / 2, 70, CREAM);
+    if (!wxFresh()) {                               // no weather: the date instead
+      static const char *DAY[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+      static const char *MON[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+      int64_t days = now >= 0 ? now / 86400 : (now - 86399) / 86400;
+      int y; unsigned mo, d; civil(days, y, mo, d);
+      snprintf(buf, sizeof buf, "%s, %s %u", DAY[(int)(((days + 4) % 7 + 7) % 7)], MON[mo - 1], d);
+      drawText(FONT_SMALL, buf, 120 - textWidth(FONT_SMALL, buf) / 2, 102, DIM);
+    }
+  }
+  if (wxFresh()) {
+    char icon[2] = {wxIcon, 0}, temp[12], range[24];
+    snprintf(temp, sizeof temp, "%d\x7f", wxTemp);
+    snprintf(range, sizeof range, "  %d\x7f / %d\x7f", wxHi, wxLo);
+    int w = textWidth(FONT_ICONS, icon) + 6 + textWidth(FONT_SMALL, temp) + textWidth(FONT_SMALL, range);
+    int x = 120 - w / 2, base = clockOn ? 102 : 64;
+    x = drawText(FONT_ICONS, icon, x, base + 2, wxIcon == 'a' || wxIcon == 'c' ? SUNNY : CREAM) + 6;
+    x = drawText(FONT_SMALL, temp, x, base, CREAM);
+    drawText(FONT_SMALL, range, x, base, DIM);
+  }
+}
+static void timeCommand(const String &arg) {         // t <unix> <offset> <24h> / t off
+  if (arg == "off") { clockOn = false; forceRedraw = true; return; }
+  int a = arg.indexOf(' '), b = arg.indexOf(' ', a + 1);
+  if (a < 0) return;
+  int64_t unix = strtoll(arg.c_str(), nullptr, 10);
+  long offset = strtol(arg.c_str() + a + 1, nullptr, 10);
+  if (unix < 1700000000LL) return;
+  clockBase = unix + offset; clockAt = millis(); clockOn = true;
+  clock24 = b > 0 && arg.substring(b + 1).toInt() == 1;
+  forceRedraw = true;
+}
+static void weatherCommand(const String &arg) {      // w <temp> <icon> <hi> <lo> / w off
+  if (arg == "off") { wxOn = false; forceRedraw = true; return; }
+  char icon[12] = {0}; int t, hi, lo;
+  if (sscanf(arg.c_str(), "%d %11s %d %d", &t, icon, &hi, &lo) != 4) return;
+  static const char *NAMES[] = {"sun", "moon", "partsun", "partmoon", "cloud", "fog", "rain", "snow", "storm"};
+  wxIcon = 'e';
+  for (int i = 0; i < 9; i++) if (!strcmp(icon, NAMES[i])) wxIcon = 'a' + i;
+  wxTemp = t; wxHi = hi; wxLo = lo; wxAt = millis(); wxOn = true;
+  forceRedraw = true;
 }
 
 static void noFrames() {                            // the program's on, but frames.bin isn't yet
@@ -452,6 +575,8 @@ static void handle(String cmd) {
     int i = findClip(arg, 1);
     if (i >= 0) { eventClip = i; eventStart = millis(); }
   }
+  else if (k == 't') timeCommand(arg);
+  else if (k == 'w') weatherCommand(arg);
   else if (word == "orient") {
     int sp = arg.indexOf(' ');
     applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
@@ -533,6 +658,8 @@ void loop() {
   if (eventClip >= 0) f = clips[eventClip].first + (uint64_t)(now - eventStart) * CLIP_FPS(eventClip) / 1000;
   else if (moodClip >= 0) f = clips[moodClip].first + ((uint64_t)(now - moodStart) * CLIP_FPS(moodClip) / 1000) % clips[moodClip].count;
   else return;
+  static uint32_t lastMinute = 0;
+  if (sleepingCorner() && now - lastMinute >= 1000) { lastMinute = now; forceRedraw = true; }   // the clock moves on
   if ((f != shown || forceRedraw)) { drawFrame(f); shown = f; forceRedraw = false; }
   delay(1);
 }

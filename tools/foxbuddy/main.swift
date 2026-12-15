@@ -3704,6 +3704,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                 if busy != nil, busy != self.cubeBusy, self.cubePath == nil { self.say("I can't reach the cube: \(busy!) has its USB port. Quit it and I'll pick the cube up in a few seconds.") }
                 self.cubeBusy = busy
                 self.cubeWifi = j?["cube_wifi"] as? [String: Any]
+                self.weatherNow = j?["weather"] as? [String: Any]
                 if !self.cubeMoodLine.isEmpty { self.cubeShow(self.cubeMoodLine) }       // still here, still showing this
             }
         }.resume()
@@ -3761,8 +3762,78 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         items.append(item("Add a Wi-Fi Network…", usb ? #selector(cubeAddWifi) : nil))
         items.append(item("Forget Its Wi-Fi Networks", usb && (cubeWifi?["saved"] as? Int ?? 0) > 0 ? #selector(cubeForgetWifi) : nil))
         items.append(.separator())
+        // His sleeping corner: while he's asleep he curls up small, with the clock and the weather above him.
+        let clock = cubeConfig("cube_clock") as? Bool != false, place = (cubeConfig("weather") as? [String: Any])?["place"] as? String
+        items.append(item("Show the Clock While He Sleeps", #selector(toggleCubeClock), on: clock))
+        items.append(item("24-Hour Clock", clock ? #selector(toggleCubeClock24) : nil, on: cubeConfig("cube_clock24") as? Bool == true))
+        items.append(item("Show the Weather While He Sleeps", place != nil ? #selector(toggleCubeWeather) : nil,
+                          on: place != nil && cubeConfig("cube_weather") as? Bool != false))
+        items.append(item(cubeWeatherText(place), nil))
+        items.append(item("Weather Location…", #selector(cubeWeatherPlace)))
+        items.append(.separator())
         items.append(item("How to Make a Fox Cube…", #selector(cubeGuide)))
         return items
+    }
+
+    // config.json, which the bridge reads every few seconds
+    func cubeConfig(_ key: String) -> Any? {
+        let c = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Setup.runtime.appendingPathComponent("config.json")))) as? [String: Any]
+        return c?[key]
+    }
+    func setCubeConfig(_ key: String, _ value: Any?) {
+        let url = Setup.runtime.appendingPathComponent("config.json")
+        var c = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any]) ?? [:]
+        c[key] = value
+        if let d = try? JSONSerialization.data(withJSONObject: c, options: [.prettyPrinted]) { try? d.write(to: url) }
+    }
+    var weatherNow: [String: Any]? = nil      // the bridge's latest reading (checkCube)
+
+    func cubeWeatherText(_ place: String?) -> String {
+        guard let place else { return "Weather: No Location Set" }
+        if cubeConfig("cube_weather") as? Bool == false { return "Weather: Off (\(place))" }
+        guard let w = weatherNow, let t = w["temp"] as? Int else { return "Weather: \(place) (Checking…)" }
+        return "Weather: \(t)° in \(place)"
+    }
+    @objc func toggleCubeClock() { setCubeConfig("cube_clock", cubeConfig("cube_clock") as? Bool == false ? nil : false) }
+    @objc func toggleCubeClock24() { setCubeConfig("cube_clock24", cubeConfig("cube_clock24") as? Bool == true ? nil : true) }
+    @objc func toggleCubeWeather() { setCubeConfig("cube_weather", cubeConfig("cube_weather") as? Bool == false ? nil : false) }
+
+    /// Where the weather's for: a town or city, looked up with Open-Meteo's place search (free, no key).
+    @objc func cubeWeatherPlace() {
+        let a = NSAlert()
+        a.messageText = "Weather for where?"
+        a.informativeText = "A town or city, like Grand Rapids or Kentwood. The cube shows the temperature and today's high and low while he sleeps."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.placeholderString = "Town or city"
+        field.stringValue = ((cubeConfig("weather") as? [String: Any])?["query"] as? String) ?? ""
+        a.accessoryView = field; a.addButton(withTitle: "Look It Up"); a.addButton(withTitle: "Cancel")
+        if cubeConfig("weather") != nil { a.addButton(withTitle: "No Weather") }
+        NSApp.activate(ignoringOtherApps: true)
+        a.window.initialFirstResponder = field
+        let r = a.runModal()
+        if r == .alertThirdButtonReturn { setCubeConfig("weather", nil); weatherNow = nil; say("No more weather on the cube."); return }
+        let q = field.stringValue.trimmingCharacters(in: .whitespaces)
+        guard r == .alertFirstButtonReturn, !q.isEmpty else { return }
+        var comps = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
+        comps.queryItems = [URLQueryItem(name: "name", value: q), URLQueryItem(name: "count", value: "1"),
+                            URLQueryItem(name: "language", value: "en"), URLQueryItem(name: "format", value: "json")]
+        guard let url = comps.url else { return }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, err in
+            let j = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            let hit = (j?["results"] as? [[String: Any]])?.first
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let hit, let lat = hit["latitude"] as? Double, let lon = hit["longitude"] as? Double else {
+                    self.say(err == nil ? "I couldn't find \(q). Try the nearest bigger town." : "I couldn't look that up (no internet?). Try again in a bit."); return
+                }
+                let name = hit["name"] as? String ?? q, region = hit["admin1"] as? String
+                let place = region.map { "\(name), \($0)" } ?? name
+                self.setCubeConfig("weather", ["lat": lat, "lon": lon, "place": place, "query": q,
+                                               "units": Locale.current.usesMetricSystem ? "C" : "F"])
+                self.weatherNow = nil
+                self.say("Weather for \(place) it is. It'll show on the cube while I sleep.")
+            }
+        }.resume()
     }
 
     func cubeWifiText() -> String {

@@ -93,6 +93,17 @@ Good to know:
 - On the network it's `foxcube.local`, port 4211. Network setup and the token are USB-only.
 - `bash cube/flash.sh frames` sends new animations over Wi-Fi when it can (`USB=1` forces the cable).
 
+## His sleeping corner: the clock and the weather
+
+While he's asleep (idle or night) he curls up at half size at the bottom, with the time above him and the
+weather (or the date) underneath. Fox Buddy sends both: the time every ten minutes (the cube keeps it
+going in between), and the weather from [Open-Meteo](https://open-meteo.com) every 15 minutes, for the town
+set in **Fox Cube › Weather Location…**. Turn either off in the same menu. Needs the cube's program from
+December 15, 2026 or later.
+
+The lettering is Inter (SIL Open Font License), turned into `fox_cube/font.h` by `make_font.py`, with the
+weather icons drawn in the same script.
+
 ## If something looks off
 
 - **The screen stays dark.** Check the backlight pin: `PIN_LCD_BL` near the top of `fox_cube.ino` is 20;
@@ -111,7 +122,8 @@ Good to know:
 ## What it understands
 
 One line at a time: `s <mood>` (a mood, round and round), `e <clip>` (a clip once, then back to the mood),
-`h <seconds>` (a heartbeat; with none for a minute he goes back to idle, dimmed), `b <10-100>`
+`h <seconds>` (a heartbeat; with none for a minute he goes back to idle, dimmed), `t <unix> <offset> <24h>`
+and `w <temp> <icon> <high> <low>` (his sleeping corner; `t off`, `w off`), `b <10-100>`
 (brightness), `orient <r> <m>`, `nudge <dx> <dy>`, and `?`. You can try them by hand in the Arduino IDE's
 **Serial Monitor** (115200 baud, "Newline"): type `s done` and he celebrates, `e tap_disco` and he dances.
 
