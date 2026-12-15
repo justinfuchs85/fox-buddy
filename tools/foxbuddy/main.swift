@@ -623,7 +623,7 @@ struct FoxSetup {
     var calendarState = "unknown"
     var apple = true                    // Reminders, Notes and Shortcuts (Setup › Use Reminders, Notes & Shortcuts)
     var spark: String?                  // the `spark` command (Spark Mail), if it's installed and switched on (Setup › Use Spark Mail)
-    var printer = false                 // a 3D printer set up (config.json "printer", right-click › 3D Printer): his printer tool
+    var printer = false                 // a 3D printer set up (config.json "printer", right-click › Watchers › 3D Printer): his printer tool
 
     static func load() -> FoxSetup {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -854,7 +854,7 @@ enum EmailAlerts {
         let label = String(parts[0].prefix(80)), query = String(parts[1].prefix(300))
         var d = load(); var w = watches(d)
         if w.contains(where: { ($0["label"] as? String)?.lowercased() == label.lowercased() }) { return "I already have an alert called \"\(label)\"." }
-        if w.count >= 20 { return "That's 20 alerts already: remove one first (right-click › Email Alerts)." }
+        if w.count >= 20 { return "That's 20 alerts already: remove one first (right-click › Claude › Email Alerts)." }
         w.append(["label": label, "query": query, "since": Int(Date().timeIntervalSince1970)])
         d["watches"] = w; if d["every"] == nil { d["every"] = 15 }
         save(d)
@@ -1758,68 +1758,77 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         m.addItem(.separator())
         let fox = justFox
         if !fox {
-        m.addItem(item("Ask a Question… (or Double-Click Him)", #selector(askFromMenu)))
-        let talk = [("all", "Everything Claude Does"), ("important", "Only When Claude Needs Me or Finishes"), ("off", "Nothing")]
-        var talkItems = talk.map { item($0.1, #selector(pickNarrate(_:)), on: narrate == $0.0, rep: $0.0) }
-        talkItems.append(.separator())
-        talkItems.append(item("Recap Long Claude Code Jobs", #selector(toggleRecaps), on: recaps))
-        m.addItem(sub("Speech Bubble", talkItems))
-        m.addItem(item("What He Knows About You", #selector(editNotes)))
-        let days = [("weekdays", "Weekdays"), ("daily", "Every Day"), ("off", "Off")]
-        let hours = [7, 8, 9, 10]
-        var briefItems: [NSMenuItem] = [item("Check In Now", #selector(runBrief)), NSMenuItem.separator()]
-        for d in days { briefItems.append(item(d.1, #selector(pickBriefDays(_:)), on: briefDays == d.0, rep: d.0)) }
-        briefItems.append(NSMenuItem.separator())
-        for h in hours { briefItems.append(item("From \(h):00 AM", #selector(pickBriefHour(_:)), on: briefHour == h, rep: h)) }
-        m.addItem(sub("Morning Check-In", briefItems))
-        var keyItems = HotKey.choices.map { item($0.title, #selector(pickHotKey(_:)), on: hotKeyID == $0.id, rep: $0.id) }
-        keyItems.append(NSMenuItem.separator()); keyItems.append(item("Off", #selector(pickHotKey(_:)), on: hotKeyID == "off", rep: "off"))
-        m.addItem(sub("Keyboard Shortcut", keyItems))
+            m.addItem(item("Ask a Question… (or Double-Click Him)", #selector(askFromMenu)))
+            m.addItem(.separator())
+            // Claude: what he does with Claude (none of it in Just the Fox mode)
+            let talk = [("all", "Everything Claude Does"), ("important", "Only When Claude Needs Me or Finishes"), ("off", "Nothing")]
+            var talkItems = talk.map { item($0.1, #selector(pickNarrate(_:)), on: narrate == $0.0, rep: $0.0) }
+            talkItems.append(.separator())
+            talkItems.append(item("Recap Long Claude Code Jobs", #selector(toggleRecaps), on: recaps))
+            let days = [("weekdays", "Weekdays"), ("daily", "Every Day"), ("off", "Off")]
+            var briefItems: [NSMenuItem] = [item("Check In Now", #selector(runBrief)), NSMenuItem.separator()]
+            for d in days { briefItems.append(item(d.1, #selector(pickBriefDays(_:)), on: briefDays == d.0, rep: d.0)) }
+            briefItems.append(NSMenuItem.separator())
+            for h in [7, 8, 9, 10] { briefItems.append(item("From \(h):00 AM", #selector(pickBriefHour(_:)), on: briefHour == h, rep: h)) }
+            m.addItem(sub("Claude", [
+                sub("Speech Bubble", talkItems),
+                item("What He Knows About You", #selector(editNotes)),
+                sub("Morning Check-In", briefItems),
+                sub("Meetings", meetingItems()),
+                sub("Email Alerts", emailAlertItems()),
+                item("Look at My Screen", #selector(lookAtScreen)),
+            ]))
+        } else {
+            m.addItem(.separator())
         }
-        m.addItem(sub("Command Bar", captureItems()))
-        m.addItem(sub("Keep the Mac Awake", awakeItems()))
-        if !fox {
-        m.addItem(sub("Email Alerts", emailAlertItems()))
-        }
-        m.addItem(sub("Message Alerts", messageItems()))
-        if !fox {
-        m.addItem(sub("Meetings", meetingItems()))
-        }
-        m.addItem(sub("Focus Timer", focusItems()))
-        m.addItem(sub("Just for Fun", funItems()))
-        m.addItem(sub("Little Touches", touchItems()))
-        m.addItem(sub("Countdowns", countdownItems()))
-        m.addItem(sub("Launch & Closing", seqItems()))
-        m.addItem(sub("Liveliness", livelinessItems()))
-        m.addItem(sub("Wander Around", [item("Wander Around Now and Then", #selector(toggleWander), on: wanderOn),
-                                        item("Go Sit on My Window", #selector(wanderNow))]))
-        m.addItem(sub("Stretch Breaks", moveItems()))
-        m.addItem(sub("3D Printer", printerItems()))
+        // Tools: things he does for you
+        m.addItem(sub("Tools", [
+            sub("Command Bar", captureItems()),
+            sub("Focus Timer", focusItems()),
+            sub("Countdowns", countdownItems()),
+            sub("Stretch Breaks", moveItems()),
+            sub("Keep the Mac Awake", awakeItems()),
+            sub("Launch & Closing", seqItems()),
+            item("Mac Housekeeping", #selector(toggleHousekeeping), on: housekeeping),
+        ]))
+        // Watchers: things he keeps an eye on and tells you about
+        m.addItem(sub("Watchers", [
+            sub("Message Alerts", messageItems()),
+            sub("Ship Watcher", shipItems()),
+            sub("Site Checks", siteItems()),
+            sub("3D Printer", printerItems()),
+        ]))
         m.addItem(sub("Fox Cube", cubeItems()))
-        m.addItem(sub("Ship Watcher", shipItems()))
-        m.addItem(sub("Site Checks", siteItems()))
-        m.addItem(item("Mac Housekeeping", #selector(toggleHousekeeping), on: housekeeping))
-        if !fox { m.addItem(item("Look at My Screen", #selector(lookAtScreen))) }
         m.addItem(.separator())
-        m.addItem(item("Tap", #selector(tapNow)))
+        // Play: make him do something now
         var gagItems = [item("A Random Gag", #selector(playNamed(_:)), rep: "tap"), NSMenuItem.separator()]
         gagItems += gags.map { item(pretty($0), #selector(playNamed(_:)), rep: "tap_" + $0) }
-        m.addItem(sub("Gags", gagItems))
         var clipItems = [item("Surprise Me", #selector(playRandomClip)), NSMenuItem.separator()]
         clipItems += clips.map { item(pretty($0), #selector(playNamed(_:)), rep: $0) }
-        m.addItem(sub("Clips (\(clips.count))", clipItems))
-        m.addItem(item("Show Off (Every Mood, on a Loop)", #selector(demo)))
-        m.addItem(.separator())
-        m.addItem(sub("Size", SIZES.map { item($0.0, #selector(pickSize(_:)), on: abs(side - $0.1) < 1, rep: $0.1) }))
-        m.addItem(sub("Look", LOOKS.map { item($0.1, #selector(pickLook(_:)), on: look == $0.0, rep: $0.0) }))
+        m.addItem(sub("Play", [
+            item("Tap", #selector(tapNow)),
+            sub("Gags", gagItems),
+            sub("Clips (\(clips.count))", clipItems),
+            item("Show Off (Every Mood, on a Loop)", #selector(demo)),
+        ]))
+        // Personality: how he behaves on his own
+        m.addItem(sub("Personality", [
+            sub("Liveliness", livelinessItems()),
+            sub("Little Touches", touchItems()),
+            sub("Just for Fun", funItems()),
+            sub("Wander Around", [item("Wander Around Now and Then", #selector(toggleWander), on: wanderOn),
+                                  item("Go Sit on My Window", #selector(wanderNow))]),
+        ]))
+        // Look & Place: how he looks and where he sits
         let corners = [("Top Left", "TL"), ("Top Right", "TR"), ("Bottom Left", "BL"), ("Bottom Right", "BR")]
-        m.addItem(sub("Move to", corners.map { item($0.0, #selector(pickCorner(_:)), rep: $0.1) }
-                       + [NSMenuItem.separator(), item("Snap to Corners After Dragging", #selector(toggleSnap), on: snap)]))
-        m.addItem(item("Float Above Windows", #selector(toggleLayer), on: !onDesktop))
-        m.addItem(item("Hide While I Share My Screen", #selector(toggleHideWhenSharing), on: hideWhenSharing))
-        if #available(macOS 13.0, *) {
-            m.addItem(item("Open at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled))
-        }
+        m.addItem(sub("Look & Place", [
+            sub("Size", SIZES.map { item($0.0, #selector(pickSize(_:)), on: abs(side - $0.1) < 1, rep: $0.1) }),
+            sub("Look", LOOKS.map { item($0.1, #selector(pickLook(_:)), on: look == $0.0, rep: $0.0) }),
+            sub("Move to", corners.map { item($0.0, #selector(pickCorner(_:)), rep: $0.1) }
+                + [NSMenuItem.separator(), item("Snap to Corners After Dragging", #selector(toggleSnap), on: snap)]),
+            item("Float Above Windows", #selector(toggleLayer), on: !onDesktop),
+            item("Hide While I Share My Screen", #selector(toggleHideWhenSharing), on: hideWhenSharing),
+        ]))
         m.addItem(.separator())
         var setupItems: [NSMenuItem] = [item(fox ? "Set Up Claude…" : "Set Up Fox Buddy…", #selector(setUp))]
         if !fox {
@@ -1835,9 +1844,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         setupItems.append(item("Browser Extension for claude.ai…", #selector(showExtension)))
         }
         setupItems.append(.separator())
+        if !fox {
+            var keyItems = HotKey.choices.map { item($0.title, #selector(pickHotKey(_:)), on: hotKeyID == $0.id, rep: $0.id) }
+            keyItems.append(NSMenuItem.separator()); keyItems.append(item("Off", #selector(pickHotKey(_:)), on: hotKeyID == "off", rep: "off"))
+            setupItems.append(sub("Keyboard Shortcut", keyItems))
+        }
+        if #available(macOS 13.0, *) {
+            setupItems.append(item("Open at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled))
+        }
+        setupItems.append(.separator())
         setupItems.append(item("Check for Updates…", #selector(checkUpdates)))
         setupItems.append(item("Report a Problem…", #selector(reportProblem)))
         m.addItem(sub("Setup", setupItems))
+        m.addItem(.separator())
         m.addItem(item(peeking ? "Come Back Out" : "Hide Behind the Dock", #selector(togglePeek)))
         m.addItem(item("Hide Completely (Open Fox Buddy Again to Bring Him Back)", #selector(hideHim)))
         m.addItem(item("Quit Fox Buddy", #selector(quit), key: "q"))
@@ -3084,7 +3103,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     /// GitHub repositories you watch (public ones): when a release or deploy run finishes, he waves an "It's live!"
     /// flag and says what went out, with a link; when one fails, he says which step failed. Uses GitHub's public
     /// API without signing in (60 requests an hour): every 5 minutes, every 2 while a run is going.
-    /// Right-click › Ship Watcher. State in UserDefaults "shipState": {repo: {"release": tag, "running": [ids], "told": [ids]}}.
+    /// Right-click › Watchers › Ship Watcher. State in UserDefaults "shipState": {repo: {"release": tag, "running": [ids], "told": [ids]}}.
     var shipRepos: [String] {
         get { prefs.stringArray(forKey: "shipRepos") ?? [] }
         set { prefs.set(newValue, forKey: "shipRepos") }
@@ -3238,7 +3257,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
 
     /// Websites you want watched: every 5 minutes he loads each one. Two failed checks in a row (an error, or
     /// a 4xx/5xx answer) and he waves with "<site> is down"; when it answers again, "back up after N minutes".
-    /// Right-click › Site Checks. State in UserDefaults "siteState": {url: {"fails": n, "downSince": t}}.
+    /// Right-click › Watchers › Site Checks. State in UserDefaults "siteState": {url: {"fails": n, "downSince": t}}.
     var watchSites: [String] {
         get { prefs.stringArray(forKey: "watchSites") ?? [] }
         set { prefs.set(newValue, forKey: "watchSites") }
@@ -3329,7 +3348,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     // MARK: Mac housekeeping
 
     /// Small heads-ups about the Mac itself, each at most once a day: battery under 15% and not charging, the
-    /// startup disk nearly full, a macOS update waiting, Downloads over 5 GB. Right-click › Mac Housekeeping.
+    /// startup disk nearly full, a macOS update waiting, Downloads over 5 GB. Right-click › Tools › Mac Housekeeping.
     var housekeeping: Bool {
         get { prefs.object(forKey: "housekeeping") as? Bool ?? true }
         set { prefs.set(newValue, forKey: "housekeeping") }
@@ -3444,7 +3463,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
 
     /// A focus session (25 minutes by default): he works alongside you (his typing loop) and keeps every pop-up
     /// to himself, then calls a 5-minute break with a stretch, and says when the break's over. Finished sessions
-    /// are counted for the day and mentioned in the end-of-day wrap-up. Right-click › Focus Timer, or
+    /// are counted for the day and mentioned in the end-of-day wrap-up. Right-click › Tools › Focus Timer, or
     /// foxbuddy://focus?minutes=25 from Shortcuts.
     var focusUntil = 0.0, breakUntil = 0.0, focusLength = 0
     var focusEnd: DispatchWorkItem?
@@ -3745,31 +3764,41 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         let bri = cubeSettings["brightness"]
         var items = [item("Cube: \(status)", nil),
                      item("Use the Cube", #selector(toggleCube), on: on), NSMenuItem.separator()]
+
+        // Turn & Centre: which way up he is in the prism, and where
         let turns: [(String, String)] = [("Turn Around (180°)", "180"), ("Turn a Quarter (90°)", "90"), ("Mirror Left to Right", "mirror")]
-        items += turns.map { item($0.0, there ? #selector(cubeTurn(_:)) : nil, on: $0.1 == "mirror" && mirror, rep: $0.1) }
-        items.append(item("Turned \(rot * 90)°\(mirror ? ", Mirrored" : "")", nil))
-        items.append(.separator())
+        var turnItems = [item("Turned \(rot * 90)°\(mirror ? ", Mirrored" : "")", nil)]
+        turnItems += turns.map { item($0.0, there ? #selector(cubeTurn(_:)) : nil, on: $0.1 == "mirror" && mirror, rep: $0.1) }
+        turnItems.append(.separator())
         let moves: [(String, String)] = [("Nudge Left", "-2,0"), ("Nudge Right", "2,0"), ("Nudge Up", "0,-2"), ("Nudge Down", "0,2"), ("Re-centre", "0,0")]
-        items += moves.map { item($0.0, there ? #selector(cubeNudge(_:)) : nil, rep: $0.1) }
-        items.append(.separator())
-        items += [25, 50, 75, 100].map { level in item("Brightness \(level)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { abs($0 - level) < 13 } ?? false, rep: level) }
-        items.append(.separator())
-        items.append(item("Wi-Fi: \(cubeWifiText())", nil))
+        turnItems += moves.map { item($0.0, there ? #selector(cubeNudge(_:)) : nil, rep: $0.1) }
+        items.append(sub("Turn & Centre", turnItems))
+
+        items.append(sub("Brightness", [25, 50, 75, 100].map { level in
+            item("Brightness \(level)%", there ? #selector(cubeBright(_:)) : nil, on: bri.map { abs($0 - level) < 13 } ?? false, rep: level) }))
+
+        // While He Sleeps: his sleeping corner, small, with the clock and the weather above him
+        let clock = cubeConfig("cube_clock") as? Bool != false, place = (cubeConfig("weather") as? [String: Any])?["place"] as? String
+        items.append(sub("While He Sleeps", [
+            item("Show the Clock While He Sleeps", #selector(toggleCubeClock), on: clock),
+            item("24-Hour Clock", clock ? #selector(toggleCubeClock24) : nil, on: cubeConfig("cube_clock24") as? Bool == true),
+            NSMenuItem.separator(),
+            item(cubeWeatherText(place), nil),
+            item("Show the Weather While He Sleeps", place != nil ? #selector(toggleCubeWeather) : nil,
+                 on: place != nil && cubeConfig("cube_weather") as? Bool != false),
+            item("Weather Location…", #selector(cubeWeatherPlace)),
+        ]))
+
+        // Wi-Fi: no cable to the Mac
+        var wifiItems = [item("Wi-Fi: \(cubeWifiText())", nil)]
         if cubeWifi?["state"] as? String == "searching", let seen = cubeWifi?["seen"] as? [String], !seen.isEmpty {
-            items.append(item("It Can See: \(seen.prefix(6).joined(separator: ", "))", nil))     // to spot a misspelled name or a 5 GHz network
+            wifiItems.append(item("It Can See: \(seen.prefix(6).joined(separator: ", "))", nil))   // to spot a misspelled name or a 5 GHz network
         }
         let usb = there && cubeVia == "usb" && cubeWifi != nil         // setting up Wi-Fi goes over USB
-        items.append(item("Add a Wi-Fi Network…", usb ? #selector(cubeAddWifi) : nil))
-        items.append(item("Forget Its Wi-Fi Networks", usb && (cubeWifi?["saved"] as? Int ?? 0) > 0 ? #selector(cubeForgetWifi) : nil))
-        items.append(.separator())
-        // His sleeping corner: while he's asleep he curls up small, with the clock and the weather above him.
-        let clock = cubeConfig("cube_clock") as? Bool != false, place = (cubeConfig("weather") as? [String: Any])?["place"] as? String
-        items.append(item("Show the Clock While He Sleeps", #selector(toggleCubeClock), on: clock))
-        items.append(item("24-Hour Clock", clock ? #selector(toggleCubeClock24) : nil, on: cubeConfig("cube_clock24") as? Bool == true))
-        items.append(item("Show the Weather While He Sleeps", place != nil ? #selector(toggleCubeWeather) : nil,
-                          on: place != nil && cubeConfig("cube_weather") as? Bool != false))
-        items.append(item(cubeWeatherText(place), nil))
-        items.append(item("Weather Location…", #selector(cubeWeatherPlace)))
+        wifiItems.append(.separator())
+        wifiItems.append(item("Add a Wi-Fi Network…", usb ? #selector(cubeAddWifi) : nil))
+        wifiItems.append(item("Forget Its Wi-Fi Networks", usb && (cubeWifi?["saved"] as? Int ?? 0) > 0 ? #selector(cubeForgetWifi) : nil))
+        items.append(sub("Wi-Fi", wifiItems))
         items.append(.separator())
         items.append(item("How to Make a Fox Cube…", #selector(cubeGuide)))
         return items
@@ -3912,7 +3941,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     /// Every so often, when he's got nothing on and you're around, he hops over to the window you're working in,
     /// jumps up and sits on its top edge for a minute or so, then hops back to his corner. He comes straight home
     /// if that window moves or closes, a share starts, or you open his chat; drag him and wherever you drop him is
-    /// home. Calm: about every 25-45 minutes; Lively: every 8-15. Right-click › Wander Around.
+    /// home. Calm: about every 25-45 minutes; Lively: every 8-15. Right-click › Personality › Wander Around.
     var wanderOn: Bool {
         get { prefs.object(forKey: "wander") as? Bool ?? true }
         set { prefs.set(newValue, forKey: "wander") }
@@ -4083,7 +4112,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self = self else { return }
             js("desk.wake()")
-            say("Hi! I'm all yours. Right-click me any time to see what I can do. Try Focus Timer, Countdowns or Just for Fun.")
+            say("Hi! I'm all yours. Right-click me any time to see what I can do. Try Tools › Focus Timer, or Personality › Just for Fun.")
         }
     }
     /// Someone wants to chat but he has no Claude: say so kindly, with the way to add it.
@@ -4178,7 +4207,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         1. Automation (in the sidebar) › New Automation › Message.
         2. Sender: pick people, or leave it as anyone. Leave Message Contains empty. Choose Run Immediately, and turn off Notify When Run.
         3. Add the action Append to Text File. For the text, choose Shortcut Input, then click it and pick Sender. For the file, type Fox Buddy Messages.txt (it goes in iCloud Drive › Shortcuts). Make sure Make New Line is on.
-        4. Then right-click me › Message Alerts › Watch for Messages.
+        4. Then right-click me › Watchers › Message Alerts › Watch for Messages.
 
         Only the sender's name is written, never the message. Your iPhone can run the same automation, and since the file is in iCloud Drive, I'll see those too. macOS asks once whether I can look in iCloud Drive.
         """, buttons: ["Open Shortcuts", "OK"])
@@ -4428,7 +4457,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
 
     /// While you share your screen (Zoom, Teams, Webex, Slack, FaceTime, or Meet in a browser) or present full
     /// screen (Keynote, PowerPoint, a browser), he steps off stage: his window and bubble hide, and come back a few
-    /// seconds after. Anything he'd have said meanwhile waits (heldBubble). Right-click › Hide While I Share My Screen.
+    /// seconds after. Anything he'd have said meanwhile waits (heldBubble). Right-click › Look & Place › Hide While I Share My Screen.
     var hiddenForShare = false, shareClearSince = 0.0, heldBubble = false
     var hideWhenSharing: Bool {
         get { prefs.object(forKey: "hideWhenSharing") as? Bool ?? true }
@@ -4494,7 +4523,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
 
     /// During a meeting on your calendar (from meetings.json: anything with a set time you haven't declined or
     /// marked free), he doesn't pop up: alerts, check-ins and Claude's news wait until it's over. He still acts
-    /// things out, and the chat still opens when you ask. Right-click › Meetings › Quiet During Meetings.
+    /// things out, and the chat still opens when you ask. Right-click › Claude › Meetings › Quiet During Meetings.
     var quietInMeetings: Bool {
         get { prefs.object(forKey: "quietInMeetings") as? Bool ?? true }
         set { prefs.set(newValue, forKey: "quietInMeetings") }
@@ -4578,7 +4607,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
 
     /// About a minute before a meeting with a video link (Zoom, Meet, Teams, Webex... any https link in its
     /// location), the bubble says it's starting with a Join button. Shown even when he's keeping quiet for the
-    /// meeting before (not while you're sharing). Right-click › Meetings › Offer a Join Button.
+    /// meeting before (not while you're sharing). Right-click › Claude › Meetings › Offer a Join Button.
     var joinButton: Bool {
         get { prefs.object(forKey: "joinButton") as? Bool ?? true }
         set { prefs.set(newValue, forKey: "joinButton") }
@@ -5116,7 +5145,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         let f = Asker.notesFile
         var text = (try? String(contentsOf: f, encoding: .utf8)) ?? "# What the fox knows about you\n\n"
         if text.contains("- " + line + "\n") || text.hasSuffix("- " + line) { return "Already in my notes." }
-        if text.utf8.count > 5800 { return "My notes are full (they go along with every question). Right-click → What He Knows About You › Edit my notes to trim them." }
+        if text.utf8.count > 5800 { return "My notes are full (they go along with every question). Right-click → Claude › What He Knows About You › Edit my notes to trim them." }
         if !text.hasSuffix("\n") { text += "\n" }
         text += "- " + line + "\n"
         do { try text.write(to: f, atomically: true, encoding: .utf8)
@@ -5137,7 +5166,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             if !removed && !bare.isEmpty && bare == target { removed = true; return false }
             return true
         }
-        guard removed else { return "I couldn't find that exact note. Right-click → What He Knows About You › Edit my notes to change them by hand." }
+        guard removed else { return "I couldn't find that exact note. Right-click → Claude › What He Knows About You › Edit my notes to change them by hand." }
         do { try kept.joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8) }
         catch { return "Couldn't change my notes: \(error.localizedDescription)" }
         return "Forgotten: \(target)"

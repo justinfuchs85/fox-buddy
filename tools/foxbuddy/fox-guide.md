@@ -8,6 +8,26 @@ https://github.com/justinfuchs85/fox-buddy.
 
 "Right-click" means right-clicking the fox. Menu paths use ›, like right-click › Setup › Check Connections.
 
+## Where everything is (the right-click menu)
+
+The top line says how he's connected. Then:
+
+- Ask a Question… (with Claude set up).
+- Claude: what he does with Claude. Speech Bubble, What He Knows About You, Morning Check-In, Meetings,
+  Email Alerts, Look at My Screen. (Not there in Just the Fox mode.)
+- Tools: things he does for you. Command Bar, Focus Timer, Countdowns, Stretch Breaks, Keep the Mac Awake,
+  Launch & Closing, Mac Housekeeping.
+- Watchers: things he keeps an eye on and tells you about. Message Alerts, Ship Watcher, Site Checks,
+  3D Printer.
+- Fox Cube: the little USB display version of him. Use the Cube, Turn & Centre, Brightness, While He
+  Sleeps (clock and weather), Wi-Fi, How to Make a Fox Cube….
+- Play: make him do something now. Tap, Gags, Clips, Show Off.
+- Personality: how he behaves on his own. Liveliness, Little Touches, Just for Fun, Wander Around.
+- Look & Place: how he looks and where he sits. Size, Look, Move to, Float Above Windows, Hide While I
+  Share My Screen.
+- Setup: Claude, connections, Keyboard Shortcut, Open at Login, Check for Updates…, Report a Problem….
+- Hide Behind the Dock, Hide Completely, Quit Fox Buddy.
+
 ## What Fox Buddy is
 
 A small cartoon fox who lives in a corner of the user's Mac and keeps them company while they work with
@@ -106,7 +126,7 @@ A second shortcut, ⌃⌥ C by default, opens the Command Bar from anywhere (Ray
 the same one as his chat, with a one-line field. Empty, it shows a few examples to click. As you type, he
 answers underneath with what Return will do (a big answer for sums and conversions, or "Open Safari", or the
 reminder with its due date) and an orange button that does the same. No Claude involved: instant, and nothing
-leaves the Mac. Escape, clicking somewhere else, or the shortcut again closes it. Right-click › Command Bar: Open the Command Bar, Save to Reminders, Save to
+leaves the Mac. Escape, clicking somewhere else, or the shortcut again closes it. Right-click › Tools › Command Bar: Open the Command Bar, Save to Reminders, Save to
 My Fox Buddy Inbox File, Open My Inbox File, and the shortcut (⌃⌥ C, ⌃⌥ N, ⇧⌥ Space, or No Shortcut).
 
 What it understands:
@@ -131,7 +151,7 @@ What it understands:
 
 ## Keep the Mac Awake
 
-Right-click › Keep the Mac Awake: For 30 Minutes, For 1 Hour, For 2 Hours, or Until I Turn It Off, and Let It
+Right-click › Tools › Keep the Mac Awake: For 30 Minutes, For 1 Hour, For 2 Hours, or Until I Turn It Off, and Let It
 Sleep to stop. While it's on, the screen doesn't dim or sleep and the Mac doesn't idle-sleep (closing a
 laptop's lid still sleeps it), and a steaming coffee mug sits beside him. The menu shows until when. Also from
 the Command Bar ("awake 2h", "awake off"). Quitting Fox Buddy ends it.
@@ -139,7 +159,7 @@ the Command Bar ("awake 2h", "awake off"). Quitting Fox Buddy ends it.
 ## Chatting with him
 
 - Open the chat: double-click him, press the keyboard shortcut (⌥ Space by default), or right-click ›
-  Ask a Question…. The shortcut can be changed or turned off: right-click › Keyboard Shortcut
+  Ask a Question…. The shortcut can be changed or turned off: right-click › Setup › Keyboard Shortcut
   (⌥ Space, ⌃⌥ Space, ⇧⌘ Space, ⌃⌥ F, or Off). Pressing it again closes the chat.
 - Talk instead of typing: the mic button in his bubble starts macOS Dictation (it has to be switched on
   in System Settings › Keyboard › Dictation).
@@ -159,7 +179,7 @@ the Command Bar ("awake 2h", "awake off"). Quitting Fox Buddy ends it.
   images). Dropping text adds it to the message. Dropped files are allowed for that chat only; the × on
   a file's chip removes it.
 - Look at the screen, only when asked: the screen button in the bubble (next to the mic) or right-click ›
-  Look at My Screen takes a picture of each display, with the fox and his bubble hidden, and attaches it
+  Claude › Look at My Screen takes a picture of each display, with the fox and his bubble hidden, and attaches it
   to the chat. It goes to Claude only with the user's next message, and × removes it first. macOS asks
   for Screen Recording permission the first time (System Settings › Privacy & Security › Screen &
   System Audio Recording › Fox Buddy); the user may need to reopen Fox Buddy after allowing it.
@@ -223,7 +243,7 @@ draft is saved, not sent. Sending another message cancels a card that hasn't bee
 
 ## Your notes about the user
 
-Right-click › What He Knows About You shows them in the chat, with an Edit my notes button that opens
+Right-click › Claude › What He Knows About You shows them in the chat, with an Edit my notes button that opens
 `~/.desk-buddy/fox-notes.md`. Saying "remember that I prefer meetings after 10" (or sharing something
 clearly worth keeping) brings up a Remember card; Save it adds the line. "Forget that…" works the same
 way. The notes go along with every message (so to Claude too). They're a file on this Mac only: a
@@ -233,23 +253,23 @@ second Mac has its own.
 
 - Morning check-in: on weekdays, the first time the user is at the Mac after 8 AM (until 2 PM), a short
   rundown of today's meetings and email that needs them (plus spending and steps if those are set up).
-  Right-click › Morning Check-In: Check In Now, Weekdays / Every Day / Off, and the hour it starts
+  Right-click › Claude › Morning Check-In: Check In Now, Weekdays / Every Day / Off, and the hour it starts
   (7 to 10 AM).
 - Meeting prep: about ten minutes before a meeting, the bubble offers Prep me. Clicking it gives a short
   prep in a fresh chat: what it's about, recent email with those people or on that topic, what to bring.
   To know what's coming, he checks the Google Calendar connector every 30 minutes while the user is at
-  the Mac. Right-click › Meetings › Offer Prep Before Meetings turns it on or off.
+  the Mac. Right-click › Claude › Meetings › Offer Prep Before Meetings turns it on or off.
 - End-of-day wrap-up: on weekdays from 5 PM, the first time the user is at the Mac, email that still needs
-  a reply, tomorrow's first meetings and reminders due. Right-click › Meetings: Wrap Up My Day Now, the
+  a reply, tomorrow's first meetings and reminders due. Right-click › Claude › Meetings: Wrap Up My Day Now, the
   start time (3 to 7 PM), or No Wrap-Up.
 - Join button: about a minute before a meeting whose invite has a video link (Zoom, Meet, Teams, Webex, any
   https link in its location), the bubble says it's starting with a Join button that opens the link. Right-click
-  › Meetings › Offer a Join Button. It needs the calendar check (Google Calendar connected).
-- Count Down to Meetings (He Turns Blue), off unless switched on (right-click › Meetings): over the 10
+  › Claude › Meetings › Offer a Join Button. It needs the calendar check (Google Calendar connected).
+- Count Down to Meetings (He Turns Blue), off unless switched on (right-click › Claude › Meetings): over the 10
   minutes before a meeting his colour slides from orange through pink and purple to electric blue, he
   plays "meeting time" when it starts, and he stays blue for its first 5 minutes. If he's turned purple or
   blue, that's why: a meeting is close. (Separately, he turns red as Claude usage limits fill up.)
-- Quiet During Meetings (on by default, right-click › Meetings): while a meeting on the user's calendar is
+- Quiet During Meetings (on by default, right-click › Claude › Meetings): while a meeting on the user's calendar is
   going on, he doesn't pop up. Alerts, check-ins and Claude's news wait until it ends (he still acts things
   out, and the chat still opens if the user opens it). He knows the meetings from the same calendar check
   as meeting prep, so it needs Google Calendar connected (or a calendar link), and a busy block on the
@@ -258,7 +278,7 @@ second Mac has its own.
 
 ## Ship Watcher
 
-He can watch public GitHub repositories for releases and deploys: right-click › Ship Watcher › Watch a
+He can watch public GitHub repositories for releases and deploys: right-click › Watchers › Ship Watcher › Watch a
 GitHub Repository… (owner/repository, or its link). When a run whose name says release, deploy, publish or
 ship (or one for a version tag like v1.2.0) finishes, he waves a red "It's live!" flag and the bubble says
 what went out, with See it. When one fails, the bubble says which step failed, with See the run. A new
@@ -268,7 +288,7 @@ Stop Watching removes one.
 
 ## 3D Printer (Bambu Lab)
 
-He can watch a Bambu Lab 3D printer (P1S, P1P, A1, X1 and the like) on the same network: right-click › 3D
+He can watch a Bambu Lab 3D printer (P1S, P1P, A1, X1 and the like) on the same network: right-click › Watchers › 3D
 Printer › Set Up Printer…, then the printer's IP address and Access Code (on the printer's screen under
 Settings › WLAN or Network) and its serial number (Settings › Device). The Access Code is saved only on this
 Mac (in ~/.desk-buddy/config.json, readable only by the user) and is never sent anywhere but the printer.
@@ -278,14 +298,14 @@ Mac (in ~/.desk-buddy/config.json, readable only by the user) and is never sent 
   percent. When the printer pauses itself with an error (a filament runout, a clog), he says it needs them,
   with the error code (the printer's screen and the Bambu Handy app explain the code). A print they cancel
   themselves just gets a one-line note.
-- right-click › 3D Printer › How's My Print? says what it's doing right now (the print's name, percent,
+- right-click › Watchers › 3D Printer › How's My Print? says what it's doing right now (the print's name, percent,
   time left), with no Claude needed. In chat, ask "how's my print?" or "when will it be done?" and he
   answers from his printer tool, sitting by his little printer while he checks.
 - He only listens: he never sends the printer commands, so he can't start, pause or stop prints, and it
   works without the printer's Developer Mode or LAN Only Mode. Bambu Studio, Bambu Handy and the cloud keep
   working as before.
 - If he can't reach it: the printer has to be on and on the same network as the Mac, and its IP address
-  can change (a reserved address in the router stops that); right-click › 3D Printer › Change Printer…
+  can change (a reserved address in the router stops that); right-click › Watchers › 3D Printer › Change Printer…
   updates it. "Turned down the access code" means the code changed (it can, after a reset): re-enter it.
   "The printer's certificate changed" means something else answered at that address, or the printer was
   reset; if it's the same printer, set it up again.
@@ -293,7 +313,7 @@ Mac (in ~/.desk-buddy/config.json, readable only by the user) and is never sent 
 
 ## Site Checks
 
-He can keep an eye on websites: right-click › Site Checks › Watch a Website… (an address like example.com).
+He can keep an eye on websites: right-click › Watchers › Site Checks › Watch a Website… (an address like example.com).
 Every 5 minutes he loads each one. After two failed checks in a row (no answer, or an error like 404 or
 503) he waves and says it looks down, with Open it; when it answers again he says it's back up and how
 long it was down. Check Now checks right away; Stop Watching removes one (the menu marks sites that are
@@ -304,12 +324,12 @@ down). Checks only happen while the Mac is awake.
 Short heads-ups about the Mac itself, each at most once a day: the battery under 15% and not charging, the
 startup disk nearly full (under 15 GB or 5% free, with See what's using it), a macOS update waiting (with
 Software Update), and the Downloads folder over 5 GB (with Open Downloads). He only mentions them while the
-user is at the Mac, and the disk, update and Downloads ones after 9 AM. Right-click › Mac Housekeeping turns
+user is at the Mac, and the disk, update and Downloads ones after 9 AM. Right-click › Tools › Mac Housekeeping turns
 them off. He never deletes or installs anything himself.
 
 ## Focus Timer
 
-Right-click › Focus Timer › Start a Focus Session (25 minutes by default; Sessions of 15, 25 or 45 Minutes
+Right-click › Tools › Focus Timer › Start a Focus Session (25 minutes by default; Sessions of 15, 25 or 45 Minutes
 changes it) or Start a Long Session (50 min). While it runs he types away alongside the user and keeps every
 pop-up to himself (they wait until it ends; the chat still opens if they open it). At the end he stretches
 and says to take 5, with the count for the day (Skip the break starts another); after 5 minutes he says
@@ -337,15 +357,15 @@ Shortcuts app itself, only these links.
 After 90 minutes of nonstop keyboard and mouse, he does a big stretch and suggests a break (a quick lap).
 With the activity summary from the iPhone Shortcut, he adds today's step count. Five minutes away from the
 Mac counts as a break and starts the clock over. Never during a meeting, a screen share, or before 7 AM or
-after 10 PM. The bubble's "In 30 minutes" button snoozes it. Right-click › Stretch Breaks: Every Hour, Every
+after 10 PM. The bubble's "In 30 minutes" button snoozes it. Right-click › Tools › Stretch Breaks: Every Hour, Every
 90 Minutes, Every 2 Hours, or No Nudges.
 
 ## Email alerts
 
 Tell him who or what to watch for ("tell me when anything from Jane comes in", "alert me about the
 Henderson contract") and he offers a card; Set it up saves it. While the user is at the Mac he checks
-Gmail every 15 minutes (or 5, 30 or 60: right-click › Email Alerts), new mail only, each email once.
-When something matches, he holds up a letter and the bubble offers Open in Gmail. Right-click › Email
+Gmail every 15 minutes (or 5, 30 or 60: right-click › Claude › Email Alerts), new mail only, each email once.
+When something matches, he holds up a letter and the bubble offers Open in Gmail. Right-click › Claude › Email
 Alerts lists the alerts (Remove "…"), Add an Alert…, Check Now, and how often. Alerts are saved in
 `~/.desk-buddy/email-alerts.json`.
 
@@ -355,7 +375,7 @@ Alerts lists the alerts (Remove "…"), Add an Alert…, Check Now, and how ofte
   Show me brings that terminal forward.
 - claude.ai in a browser: through his browser extension. Show me switches to that tab.
 - The Claude desktop app: through the Accessibility helper.
-- Right-click › Speech Bubble: Everything Claude Does, Only When Claude Needs Me or Finishes, or Nothing.
+- Right-click › Claude › Speech Bubble: Everything Claude Does, Only When Claude Needs Me or Finishes, or Nothing.
   Recap Long Claude Code Jobs (on by default): when a Claude Code job runs 3 minutes or more, he sums up
   what got done in two sentences.
 - Bubbles tuck themselves away: quick lines after a few seconds, "done" lines after 14 seconds, offers
@@ -370,17 +390,17 @@ Alerts lists the alerts (Remove "…"), Add an Alert…, Check Now, and how ofte
   watches them type.
 - Clicking him plays a gag. If Claude needs the user, a click snoozes the nagging; during a meeting
   alarm, it silences it.
-- Drag him anywhere; he snaps to the nearest corner (right-click › Move to › Snap to Corners After
+- Drag him anywhere; he snaps to the nearest corner (right-click › Look & Place › Move to › Snap to Corners After
   Dragging turns that off).
-- Right-click › Size: Small, Medium, Large or Huge. Right-click › Look: Floating, Floating, Dark Outline,
-  or On a Dark Tile. Right-click › Float Above Windows (off keeps him on the desktop behind windows).
-  Right-click › Open at Login.
-- Right-click › Gags (A Random Gag, or pick one), Clips (Surprise Me, or pick one) and Show Off (Every Mood,
+- Right-click › Look & Place › Size: Small, Medium, Large or Huge. Right-click › Look & Place › Look: Floating, Floating, Dark Outline,
+  or On a Dark Tile. Right-click › Look & Place › Float Above Windows (off keeps him on the desktop behind windows).
+  Right-click › Setup › Open at Login.
+- Right-click › Play › Gags (A Random Gag, or pick one), Clips (Surprise Me, or pick one) and Show Off (Every Mood,
   on a Loop) play his animations on demand.
 - Screen sharing: while the user shares their screen (Zoom, Teams, Webex, Slack, FaceTime, or Meet in a
   browser) or presents full screen (Keynote, PowerPoint, a full-screen browser), he hides himself and his
   bubble, and comes back a few seconds after it ends. Anything he'd have said waits until then. Opening the
-  chat yourself (the keyboard shortcut) still works. Right-click › Hide While I Share My Screen turns it off.
+  chat yourself (the keyboard shortcut) still works. Right-click › Look & Place › Hide While I Share My Screen turns it off.
   He spots shares from the windows on screen: with Screen Recording allowed (for Look at My Screen) he can
   read the sharing bar's title, which is the most reliable; without it he goes by Zoom's share bar and
   Teams's red border. If he misses a share in some app, Right-click › Hide works any time.
@@ -394,7 +414,7 @@ Alerts lists the alerts (Remove "…"), Add an Alert…, Check Now, and how ofte
 
 ## Just for fun
 
-Right-click › Just for Fun:
+Right-click › Personality › Just for Fun:
 
 - Jam Along to Music (on by default): while Apple Music or Spotify is playing and he has nothing else going
   on, he holds a boombox up over his head and bobs along, with notes drifting off it. He hears play and
@@ -412,12 +432,12 @@ working in, jumps up and sits on its top edge for a minute or two, then hops bac
 25 to 45 minutes when Liveliness is Calm, every 8 to 15 when Lively; only between 8 AM and 10 PM. He only
 goes if that window is on his screen, wide enough, not full screen, and has room above it. He comes straight
 home if the window moves or closes, a share or meeting starts, or the user opens his chat; dragging him
-anywhere makes that spot his new home. Right-click › Wander Around: Wander Around Now and Then (on by
+anywhere makes that spot his new home. Right-click › Personality › Wander Around: Wander Around Now and Then (on by
 default) and Go Sit on My Window (right now).
 
 ## Liveliness
 
-Right-click › Liveliness: Calm (the default) or Lively. Calm keeps him lively without constant switching:
+Right-click › Personality › Liveliness: Calm (the default) or Lively. Calm keeps him lively without constant switching:
 he stays in each mood at least 10 seconds (anything that needs the user still shows right away), celebrates
 once at the end of a real stretch of Claude's work instead of after every turn, does an idle bit every 4 to
 6 minutes instead of every minute, plays event clips (tests passed, pushed) at most every 10 minutes,
@@ -438,7 +458,7 @@ then signs in (chatting needs Claude Pro or Max). He still offers his own update
 
 ## Launch & Closing (the user's daily habits)
 
-Right-click › Launch & Closing. Two checklists of the user's own steps, in his balloon, to build habits
+Right-click › Tools › Launch & Closing. Two checklists of the user's own steps, in his balloon, to build habits
 around the workday. No Claude involved.
 - Launch Sequence (Each Morning): the first time the user is at the Mac each day (from 5 AM), before the
   morning check-in, he shows the launch sequence. Closing Sequence: once they're still at the Mac at closing
@@ -460,7 +480,7 @@ around the workday. No Claude involved.
 
 ## Message Alerts (iMessage and texts, through Shortcuts)
 
-Right-click › Message Alerts: Watch for Messages (off until turned on), How to Set It Up…, Show the Messages
+Right-click › Watchers › Message Alerts: Watch for Messages (off until turned on), How to Set It Up…, Show the Messages
 File. Works without Claude. He tells you who messaged you: a phone buzzes beside him and he says "Message
 from Natalie", with a Reply button that opens that conversation in Messages when the sender is a phone number
 or email address (otherwise it opens Messages). Several in a couple of minutes become one bubble ("3
@@ -472,7 +492,7 @@ Access). Instead a Shortcuts automation tells him. It needs macOS 26 (Tahoe) or 
 2. Sender: pick people, or anyone. Leave Message Contains empty. Run Immediately, Notify When Run off.
 3. Action: Append to Text File. Text: Shortcut Input, then click it and pick Sender. File: Fox Buddy
    Messages.txt (it lands in iCloud Drive › Shortcuts). Make New Line on.
-4. Right-click him › Message Alerts › Watch for Messages.
+4. Right-click him › Watchers › Message Alerts › Watch for Messages.
 Only the sender goes in the file, never the message text; a line can also be "date | sender". The iPhone
 Shortcuts app has the same Message automation, and since the file is in iCloud Drive he sees those too (a few
 seconds later, as iCloud syncs). He also checks iCloud Drive › Fox Buddy Messages.txt and Documents › Fox
@@ -511,15 +531,15 @@ it: bash cube/flash.sh frames.
     app and he picks the cube up within a few seconds.
   - Use the Cube: on by default. Switch it off and the helper lets go of the cube and stops looking for
     it, which frees the USB port for flashing new firmware. Switch it back on and he finds it in a few seconds.
-  - Turn Around (180°), Turn a Quarter (90°) and Mirror Left to Right fix him when he's upside down,
+  - Turn & Centre › Turn Around (180°), Turn a Quarter (90°) and Mirror Left to Right fix him when he's upside down,
     sideways or backwards in the prism. The line under them says how he's turned now.
   - Nudge Left, Nudge Right, Nudge Up and Nudge Down move him 2 pixels at a time if he's off centre;
-    Re-centre puts him back in the middle.
-  - Brightness 25%, 50%, 75% or 100% sets the daytime brightness; at night he dims to a quarter of it,
+    Re-centre puts him back in the middle (also in Turn & Centre).
+  - Brightness › Brightness 25%, 50%, 75% or 100% sets the daytime brightness; at night he dims to a quarter of it,
     and when the Mac is asleep or unplugged, to 40% of it.
   - While he sleeps (idle, or night), the cube curls him up small at the bottom with a clock above him and
     the weather under it (or the date, without weather). The Mac keeps the cube's clock right; the cube
-    keeps it going if the Mac sleeps. In the same menu:
+    keeps it going if the Mac sleeps. Fox Cube › While He Sleeps has:
     - Show the Clock While He Sleeps: on by default. 24-Hour Clock: 14:30 instead of 2:30.
     - Weather Location…: type a town or city (it's looked up with Open-Meteo, free, no account). The cube
       then shows the temperature, an icon, and today's high and low, updated every 15 minutes. The line
@@ -528,7 +548,7 @@ it: bash cube/flash.sh frames.
     - Show the Weather While He Sleeps: turns the weather off without forgetting the location.
     - Both are turned off, he sleeps full size like before.
   - How to Make a Fox Cube… opens cube/README.md on GitHub (parts, Arduino setup, flashing).
-  - Wi-Fi: the cube can also work without the USB cable (it still needs power, from any USB charger).
+  - Wi-Fi (its own submenu): the cube can also work without the USB cable (it still needs power, from any USB charger).
     The Wi-Fi line says what it's doing: On (a network), Looking for its networks, Not Set Up, or Needs
     Newer Cube Firmware (reflash it). If it can't join, it says why: Can't See Its Network (then "It Can
     See:" lists the networks it does see: the name may be spelled differently, or the network may be 5 GHz
@@ -551,7 +571,7 @@ it: bash cube/flash.sh frames.
 
 ## Little Touches
 
-Right-click › Little Touches. Small things he notices on the Mac by himself, no Claude involved. All on by
+Right-click › Personality › Little Touches. Small things he notices on the Mac by himself, no Claude involved. All on by
 default; each one can be switched off there.
 
 - Catch My Downloads: when a download finishes in ~/Downloads, a little parcel drops in beside him and he
@@ -575,7 +595,7 @@ default; each one can be switched off there.
 
 ## Countdowns
 
-Right-click › Countdowns › Add a Countdown…: a short name (it goes on his sign) and a day. Once a day, the
+Right-click › Tools › Countdowns › Add a Countdown…: a short name (it goes on his sign) and a day. Once a day, the
 first time the user is at the Mac after 8 AM, he holds up a sign for the nearest countdown within 60 days
 ("Vacation: 12 days"). On the day itself he celebrates with a "today!" sign. Show My Countdown shows the
 nearest one now; each countdown also has a Remove item there with its days left. Past ones drop off on

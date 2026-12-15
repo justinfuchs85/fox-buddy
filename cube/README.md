@@ -80,7 +80,7 @@ anywhere. It needs Fox Buddy 1.1.18 or later.
 
 1. Plug it into the Mac. (The first time, this also pairs it: the cube gives Fox Buddy a secret token, and
    over Wi-Fi it only listens to a Mac that has it.)
-2. Right-click the fox › **Fox Cube › Add a Wi-Fi Network…** and type the network's name and password.
+2. Right-click the fox › **Fox Cube › Wi-Fi › Add a Wi-Fi Network…** and type the network's name and password.
    It remembers up to four (home, your phone's hotspot…) and joins whichever it can see.
 3. Unplug it from the Mac and plug it into a charger. Within about 15 seconds the menu says **On Wi-Fi**.
 
@@ -98,7 +98,7 @@ Good to know:
 While he's asleep (idle or night) he curls up at half size at the bottom, with the time above him and the
 weather (or the date) underneath. Fox Buddy sends both: the time every ten minutes (the cube keeps it
 going in between), and the weather from [Open-Meteo](https://open-meteo.com) every 15 minutes, for the town
-set in **Fox Cube › Weather Location…**. Turn either off in the same menu. Needs the cube's program from
+set in **Fox Cube › While He Sleeps › Weather Location…**. Turn either off in the same menu. Needs the cube's program from
 December 15, 2026 or later.
 
 The lettering is Inter (SIL Open Font License), turned into `fox_cube/font.h` by `make_font.py`, with the
@@ -111,7 +111,8 @@ weather icons drawn in the same script.
 - **Colours look wrong** (blue fox, or a negative). Change `true /* IPS */` to `false` in the line that
   starts `Arduino_GFX *gfx`.
 - **He's upside down, back to front or off-centre, or too bright.** With Fox Buddy running, right-click the
-  fox › **Fox Cube**: Turn Around, Turn a Quarter, Mirror Left to Right, the Nudge items and Brightness.
+  fox › **Fox Cube › Turn & Centre** (Turn Around, Turn a Quarter, Mirror Left to Right, the Nudge items)
+  and **Fox Cube › Brightness**.
   The cube remembers each one, so there's nothing to rebuild. Without Fox Buddy: `python3 cube/cube_link.py
   --orient` and `--nudge` do the same from the Terminal.
 - **Flashing says the port is busy.** Right-click › Fox Cube › switch off **Use the Cube** first (flash.sh
