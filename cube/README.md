@@ -124,7 +124,8 @@ weather icons drawn in the same script.
 
 One line at a time: `s <mood>` (a mood, round and round), `e <clip>` (a clip once, then back to the mood),
 `h <seconds>` (a heartbeat; with none for a minute he goes back to idle, dimmed), `t <unix> <offset> <24h>`
-and `w <temp> <icon> <high> <low>` (his sleeping corner; `t off`, `w off`), `b <10-100>`
+and `w <temp> <icon> <high> <low>` (his sleeping corner; `t off`, `w off`), `m <song in hex>` (scrolls under his
+boombox; `m off`), `b <10-100>`
 (brightness), `orient <r> <m>`, `nudge <dx> <dy>`, and `?`. You can try them by hand in the Arduino IDE's
 **Serial Monitor** (115200 baud, "Newline"): type `s done` and he celebrates, `e tap_disco` and he dances.
 

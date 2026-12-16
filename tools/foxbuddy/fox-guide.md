@@ -419,6 +419,11 @@ Right-click › Personality › Just for Fun:
 - Jam Along to Music (on by default): while Apple Music or Spotify is playing and he has nothing else going
   on, he holds a boombox up over his head and bobs along, with notes drifting off it. He hears play and
   pause from the apps' own announcements to the Mac, so it needs no permission (music in a browser doesn't count).
+- Say What's Playing (on by default, with Jam Along on): when a new song starts, his bubble says it for a few
+  seconds ("♪ Song · Artist"), from the same announcements. Not while you're chatting with him, during a
+  Focus session, over something more important in his bubble, or with Speech Bubble set to Nothing. The
+  Fox Cube shows it too, scrolling along under his boombox (accents dropped: the cube's lettering is
+  plain).
 - Friday at 5 Celebration (on by default): on Friday between 5 and 7 PM, the first time the user is at the
   Mac, he dances and says something about the weekend. Once a week; never during a meeting or a share.
 - Birthdays from Contacts (off until turned on; macOS asks for Contacts access then): on someone's

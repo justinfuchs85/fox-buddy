@@ -2424,7 +2424,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             "Liveliness: \(calm ? "Calm" : "Lively"); Wander Around: \(on(wanderOn))",
             "Mac Housekeeping: \(on(housekeeping))",
             "Fox Cube: \(!cubeEnabled ? "switched off" : cubePath.map { "connected (\($0))" } ?? "not connected"); Wi-Fi: \(cubeWifiText())\(cubeSettings.isEmpty ? "" : "; turned \(cubeSettings["rotation", default: 0] * 90)°\(cubeSettings["mirror", default: 0] == 1 ? ", mirrored" : ""), nudged \(cubeSettings["nudge_x", default: 0]),\(cubeSettings["nudge_y", default: 0]), brightness \(cubeSettings["brightness", default: 100])%")",
-            "Just for Fun: Jam Along to Music \(on(jamAlong)), Friday at 5 Celebration \(on(celebrations)), Birthdays from Contacts \(on(birthdays))",
+            "Just for Fun: Jam Along to Music \(on(jamAlong)), Say What's Playing \(on(showSongs)), Friday at 5 Celebration \(on(celebrations)), Birthdays from Contacts \(on(birthdays))",
             "Focus Timer: sessions of \(focusMinutes) minutes\(focusing ? ", one going now" : ""); \(focusToday().0) finished today",
             "Site Checks: \(watchSites.isEmpty ? "no sites" : watchSites.compactMap { URL(string: $0)?.host }.joined(separator: ", "))",
             "Ship Watcher: \(shipRepos.isEmpty ? "not watching any repositories" : "watching " + shipRepos.joined(separator: ", "))",
@@ -3559,11 +3559,53 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         let dn = DistributedNotificationCenter.default()
         for name in ["com.apple.Music.playerInfo", "com.apple.iTunes.playerInfo", "com.spotify.client.PlaybackStateChanged"] {
             dn.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] n in
+                guard let self else { return }
                 let state = n.userInfo?["Player State"] as? String ?? ""
-                self?.musicPlaying = state == "Playing"
-                self?.jam()
+                self.musicPlaying = state == "Playing"
+                self.jam()
+                let title = (n.userInfo?["Name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+                let artist = (n.userInfo?["Artist"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+                self.nowPlaying(self.musicPlaying && !title.isEmpty ? (title, artist) : nil)
             }
         }
+    }
+
+    /// What's playing: when a new song starts he says it in his bubble (briefly, and never over something
+    /// more important or while you're chatting or focusing), and the Fox Cube shows it under his boombox.
+    /// The same play/pause announcements as the boombox; nothing is asked of Music or Spotify.
+    var showSongs: Bool {
+        get { prefs.object(forKey: "showSongs") as? Bool ?? true }
+        set { prefs.set(newValue, forKey: "showSongs") }
+    }
+    var songNow: String? = nil
+    var cubeSongLine = "m off"
+    func nowPlaying(_ song: (title: String, artist: String)?) {
+        let text = song.map { $0.artist.isEmpty ? $0.title : "\($0.title) · \($0.artist)" }
+        let changed = text != songNow
+        songNow = text
+        cubeSongUpdate()
+        guard changed, let text, showSongs, jamAlong, !focusing else { return }
+        if bubbleMode == "chat" || bubbleMode == "welcome" { return }
+        if bubble?.isVisible == true, bubbleMode == "say", bubbleKind != "song" { return }     // something more important's up
+        let d = (try? JSONSerialization.data(withJSONObject: ["text": "♪ " + text, "kind": "song"])) ?? Data()
+        narration(String(data: d, encoding: .utf8) ?? "")
+    }
+    func cubeSongUpdate() {
+        let line = (songNow != nil && showSongs && jamAlong) ? "m " + App.hex(App.plainASCII(songNow!.replacingOccurrences(of: " · ", with: " - "))) : "m off"
+        if line != cubeSongLine { cubeSongLine = line; cubeSend(line, quiet: true) }
+    }
+    /// The cube's lettering is plain ASCII: accents dropped, curly quotes straightened, anything else left out.
+    static func plainASCII(_ s: String) -> String {
+        var t = s.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")
+            .replacingOccurrences(of: "\u{201C}", with: "\"").replacingOccurrences(of: "\u{201D}", with: "\"")
+            .replacingOccurrences(of: "\u{2013}", with: "-").replacingOccurrences(of: "\u{2014}", with: "-")
+        t = t.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US"))
+        return String(String.UnicodeScalarView(t.unicodeScalars.filter { $0.value >= 32 && $0.value < 127 })).prefix(80).description
+    }
+    @objc func toggleShowSongs() {
+        showSongs.toggle()
+        cubeSongUpdate()
+        say(showSongs ? "I'll say what's playing when a new song starts (and the Fox Cube shows it under my boombox)." : "I'll keep the song names to myself.")
     }
     var jamWork: DispatchWorkItem?
     func jam() {
@@ -3640,6 +3682,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     }
     func funItems() -> [NSMenuItem] {
         [item("Jam Along to Music", #selector(toggleJamAlong), on: jamAlong),
+         item("Say What's Playing", jamAlong ? #selector(toggleShowSongs) : nil, on: jamAlong && showSongs),
          item("Friday at 5 Celebration", #selector(toggleCelebrations), on: celebrations),
          item("Birthdays from Contacts", #selector(toggleBirthdays), on: birthdays)]
     }
@@ -3725,6 +3768,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                 self.cubeWifi = j?["cube_wifi"] as? [String: Any]
                 self.weatherNow = j?["weather"] as? [String: Any]
                 if !self.cubeMoodLine.isEmpty { self.cubeShow(self.cubeMoodLine) }       // still here, still showing this
+                if self.cubePath != nil, self.cubeSongLine != "m off" { self.cubeSend(self.cubeSongLine, quiet: true) }
             }
         }.resume()
     }
@@ -3742,15 +3786,16 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
     }
 
     /// Sends the cube one setting through the bridge ("orient r m", "nudge dx dy" or "b level").
-    func cubeSend(_ line: String) {
+    func cubeSend(_ line: String, quiet: Bool = false) {
+        if quiet && (!cubeEnabled || cubePath == nil) { return }
         guard let url = URL(string: BRIDGE + "/cube") else { return }
         var req = URLRequest(url: url); req.httpMethod = "POST"; req.httpBody = line.data(using: .utf8); req.timeoutInterval = 3
         URLSession.shared.dataTask(with: req) { [weak self] _, resp, _ in
             let ok = ((resp as? HTTPURLResponse)?.statusCode).map { (200..<300).contains($0) } ?? false
             DispatchQueue.main.async {
                 guard let self else { return }
-                if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.checkCube() } }
-                else { self.say(self.bridgeConnected ? "I can't reach the cube. Is it plugged in?" : "The cube goes through the bridge, and the bridge isn't running.") }
+                if ok { if !quiet { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.checkCube() } } }
+                else if !quiet { self.say(self.bridgeConnected ? "I can't reach the cube. Is it plugged in?" : "The cube goes through the bridge, and the bridge isn't running.") }
             }
         }.resume()
     }

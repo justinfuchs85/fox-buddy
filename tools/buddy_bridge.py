@@ -2708,7 +2708,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e: log.info("bad jump: %s", e)
         elif self.path == "/cube":                # cube/cube_link.py --orient / --nudge: a raw line for the Fox Cube
             line = body.decode(errors="replace").strip()[:300].replace("\n", " ")
-            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s", "e", "wifi") and getattr(buddy, "cube", None) is not None and buddy.cube.from_app(line)
+            ok = line.split(" ")[0] in ("orient", "nudge", "b", "s", "e", "wifi", "m") and getattr(buddy, "cube", None) is not None and buddy.cube.from_app(line)
             self._reply(204 if ok else 409)
         elif self.path == "/usage":               # from tools/statusline.sh (status line JSON)
             self._reply(204)

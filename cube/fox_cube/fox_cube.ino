@@ -28,6 +28,9 @@
 //   t off
 //   w <temperature> <sun|moon|partsun|partmoon|cloud|fog|rain|snow|storm> <high> <low>   (hidden after 3 hours)
 //   w off
+// With his boombox out, the song that's playing scrolls along under him (the Mac sends it when it changes):
+//   m <title - artist, in hex>    (plain ASCII)
+//   m off
 // New animations, over either (meant for the network: tens of seconds instead of many minutes over USB):
 //   fbegin <size>          stops him, wipes the start of the data area (so a half-finished copy shows
 //                          "No animations yet", not a mess); answers "fok begin <room>"
@@ -220,6 +223,9 @@ static void applyOrientation(int r, bool m, bool save) {
 }
 
 static bool sleepingCorner();
+static bool showingSong();
+static void drawSong();
+static bool unhex(const String &h, String &outStr);
 static void drawCorner();
 static void drawFrame(uint32_t f) {
   if (f >= frameCount) return;
@@ -233,6 +239,7 @@ static void drawFrame(uint32_t f) {
       drawCorner();
     } else {
       jpeg.decode(0, 0, 0);
+      if (showingSong()) drawSong();
     }
     jpeg.close();
     gfx->draw16bitRGBBitmap(nudgeX, nudgeY, frameBuf, FRAME_SIZE, FRAME_SIZE);
@@ -325,6 +332,29 @@ static void drawCorner() {
     drawText(FONT_SMALL, range, x, base, DIM);
   }
 }
+// ---- the song under his boombox ----
+static char song[96] = "";
+static void songCommand(const String &arg) {          // m <hex> / m off
+  song[0] = 0;
+  if (arg != "off") {
+    String t;
+    if (unhex(arg, t)) { t.trim(); strncpy(song, t.c_str(), sizeof song - 1); song[sizeof song - 1] = 0; }
+  }
+  for (char *c = song; *c; c++) if (*c < 32 || *c > 126) *c = ' ';
+  forceRedraw = true;
+}
+static bool showingSong() {
+  return song[0] && eventClip < 0 && moodClip >= 0 && !strcmp(clips[moodClip].name, "boombox");
+}
+static void drawSong() {                              // centred if it fits, otherwise scrolling right to left
+  const int base = 231, room = FRAME_SIZE - 16, w = textWidth(FONT_SMALL, song);
+  if (w <= room) { drawText(FONT_SMALL, song, (FRAME_SIZE - w) / 2, base, CREAM); return; }
+  const int gap = 48, loop = w + gap;
+  int shift = (int)((millis() / 25) % loop);           // 40 pixels a second
+  drawText(FONT_SMALL, song, 8 - shift, base, CREAM);
+  drawText(FONT_SMALL, song, 8 - shift + loop, base, CREAM);
+}
+
 static void timeCommand(const String &arg) {         // t <unix> <offset> <24h> / t off
   if (arg == "off") { clockOn = false; forceRedraw = true; return; }
   int a = arg.indexOf(' '), b = arg.indexOf(' ', a + 1);
@@ -577,6 +607,7 @@ static void handle(String cmd) {
   }
   else if (k == 't') timeCommand(arg);
   else if (k == 'w') weatherCommand(arg);
+  else if (k == 'm') songCommand(arg);
   else if (word == "orient") {
     int sp = arg.indexOf(' ');
     applyOrientation(arg.toInt(), sp > 0 && arg.substring(sp + 1).toInt() == 1, true);
@@ -660,6 +691,8 @@ void loop() {
   else return;
   static uint32_t lastMinute = 0;
   if (sleepingCorner() && now - lastMinute >= 1000) { lastMinute = now; forceRedraw = true; }   // the clock moves on
+  static uint32_t lastScroll = 0;
+  if (showingSong() && now - lastScroll >= 50) { lastScroll = now; forceRedraw = true; }         // the song scrolls smoothly
   if ((f != shown || forceRedraw)) { drawFrame(f); shown = f; forceRedraw = false; }
   delay(1);
 }
