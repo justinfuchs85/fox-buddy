@@ -1,0 +1,23 @@
+# Builds the iPhone app (ios/) and runs its tests, so a mistake shows up here instead of in Xcode.
+name: iPhone app
+on:
+  push:
+    branches: [main, "ci/**"]
+    paths: ["ios/**", "characters/**", "tools/foxbuddy/web/start.js", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The den's logic (FoxBuddyKit)
+        run: cd ios/FoxBuddyKit && swift test
+      - name: Make the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen
+      - name: Build the app and widget (simulator, unsigned)
+        run: |
+          cd ios
+          xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddy -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+          test ${PIPESTATUS[0]} -eq 0

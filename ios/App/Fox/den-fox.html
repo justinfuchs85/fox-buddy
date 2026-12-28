@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<!-- The habit den's fox: the same drawings as the desktop fox (characters/fox), animated at 24 frames a second
+     on a transparent canvas. The app calls setMood('awake'), play('tap_disco') and snapshot(mood). -->
+<style>html, body { margin: 0; background: transparent; overflow: hidden; } #desk { display: block; width: 100vw; height: 100vh; }</style>
+<body><canvas id="desk"></canvas>
+<script src="start.js"></script>
+<script src="fox.js"></script><script src="rig.js"></script><script src="character.js"></script>
+<script>
+(() => {
+  const L = window.__character, c = document.getElementById('desk'), raf = window.__realRAF || (f => setTimeout(f, 41));
+  const expand = seq => { const out = []; for (const [id, n] of seq || []) for (let k = 0; k < n; k++) if (L.D[id]) out.push(id); return out; };
+  let mood = 'awake', loop = expand(L.LOOPS.awake), clip = null, clipAt = 0, tick = 0, last = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function size() {
+    const r = Math.min(devicePixelRatio || 2, 3), s = Math.min(innerWidth, innerHeight);
+    c.width = c.height = Math.round(s * r);
+    c.style.width = c.style.height = s + 'px';
+  }
+  // render() assumes a 240 x 240 canvas with a black backdrop (as the desktop fox does): scale every transform
+  // it sets, skip the backdrop it paints first, and soften the floor shadow it draws next.
+  function draw(m, id, t) {
+    const raw = c.getContext('2d'), k = c.width / 240;
+    let skipped = false, fills = 0;
+    const ctx = new Proxy(raw, {
+      get(o, p) {
+        if (p === 'setTransform') return (a, b, cc, d, e, f) => typeof a === 'number' ? o.setTransform(a * k, b * k, cc * k, d * k, e * k, f * k) : o.setTransform(a);
+        if (p === 'resetTransform') return () => o.setTransform(k, 0, 0, k, 0, 0);
+        if (p === 'fillRect') return (x, y, w, h) => { if (!skipped && x === 0 && y === 0 && w === 240 && h === 240) { skipped = true; return; } o.fillRect(x, y, w, h); };
+        if (p === 'fill') return (...a) => { if (fills++ === 0) { const keep = o.fillStyle; o.fillStyle = 'rgba(0,0,0,.28)'; o.fill(...a); o.fillStyle = keep; return; } o.fill(...a); };
+        const v = o[p]; return typeof v === 'function' ? v.bind(o) : v;
+      },
+      set(o, p, v) { o[p] = v; return true; },
+    });
+    raw.setTransform(1, 0, 0, 1, 0, 0); raw.clearRect(0, 0, c.width, c.height);
+    L.setTint('#ff7a45'); L.setLine('glow');
+    L.render(ctx, m, id, t, { dim: false, time: t / 24 });
+  }
+  function frame(now) {
+    if (now - last >= 1000 / 24) {
+      last = now; tick++;
+      if (clip) {
+        const i = tick - clipAt;
+        if (i < clip.length) draw(L.fxFor(clip[i]), clip[i], i); else clip = null;
+      }
+      if (!clip && loop.length) draw(mood, loop[(reduce.matches ? 0 : tick) % loop.length], tick);
+    }
+    raf(frame);
+  }
+  window.setMood = m => { if (L.LOOPS[m] && m !== mood) { mood = m; loop = expand(L.LOOPS[m]); } };
+  window.play = n => { const s = expand((L.CLIPS[n] || {}).seq); if (s.length && !reduce.matches) { clip = s; clipAt = tick; } };
+  // A still of a mood as a PNG data URL, for the widget (the app saves it in the app group).
+  window.snapshot = (m, px) => {
+    const keep = [c.width, c.height]; c.width = c.height = px || 360;
+    const ids = expand(L.LOOPS[m] || L.LOOPS.awake);
+    draw(L.LOOPS[m] ? m : 'awake', ids[0], 0);
+    const url = c.toDataURL('image/png');
+    [c.width, c.height] = keep; return url;
+  };
+  addEventListener('resize', size); size(); raf(frame);
+  if (window.webkit && webkit.messageHandlers.fox) webkit.messageHandlers.fox.postMessage('ready');
+})();
+</script>

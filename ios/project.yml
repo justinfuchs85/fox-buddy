@@ -1,0 +1,82 @@
+# The iPhone app (Fox Buddy's habit den) and its widget. The Xcode project is made from this file:
+#   brew install xcodegen      (once)
+#   cd ios && xcodegen         (again whenever files are added; it writes FoxBuddy.xcodeproj)
+# Your Apple team goes in Config/Local.xcconfig (not in git): see README.md.
+name: FoxBuddy
+options:
+  bundleIdPrefix: com.foxbuddy
+  deploymentTarget: { iOS: "17.0" }
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+packages:
+  FoxBuddyKit: { path: FoxBuddyKit }
+settings:
+  base:
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  FoxBuddy:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: Widget/LogHabitIntent.swift
+      # his drawings, the same files as the desktop fox
+      - { path: ../characters/fox/fox.js, buildPhase: resources }
+      - { path: ../characters/fox/rig.js, buildPhase: resources }
+      - { path: ../characters/fox/character.js, buildPhase: resources }
+      - { path: ../tools/foxbuddy/web/start.js, buildPhase: resources }
+    dependencies:
+      - package: FoxBuddyKit
+      - target: FoxBuddyWidget
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Fox Buddy
+        UILaunchScreen: { UIColorName: "" }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: "Fox Buddy reads your steps, exercise minutes and sleep so those habits count by themselves. It only reads, and your health data never leaves this iPhone."
+        NSHealthUpdateUsageDescription: "Fox Buddy doesn't write to Apple Health."
+    entitlements:
+      path: App/FoxBuddy.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups: [group.com.foxbuddy.den]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.foxbuddy.den
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+  FoxBuddyWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    dependencies:
+      - package: FoxBuddyKit
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Fox Buddy
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: Widget/FoxBuddyWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.foxbuddy.den]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.foxbuddy.den.widget
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  FoxBuddy:
+    build: { targets: { FoxBuddy: all, FoxBuddyWidget: all } }
+    run: { config: Debug }
+    test:
+      config: Debug
+      targets: [{ package: FoxBuddyKit/FoxBuddyKitTests }]

@@ -1,0 +1,4 @@
+// Shared settings. Your own Apple developer team ID goes in Local.xcconfig next to this file (kept out of
+// git), as one line:  DEVELOPMENT_TEAM = ABCDE12345
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
