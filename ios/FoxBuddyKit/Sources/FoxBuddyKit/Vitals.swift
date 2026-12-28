@@ -67,6 +67,8 @@ public struct FoxLook: Equatable, Sendable {
     public var line: String
     public var low: Meter?
 
+    public init(mood: String, line: String, low: Meter?) { self.mood = mood; self.line = line; self.low = low }
+
     public static func from(_ vitals: Vitals, hour: Int) -> FoxLook {
         if hour >= 22 || hour < 6 { return FoxLook(mood: "night", line: "Asleep. Back in the morning.", low: nil) }
         if let (m, value) = vitals.lowest, value < 0.35 {
