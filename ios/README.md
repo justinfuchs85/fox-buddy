@@ -1,0 +1,60 @@
+# Fox Buddy for iPhone: the habit den
+
+Narmeset on your iPhone, kept well by your real habits. Steps, exercise and sleep come from Apple Health
+by themselves; reading, water and family time are a tap (in the app, or straight from the widget). Each
+habit feeds one of his four vitals (Energy, Rest, Focus, Spirit), and he shows how you're doing.
+
+He never gets sick and never guilt-trips you: each vital fades a little each day, never reaches zero,
+and one good day brings him most of the way back. A full day counts once, however far past the goal you
+go, and rest days don't count against him.
+
+## Put it on your iPhone (Xcode, phone plugged in)
+
+You need a Mac with **Xcode** (free, from the App Store) and your Apple developer account.
+
+1. **Once:** install XcodeGen, which makes the Xcode project from `ios/project.yml`:
+   ```
+   brew install xcodegen
+   ```
+2. **Once:** tell it your Apple team. Find your Team ID at
+   [developer.apple.com/account](https://developer.apple.com/account) › Membership details (10 letters
+   and digits), then:
+   ```
+   echo 'DEVELOPMENT_TEAM = YOURTEAMID' > ios/Config/Local.xcconfig
+   ```
+   That file stays on your Mac (it's in `.gitignore`).
+3. Make the project and open it:
+   ```
+   cd ios && xcodegen && open FoxBuddy.xcodeproj
+   ```
+   Run `xcodegen` again after a `git pull` that adds files.
+4. Plug in your iPhone, pick it at the top of the Xcode window, and press **Run** (⌘R). The first time:
+   - Xcode registers the app's ID, App Group and HealthKit for you (Signing & Capabilities, "Automatically
+     manage signing"). If it says the bundle ID is taken, change `com.foxbuddy.den` in `project.yml` to
+     something of yours, like `com.yourname.foxbuddy`, and run `xcodegen` again.
+   - On the iPhone, turn on **Developer Mode** when asked (Settings › Privacy & Security), and trust your
+     developer profile (Settings › General › VPN & Device Management).
+5. Add the widget: long-press the Home Screen › Edit › Add Widget › Fox Buddy. The medium size has
+   tap-to-log buttons; the Lock Screen has small ones too.
+
+## What's where
+
+| | |
+|---|---|
+| `FoxBuddyKit/` | The logic, shared by the app and the widget: habits, the day-by-day ledger, his vitals and how he looks. Tested with `swift test`. |
+| `App/` | The app: the den screen, the animated fox (`Fox/den-fox.html`, drawing the same files as the desktop fox in `characters/fox`), habits, Apple Health. |
+| `Widget/` | The Home Screen and Lock Screen widget, and the button that logs a habit from it. |
+| `project.yml` | The Xcode project's definition (XcodeGen). |
+
+The den lives in one small file, `den.json`, in the app's App Group, so the app and the widget share it.
+Apple Health is only read, on the iPhone, and only "how much of each habit, each day" is kept.
+
+## Coming next
+
+- Alerts and a Live Activity from the desktop fox (Claude needs you, Claude's done, a long job running).
+- The Mac connection: Focus habits from launch and closing sequences and focus sessions, and his vitals on
+  the desktop fox and the Fox Cube.
+- The game: acorns, outfits that show on all three screens, streak freezes, weekly quests.
+
+Before the App Store: an app icon, a privacy policy page (the app collects nothing; Apple still asks for
+one), and screenshots.

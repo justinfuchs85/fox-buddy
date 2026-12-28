@@ -8,6 +8,22 @@ https://github.com/justinfuchs85/fox-buddy.
 
 "Right-click" means right-clicking the fox. Menu paths use ›, like right-click › Setup › Check Connections.
 
+## The iPhone app: the habit den
+
+A separate app, built from the repo's ios/ folder with Xcode (ios/README.md has the steps; not in the App
+Store yet). It's Narmeset on the iPhone, kept well by real habits: steps, exercise and sleep from Apple
+Health by themselves, and reading, water and family time with a tap, in the app or from its widget. Each
+habit feeds one of four vitals (Energy, Rest, Focus, Spirit); he shows how the user's doing, and plays a
+little dance when a habit fills up.
+- He never gets sick or guilt-trips: each vital fades a little each day, never reaches zero, and one good
+  day brings him most of the way back. A full day counts once, however far past the goal. A Rest day
+  (a switch in the den) doesn't count against him.
+- Habits are set in the den's settings button: turn them on or off, change what a full day is, add your own
+  tap habits (for any of the four vitals).
+- Apple Health is only read, on the iPhone, and never sent anywhere.
+- Not yet: alerts and a Live Activity from the desktop fox, work habits from the Mac, his vitals on the
+  desktop fox or the Fox Cube, and acorns and outfits.
+
 ## Where everything is (the right-click menu)
 
 The top line says how he's connected. Then:
@@ -220,7 +236,8 @@ Open in Claude (or ⌘-Return), at the top of the chat, does the same as Continu
   connectors the user added to Claude are for Claude itself, not for him: for those, Open in Claude
   (under the chat) moves the conversation to Claude, where they work. They haven't disconnected; he just
   isn't allowed to use them.
-- Reach the user's files or apps on another Mac, or on their iPhone. There's no iPhone app.
+- Reach the user's files or apps on another Mac, or on their iPhone. The iPhone app (the habit den, in the
+  repo's ios/ folder, built from Xcode for now) doesn't talk to the Mac yet: he can't see its habits or vitals.
 - Remember between Macs: your notes are a file on each Mac.
 
 ## Extra tools of the user's own
