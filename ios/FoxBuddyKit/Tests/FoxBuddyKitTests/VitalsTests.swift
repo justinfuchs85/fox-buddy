@@ -199,5 +199,52 @@ final class StreakTests: XCTestCase {
         let again = try JSONDecoder().decode(Ledger.self, from: JSONEncoder().encode(l))
         XCTAssertEqual(again, l)
     }
+
+    func testFinds() {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        var d = Day(key: "2026-06-01")!
+        var seen = Set<String>(), last = ""
+        for _ in 0..<400 {
+            let f = Find.of(d)
+            XCTAssertEqual(f, Find.of(d))                         // same every time for a date
+            XCTAssertNotEqual(f.id, last)                         // never twice running
+            if f.id == "snow" { XCTAssertTrue(["12", "01", "02"].contains(String(d.key.dropFirst(5).prefix(2)))) }
+            seen.insert(f.id); last = f.id
+            d = d.adding(1, calendar: utc)
+        }
+        XCTAssertGreaterThan(seen.count, 15)
+    }
+
+    func testOneAway() {
+        let d = Day(key: "2026-12-05")!
+        let hs = (1...4).map { Habit(id: "h\($0)", name: "H", meter: .spirit, source: .tap, target: 1, unit: "", symbol: "star.fill") }
+        var l = Ledger(habits: hs, started: d)
+        XCTAssertFalse(l.oneAway(on: d))                          // 0 of 4: two away
+        l.set("h1", on: d, to: 1)
+        XCTAssertTrue(l.oneAway(on: d))                           // 1 of 4: one more makes half
+        l.set("h2", on: d, to: 1)
+        XCTAssertFalse(l.oneAway(on: d))                          // already good
+        l.set("h2", on: d, to: 0); l.setRestDay(d, true)
+        XCTAssertFalse(l.oneAway(on: d))                          // rest days are never nudged
+    }
+
+    func testUsageLog() {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        let t = { (s: String) in ISO8601DateFormatter().date(from: s)! }
+        var log = UsageLog()
+        log.add(.init(at: t("2026-12-28T07:10:00Z"), kind: .open, detail: "icon"))
+        log.add(.init(at: t("2026-12-28T07:11:00Z"), kind: .close, seconds: 60))
+        log.add(.init(at: t("2026-12-28T19:00:00Z"), kind: .open, detail: "notification:evening"))
+        log.add(.init(at: t("2026-12-28T19:00:30Z"), kind: .close, seconds: 30))
+        log.add(.init(at: t("2026-12-29T07:05:00Z"), kind: .open, detail: "widget"))
+        log.add(.init(at: t("2026-12-29T07:06:00Z"), kind: .widgetLog, detail: "water"))
+        let days = log.openDays(3, today: Day(key: "2026-12-29")!, calendar: utc)
+        XCTAssertEqual(days.map(\.1), [0, 2, 1])
+        XCTAssertEqual(log.opensByHour(calendar: utc)[7], 2)
+        XCTAssertEqual(log.opensBySource()["notification:evening"], 1)
+        XCTAssertEqual(log.medianSession, 60)
+        XCTAssertTrue(log.csv().hasPrefix("time,event,detail,seconds\n"))
+        XCTAssertEqual(log.csv().split(separator: "\n").count, 7)
+    }
 }
 

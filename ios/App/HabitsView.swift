@@ -6,7 +6,8 @@ struct HabitsView: View {
     @EnvironmentObject var den: DenModel
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
-    @State private var notify = PieceNotifications.on
+    @State private var notify = DenNotifications.piece
+    @State private var evening = DenNotifications.evening
     /// Close settings and run the tour of the den again.
     var onTour: () -> Void = {}
 
@@ -32,14 +33,27 @@ struct HabitsView: View {
                     }
                 }
                 Section {
-                    Toggle("Tell me when something new is drawn in", isOn: Binding(
+                    Toggle("One more and today counts", isOn: Binding(
+                        get: { evening },
+                        set: { on in
+                            if on { Task { let ok = await DenNotifications.ask(); DenNotifications.evening = ok; evening = ok; den.scheduleHeadsUp() } }
+                            else { DenNotifications.evening = false; evening = false; den.scheduleHeadsUp() }
+                        }))
+                    Toggle("Something new in his den", isOn: Binding(
                         get: { notify },
                         set: { on in
-                            if on { Task { notify = await PieceNotifications.turnOn(); den.scheduleHeadsUp() } }
-                            else { notify = false; PieceNotifications.on = false; den.scheduleHeadsUp() }
+                            if on { Task { let ok = await DenNotifications.ask(); DenNotifications.piece = ok; notify = ok; den.scheduleHeadsUp() } }
+                            else { DenNotifications.piece = false; notify = false; den.scheduleHeadsUp() }
                         }))
+                } header: {
+                    Text("Notifications")
                 } footer: {
-                    Text("A notification at 8 in the morning after a good day adds something to his room. Nothing else.")
+                    Text("The first comes at 7 pm, only on a day when one more habit would make it a good day. The second comes at 8 am, only after a good day that adds something to his room. Neither comes otherwise.")
+                }
+                Section {
+                    NavigationLink("When you open the app") { UsageView() }
+                } footer: {
+                    Text("A record of when you open Fox Buddy and log habits, kept on this iPhone only, to see when the habit really happens.")
                 }
                 Section {
                     Button("Take the tour again") { onTour() }

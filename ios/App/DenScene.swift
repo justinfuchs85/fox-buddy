@@ -43,6 +43,7 @@ struct DenScene: View {
                     .accessibilityHint("Tap to play")
                     .accessibilityAddTraits(.isButton)
                 ForEach([Meter.energy, .spirit], id: \.self) { thing($0, k) }
+                if den.findShown { FindDrawing(find: den.find, k: k).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottom))) }
             }
             .preference(key: DenPoints.self, value: Dictionary(uniqueKeysWithValues: Self.spots.compactMap { m, s in
                 den.vitals[m] == nil ? nil : (m, CGPoint(x: origin.x + s.x * k, y: origin.y + (s.bottom - s.width * 0.4) * k))
@@ -86,6 +87,25 @@ struct DenScene: View {
         case (.focus, 2): return "Desk, tidy. Focus good."
         case (.focus, _): return "Desk, tidy with the lamp on. Focus full."
         }
+    }
+}
+
+/// Today's find, where it belongs: on the desk, on the floor in front of him, or in the window.
+struct FindDrawing: View {
+    var find: Find
+    var k: CGFloat
+    var body: some View {
+        let (x, bottom, w): (CGFloat, CGFloat, CGFloat) = {
+            switch find.spot {
+            case .desk: return (314, 152, 26)
+            case .floor: return (156, 288, 30)
+            case .window: return (322, 90, 56)
+            }
+        }()
+        Image("find-\(find.id)").resizable().scaledToFit()
+            .frame(width: w * k, height: w * k)
+            .position(x: x * k, y: (bottom - w / 2) * k)
+            .accessibilityLabel(find.line)
     }
 }
 

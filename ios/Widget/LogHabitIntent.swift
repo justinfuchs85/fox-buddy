@@ -23,6 +23,8 @@ struct LogHabitIntent: AppIntent {
             else if after > before { reaction = "react-one" }
         }
         if let reaction { WidgetReaction.set(reaction) }
+        UsageStore.shared().record(.init(at: Date(), kind: .widgetLog, detail: habitID))
+        DenNotifications.refresh(LedgerStore.shared().load())
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

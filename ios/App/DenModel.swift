@@ -20,6 +20,10 @@ final class DenModel: ObservableObject {
     @Published var celebrate: String? = nil
     /// His hello the first time you open the den each day; shown in place of his usual line for a bit.
     @Published var greeting: String? = nil
+    /// Today's find: drawn into the den a moment after his hello, and his line until you log something.
+    var find: Find { Find.of(today) }
+    @Published var findShown = true
+    @Published var findLine = true
     /// A streak milestone just reached (7, 30, 100, 365 days), for the banner.
     @Published var milestone: (habit: Habit, days: Int)? = nil
     /// Room pieces drawn in since you last looked (the morning after the good day that earned them).
@@ -78,7 +82,7 @@ final class DenModel: ObservableObject {
         scheduleHeadsUp()
     }
     /// The 8 a.m. "something new in his den" heads-up, if today will draw something in (and it's turned on).
-    func scheduleHeadsUp() { if !demo { PieceNotifications.update(ledger, today: today) } }
+    func scheduleHeadsUp() { if !demo { DenNotifications.refresh(ledger) } }
 
     /// This month's page, with the room as it stands (written-down good days only), for sharing.
     var pageNow: SketchPage {
@@ -119,8 +123,7 @@ final class DenModel: ObservableObject {
         ledger = store.load()
         recordProgress()
         recompute()
-        greetIfNew()
-        Task { await syncHealth() }
+        Task { await openedDen() }
     }
 
     func syncHealth() async {
@@ -150,7 +153,8 @@ final class DenModel: ObservableObject {
     /// Log one (or tick it off) on the selected day. True when that filled the habit up.
     @discardableResult
     func tap(_ habit: Habit) -> Bool {
-        greeting = nil
+        greeting = nil; findLine = false
+        if !demo { UsageStore.shared().record(.init(at: Date(), kind: .log, detail: habit.id)) }
         let day = selectedDay
         let before = ledger.completion(habit, on: day), streak = Streak.of(habit, in: ledger, today: today)
         change { $0.tapCycle(habit, on: day) }
@@ -171,19 +175,58 @@ final class DenModel: ObservableObject {
     var doneCount: Int { ledger.activeHabits.filter { completion($0) >= 1 }.count }
     var goodDays: Int { ledger.goodDayStreak(today: today) }
 
+    // MARK: when the app is open (for the usage log)
+
+    /// Where the next open came from: set by the widget link or a notification just before the app comes up.
+    var pendingSource: String?
+    private var openedAt: Date?
+
+    func sessionStarted() {
+        guard !demo, openedAt == nil else { return }
+        openedAt = Date()
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))           // the widget link or notification lands just after
+            let d = UserDefaults.standard
+            UsageStore.shared().record(.init(at: openedAt ?? Date(), kind: .open, detail: pendingSource ?? d.string(forKey: "pendingSource") ?? "icon"))
+            pendingSource = nil; d.removeObject(forKey: "pendingSource")
+        }
+    }
+    func sessionEnded() {
+        guard let t = openedAt else { return }
+        UsageStore.shared().record(.init(at: Date(), kind: .close, seconds: Date().timeIntervalSince(t)))
+        openedAt = nil
+    }
+
     // MARK: saying hello
 
     /// The first time the den is opened each day (after the welcome pages, and not mid-tour): he waves and
     /// says something for the time of day and how things stand.
+    /// When the den comes on screen: catch up with Apple Health first (so he knows how you slept), then the
+    /// morning news if it's the first time today, and mark today's find as seen for the widget.
+    func openedDen() async {
+        await syncHealth()
+        greetIfNew()
+        FindSeen.mark(today)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// The first time each day: he waves and says hello (with how you slept and how yesterday went), then
+    /// today's find draws itself in and becomes his line; any new part of his room is announced after.
     func greetIfNew(now: Date = Date()) {
         let d = UserDefaults.standard, key = today.key
         guard onboarded, tour == nil, d.string(forKey: "greetedDay") != key else { return }
+        findShown = false; findLine = false
         let lastOpen = d.string(forKey: "greetedDay").flatMap { Day(key: $0) }
         d.set(key, forKey: "greetedDay")
         greeting = Self.greeting(ledger: ledger, today: today, hour: Calendar.current.component(.hour, from: now),
                                  away: lastOpen.map { Calendar.current.dateComponents([.day], from: $0.date(), to: today.date()).day ?? 0 } ?? 0)
         play("hello")
-        Task { try? await Task.sleep(for: .seconds(30)); greeting = nil }
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            withAnimation(.easeOut(duration: 0.9)) { findShown = true }
+            try? await Task.sleep(for: .seconds(6.4))
+            withAnimation { greeting = nil; findLine = true }
+        }
     }
 
     /// What he says. Picks from a few per situation, by day, so it isn't the same line every morning.
@@ -200,7 +243,7 @@ final class DenModel: ObservableObject {
         switch hour {
         case 5..<11:
             let hi = pick(["Good morning.", "Morning.", "Morning. Coffee first, then habits."])
-            if slept >= 7 { return "\(hi) \(slept.formatted(.number.precision(.fractionLength(1)))) hours of sleep. He's impressed." }
+            if slept >= 7 { return "\(hi) \(slept.formatted(.number.precision(.fractionLength(1)))) hours of sleep\(yesterdayGood ? ", and yesterday counted" : ""). He's impressed." }
             if run >= 3 { return "\(hi) That's \(run) good days in a row. No pressure." }
             if yesterdayGood { return "\(hi) Yesterday counted." }
             return "\(hi) " + pick(["New day, clean slate.", "He saved you a spot.", "Whatever yesterday was, it's over."])

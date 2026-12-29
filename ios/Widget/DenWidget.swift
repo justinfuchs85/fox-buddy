@@ -14,6 +14,8 @@ struct DenEntry: TimelineEntry {
     let look: FoxLook
     /// Which still of him to show: his mood, a pose for the time of day, or a reaction to a habit just logged.
     let still: String
+    /// Today's find, if it hasn't been seen in the app yet (the widget hints at it).
+    var unseenFind: Find? = nil
 }
 
 struct DenProvider: TimelineProvider {
@@ -21,7 +23,9 @@ struct DenProvider: TimelineProvider {
         let l = LedgerStore.shared().load()
         let v = VitalsEngine.vitals(l, on: Day(date))
         let look = FoxLook.from(v, hour: Calendar.current.component(.hour, from: date))
-        return DenEntry(date: date, ledger: l, vitals: v, look: look, still: still ?? Self.pose(look.mood, at: date))
+        let day = Day(date)
+        return DenEntry(date: date, ledger: l, vitals: v, look: look, still: still ?? Self.pose(look.mood, at: date),
+                        unseenFind: FindSeen.seen(day) ? nil : Find.of(day))
     }
 
     /// So he isn't frozen in one pose all afternoon: when he's awake or idle, each half hour picks one of a
@@ -58,6 +62,7 @@ struct DenWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "den", provider: DenProvider()) { e in
             DenWidgetView(entry: e).containerBackground(for: .widget) { WidgetBackground() }
+                .widgetURL(URL(string: "foxbuddy://widget"))
         }
         .configurationDisplayName("Den")
         .description("Narmeset and his vitals. Tap to log a habit.")
@@ -91,7 +96,7 @@ struct DenWidgetView: View {
             VStack(alignment: .leading, spacing: 8) {
                 fox.frame(maxWidth: .infinity, maxHeight: .infinity)
                 horizon
-                meters
+                underHim
             }
         }
     }
@@ -102,7 +107,7 @@ struct DenWidgetView: View {
             VStack(alignment: .leading, spacing: 8) {
                 fox.frame(maxWidth: .infinity, maxHeight: .infinity)
                 horizon
-                meters
+                underHim
             }
             .frame(width: 112)
             VStack(alignment: .leading, spacing: 0) {
@@ -165,6 +170,19 @@ struct DenWidgetView: View {
                 .transition(.asymmetric(insertion: .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity), removal: .opacity))
         } else {
             Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(WColor.coral)
+        }
+    }
+
+    /// His vitals, or (until you've opened the app today) a hint that something's waiting in his den.
+    @ViewBuilder private var underHim: some View {
+        if let f = entry.unseenFind {
+            HStack(spacing: 5) {
+                Circle().fill(WColor.sage).frame(width: 6, height: 6)
+                Text(f.hint).font(WFont.semibold(10)).foregroundStyle(WColor.ink).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(height: 15, alignment: .leading)
+        } else {
+            meters
         }
     }
 

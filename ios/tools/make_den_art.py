@@ -265,6 +265,77 @@ def scarf(p):
     for y in (82, 86, 90): p.line((108, y), (116, y + 1), weight=0.6)
 
 
+# ---- Today's find: small things, drawn on a 60 x 60 plan, sitting on y 54 ----
+FW = 60
+
+
+def find_svg(p):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {FW} {FW}" width="{FW}" height="{FW}">'
+            f'<g fill="none" stroke="{CHALK}" stroke-linecap="round" stroke-linejoin="round">{"".join(p.out)}</g></svg>')
+
+
+def f_sock(p):
+    p.curve([(24, 10), (24, 36), (14, 44), (14, 52), (30, 54), (38, 44), (36, 10)]); p.line((24, 10), (36, 10))
+    p.line((24, 16), (36, 16), weight=0.7)
+def f_acorn(p):
+    p.curve([(18, 30), (20, 48), (30, 54), (40, 48), (42, 30)]); p.curve([(16, 30), (30, 20), (44, 30), (16, 30)])
+    p.line((30, 20), (32, 12)); p.hatch(18, 40, 24, 30, gap=5, slant=3)
+def f_airplane(p):
+    p.poly([(6, 44), (54, 26), (26, 54)]); p.line((54, 26), (24, 44)); p.line((24, 44), (26, 54))
+def f_note(p):
+    p.poly([(10, 54), (14, 26), (50, 28), (48, 54)])
+    for y in (34, 40, 46): p.line((18, y), (42, y + 1), weight=0.6)
+def f_tea(p):
+    p.poly([(16, 30), (40, 30), (37, 54), (19, 54)], closed=False); p.line((15, 30), (41, 30))
+    p.curve([(40, 36), (48, 38), (46, 46), (38, 48)]); p.curve([(24, 24), (22, 18), (26, 12)], weight=0.7); p.curve([(32, 24), (34, 17), (31, 10)], weight=0.7)
+def f_pinecone(p):
+    p.curve([(30, 12), (18, 26), (20, 44), (30, 54), (40, 44), (42, 26), (30, 12)])
+    for y in (24, 32, 40, 48): p.line((22, y), (38, y - 4), weight=0.6); p.line((22, y - 4), (38, y), weight=0.6)
+def f_letter(p):
+    p.poly([(8, 54), (8, 30), (52, 30), (52, 54)]); p.line((8, 30), (30, 44)); p.line((52, 30), (30, 44))
+def f_feather(p):
+    p.curve([(14, 54), (24, 38), (40, 16), (48, 10)]); p.curve([(48, 10), (50, 26), (36, 42), (20, 48)])
+    for k in range(4): p.line((26 + k * 5, 42 - k * 7), (34 + k * 5, 40 - k * 7), weight=0.5)
+def f_duck(p):
+    p.curve([(12, 42), (14, 54), (40, 54), (48, 42), (40, 38), (34, 38)]); p.ellipse(30, 30, 9, 8); p.poly([(38, 30), (46, 31), (38, 33)])
+    p.line((12, 42), (20, 40))
+def f_mitten(p):
+    p.curve([(20, 54), (16, 30), (24, 14), (36, 14), (40, 30), (40, 54)]); p.curve([(16, 34), (8, 30), (10, 22), (18, 26)]); p.line((20, 48), (40, 48))
+def f_postcard(p):
+    p.poly([(6, 52), (10, 26), (54, 30), (52, 56)]); p.line((32, 30), (31, 54), weight=0.6)
+    p.poly([(42, 32), (50, 33), (49, 40), (41, 39)], weight=0.6); p.curve([(12, 44), (18, 36), (24, 42)], weight=0.6)
+def f_marble(p):
+    p.ellipse(30, 44, 10, 10); p.curve([(24, 40), (30, 44), (34, 50)], weight=0.6)
+def f_dandelion(p):
+    p.curve([(30, 54), (28, 40), (30, 26)])
+    for k in range(10):
+        a = k * 2 * math.pi / 10; p.line((30, 20), (30 + 10 * math.cos(a), 20 + 10 * math.sin(a)), weight=0.5)
+def f_crumple(p):
+    p.curve([(16, 44), (14, 34), (22, 28), (32, 26), (42, 32), (44, 44), (36, 52), (22, 52), (16, 44)])
+    p.line((22, 34), (30, 42), weight=0.6); p.line((34, 32), (28, 46), weight=0.6)
+def f_key(p):
+    p.ellipse(16, 44, 7, 7); p.line((23, 44), (54, 44)); p.line((46, 44), (46, 50)); p.line((52, 44), (52, 49))
+def f_crane(p):
+    p.poly([(8, 46), (30, 38), (52, 46), (30, 54)]); p.poly([(30, 38), (22, 14), (34, 40)], closed=False)
+    p.line((52, 46), (56, 30)); p.line((56, 30), (60, 32))
+def f_candle(p):
+    p.poly([(24, 54), (24, 26), (36, 26), (36, 54)], closed=False); p.ellipse(30, 26, 6, 2)
+    p.curve([(30, 24), (27, 18), (30, 10), (33, 18), (30, 24)], weight=0.8); p.ellipse(30, 55, 12, 2)
+def f_ball(p):
+    p.ellipse(30, 44, 10, 10); p.curve([(21, 38), (30, 44), (21, 50)], weight=0.6); p.curve([(39, 38), (30, 44), (39, 50)], weight=0.6)
+def f_rain(p):
+    for x, y in [(10, 10), (24, 18), (40, 8), (50, 24), (16, 34), (34, 32), (46, 44), (22, 50)]: p.line((x, y), (x - 3, y + 8), weight=0.7)
+def f_moon(p):
+    p.curve([(36, 10), (20, 16), (18, 36), (36, 46), (26, 34), (26, 20), (36, 10)])
+    for x, y in [(12, 12), (48, 22), (44, 48)]: p.line((x - 2, y), (x + 2, y), weight=0.6); p.line((x, y - 2), (x, y + 2), weight=0.6)
+def f_snow(p):
+    for x, y in [(10, 10), (26, 6), (44, 14), (16, 28), (36, 26), (52, 36), (8, 46), (28, 44), (46, 52)]:
+        p.line((x - 2, y), (x + 2, y), weight=0.6); p.line((x, y - 2), (x, y + 2), weight=0.6)
+
+
+FINDS = {n[2:]: f for n, f in list(globals().items()) if n.startswith("f_") and callable(f)}
+
+
 ROOM = {"floorboards": floorboards, "frame": frame, "rug": rug, "curtains": curtains, "shelf": shelf, "lamp": lamp,
         "sillPlant": sill_plant, "tree": tree, "picture": picture, "scarf": scarf}
 
@@ -293,7 +364,19 @@ def main():
             "info": {"author": "xcode", "version": 1},
             "properties": {"preserves-vector-representation": True}}, indent=2))
         layers.append(body)
+    finds = []
+    for i, (name, draw) in enumerate(sorted(FINDS.items())):
+        p = Pencil(700 + i); draw(p); body = find_svg(p)
+        d = ASSETS / f"find-{name}.imageset"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"find-{name}.svg").write_text(body)
+        (d / "Contents.json").write_text(json.dumps({
+            "images": [{"filename": f"find-{name}.svg", "idiom": "universal"}],
+            "info": {"author": "xcode", "version": 1},
+            "properties": {"preserves-vector-representation": True}}, indent=2))
+        finds.append(f'<figure style="margin:0"><div style="width:90px">{body}</div><figcaption>{name}</figcaption></figure>')
     if "--preview" in sys.argv:
+        pathlib.Path("/tmp/finds.html").write_text('<body style="background:#0A2939;color:#F4EDE2;font:12px system-ui;display:grid;grid-template-columns:repeat(7,96px);gap:10px;padding:16px">' + "".join(finds))
         pathlib.Path("/tmp/room-layers.html").write_text(
             '<body style="margin:0;background:#0A2939"><div style="position:relative;width:393px;height:290px">'
             + "".join(f'<div style="position:absolute;inset:0">{b}</div>' for b in layers) + "</div>")

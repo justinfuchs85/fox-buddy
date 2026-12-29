@@ -55,13 +55,13 @@ struct DenView: View {
                                 .frame(height: denFull - shrink)
                                 .frame(maxWidth: .infinity)
                                 .padding(.horizontal, -20).padding(.top, 8)
-                            Text(den.greeting ?? den.look.line)
+                            Text(den.greeting ?? (den.findLine ? den.find.line : den.look.line))
                                 .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
-                                .contentTransition(.opacity).animation(.easeInOut(duration: 0.3), value: den.greeting ?? den.look.line)
+                                .contentTransition(.opacity).animation(.easeInOut(duration: 0.3), value: den.greeting ?? (den.findLine ? den.find.line : den.look.line))
                                 .lineLimit(2)
                                 .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
                                 .padding(.top, 2).padding(.bottom, 14)
-                                .accessibilityLabel("Narmeset: \(den.greeting ?? den.look.line)")
+                                .accessibilityLabel("Narmeset: \(den.greeting ?? (den.findLine ? den.find.line : den.look.line))")
                         }
                         .padding(.horizontal, 20)
                         .background(alignment: .bottom) {
@@ -97,7 +97,7 @@ struct DenView: View {
                         if !den.toured, den.tour == nil {
                             Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation(.easeIn) { den.startTour() } }
                         } else {
-                            Task { try? await Task.sleep(for: .milliseconds(600)); den.greetIfNew() }
+                            Task { try? await Task.sleep(for: .milliseconds(600)); await den.openedDen() }
                         }
                     }
                 }

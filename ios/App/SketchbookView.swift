@@ -8,6 +8,7 @@ struct SketchbookView: View {
     var body: some View {
         let pages = den.ledger.sketchbook(today: den.today)
         let oldestFirst = pages.reversed().map(\.month)
+        let openDays = Set(UsageStore.shared().load().opens.map { Day($0.at).key })
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("A page a month: the den as it was, and what went into it. The room only ever fills in; a bad week can't take any of it back.")
@@ -18,7 +19,8 @@ struct SketchbookView: View {
                     let previous = i + 1 < pages.count ? pages[i + 1] : nil
                     SketchPageView(page: page, figure: (oldestFirst.firstIndex(of: page.month) ?? 0) + 1,
                                    current: page.month == den.today.monthKey,
-                                   newPieces: Array(page.built.dropFirst(previous?.built.count ?? 0)))
+                                   newPieces: Array(page.built.dropFirst(previous?.built.count ?? 0)),
+                                   finds: openDays.filter { $0.hasPrefix(page.month) }.sorted().compactMap { Day(key: $0) }.map { Find.of($0).name })
                         .padding(.bottom, 40)
                 }
             }
@@ -35,6 +37,8 @@ struct SketchPageView: View {
     var figure: Int
     var current: Bool
     var newPieces: [RoomPiece]
+    /// What he found on the days you looked.
+    var finds: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -51,6 +55,10 @@ struct SketchPageView: View {
             if !newPieces.isEmpty {
                 Text("Drawn in: \(newPieces.map { $0.name.lowercased() }.joined(separator: ", ")).")
                     .font(.fgBodySmall).foregroundStyle(Color.fgSageText)
+            }
+            if !finds.isEmpty {
+                Text("Found: \(Array(NSOrderedSet(array: finds)).compactMap { $0 as? String }.joined(separator: ", ")).")
+                    .font(.fgBodySmall).foregroundStyle(Color.fgMuted).fixedSize(horizontal: false, vertical: true)
             }
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading),
                                 GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 16) {
@@ -102,7 +110,7 @@ struct PieceBanner: View {
     @EnvironmentObject var den: DenModel
     var pieces: [RoomPiece]
     var dismiss: () -> Void
-    @State private var notify = PieceNotifications.on
+    @State private var notify = DenNotifications.piece
     var body: some View {
         let p = pieces.last ?? .floorboards
         let page = den.pageNow
@@ -117,7 +125,7 @@ struct PieceBanner: View {
                             message: "\(p.name) in Narmeset's den, after \(den.goodDaysKept) good days.")
                     .padding(.top, 4)
                 if !notify {
-                    Button("Tell me next time") { Task { notify = await PieceNotifications.turnOn(); den.scheduleHeadsUp() } }
+                    Button("Tell me next time") { Task { let ok = await DenNotifications.ask(); DenNotifications.piece = ok; notify = ok; den.scheduleHeadsUp() } }
                         .buttonStyle(DraftedButtonStyle(kind: .link))
                 }
             }

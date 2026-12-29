@@ -42,6 +42,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # Manrope (SIL Open Font License, App/Fonts/OFL.txt), the Foxglove design system's typeface
         UIAppFonts: [Manrope_500Medium.ttf, Manrope_600SemiBold.ttf, Manrope_700Bold.ttf, Manrope_800ExtraBold.ttf]
+        # foxbuddy://widget: how the app knows it was opened from the widget (for the usage log)
+        CFBundleURLTypes: [{ CFBundleURLName: com.foxbuddy.den, CFBundleURLSchemes: [foxbuddy] }]
         NSHealthShareUsageDescription: "Fox Buddy reads your steps, exercise minutes and sleep so those habits count by themselves. It only reads, and your health data never leaves this iPhone."
         NSHealthUpdateUsageDescription: "Fox Buddy doesn't write to Apple Health."
     entitlements:

@@ -1,5 +1,4 @@
 import SwiftUI
-import UserNotifications
 import FoxBuddyKit
 
 // Bringing it home: like a kid with a certificate from school, each new thing in his den (and each streak
@@ -83,38 +82,5 @@ struct TellSomeone: View {
             }
             .buttonStyle(DraftedButtonStyle(kind: .link))
         }
-    }
-}
-
-// MARK: a heads-up the morning something new appears
-
-enum PieceNotifications {
-    static let id = "den.newPiece"
-    static var on: Bool {
-        get { UserDefaults.standard.bool(forKey: "pieceNotifications") }
-        set { UserDefaults.standard.set(newValue, forKey: "pieceNotifications") }
-    }
-
-    /// Asks iOS (once) and turns the heads-up on if allowed.
-    static func turnOn() async -> Bool {
-        let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-        on = ok
-        return ok
-    }
-
-    /// If today, once it's over, would draw in a new piece, tell them at 8 tomorrow morning. Called whenever
-    /// today changes; takes the heads-up back if today drops below a good day again.
-    static func update(_ ledger: Ledger, today: Day) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        guard on, !ledger.isRestDay(today), (ledger.dayCompletion(on: today) ?? 0) >= 0.5,
-              let next = RoomPiece.next(after: ledger.goodDays.count), next.goodDays == ledger.goodDays.count + 1 else { return }
-        let c = UNMutableNotificationContent()
-        c.title = "Something new in his den"
-        c.body = "Yesterday counted. Come see what got drawn in."
-        c.sound = .default
-        var when = Calendar.current.dateComponents([.year, .month, .day], from: today.adding(1).date())
-        when.hour = 8
-        center.add(UNNotificationRequest(identifier: id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
     }
 }
