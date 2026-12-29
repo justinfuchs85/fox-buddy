@@ -80,6 +80,12 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   on the Mac; turning it off in the iPhone app deletes it from the relay too. What's shared: today's habits
   by name, done or not, and how many for tapped ones; whether today's good or one away; how far the next
   part of the room is; today's find. No Apple Health numbers, no past days, no usage record.
+- Take a minute (under the habits in the den): three tiny offline games for a breather instead of a scroll.
+  Breathe with him: a ring grows for 4 seconds, holds for 2, shrinks for 6, five times (one minute), with a
+  light tap at each change. Catch the leaves: tap leaves as they drift down for 60 seconds; missing one
+  costs nothing. Stack the books: tap to drop each book onto the stack; whatever hangs over falls off, and
+  it ends when one misses. No ads, levels or unlocks; it remembers your best. Each game played goes in the
+  usage record.
 - Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
   add your own tap habits (for any of the four vitals).
 - Widgets (press and hold the Home Screen › Edit › Add Widget › Fox Buddy): the small one is him and his

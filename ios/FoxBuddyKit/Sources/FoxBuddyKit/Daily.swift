@@ -90,6 +90,7 @@ public struct UsageLog: Codable, Equatable, Sendable {
             case close       // it went to the background; `seconds` is how long it was open
             case log         // a habit was logged in the app
             case widgetLog   // ... or from the widget
+            case game        // one of the "Take a minute" games; `detail` is which, `seconds` how long
         }
         public var at: Date
         public var kind: Kind

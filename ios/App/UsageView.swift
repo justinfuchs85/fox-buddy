@@ -67,6 +67,7 @@ struct UsageView: View {
                     stat("\(log.events.filter { $0.kind == .log }.count)", "in the app")
                     stat("\(log.events.filter { $0.kind == .widgetLog }.count)", "from the widget")
                     stat(log.medianSession.map { Self.duration($0) } ?? "–", "a typical visit")
+                    stat("\(log.events.filter { $0.kind == .game }.count)", "games played")
                 }
                 .padding(.top, 16)
 

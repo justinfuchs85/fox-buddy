@@ -7,6 +7,7 @@ struct DenView: View {
     @EnvironmentObject var den: DenModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing = false
+    @State private var game: MinuteGame?
     @State private var path: [String] = []
     @State private var points: [Meter: CGPoint] = [:]
     @State private var spark: Spark?
@@ -39,6 +40,7 @@ struct DenView: View {
                                 progress.padding(.top, 24)
                                 VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
                                 habits.padding(.top, 40).id("habits")
+                                TakeAMinute { picked += 1; game = $0 }.padding(.top, 40)
                             }
                             .padding(.horizontal, 20).padding(.bottom, 48)
                         }
@@ -122,6 +124,7 @@ struct DenView: View {
                 if id == "sketchbook" { SketchbookView() } else { HabitDetailView(habitID: id) }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .fullScreenCover(item: $game) { g in GameScreen(game: g) { game = nil } }
             .sheet(isPresented: $editing) {
                 HabitsView(onTour: {
                     editing = false
