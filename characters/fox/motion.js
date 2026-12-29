@@ -26,6 +26,9 @@
       earL: [150, 0.3], earR: [135, 0.3], perk: [170, 0.38],
       hx: [120, 0.55], hy: [110, 0.5], tilt: [75, 0.5],
       lookX: [900, 0.85], lookY: [900, 0.85],
+      // his body: eased into and out of every move (no starting or stopping at full speed), still bouncy
+      x: [120, 0.8], y: [170, 0.62], squash: [220, 0.5], lean: [95, 0.72],
+      pawLx: [140, 0.75], pawLy: [140, 0.75], pawRx: [140, 0.75], pawRy: [140, 0.75],
     };
     const sp = {};                                   // name -> { x, v }
     function follow(name, target, dt, stiff = 1) {
@@ -41,7 +44,7 @@
     let mood = 'awake', clip = null, clipStart = 0, clipFrames = [];
     let loopIds = expand(L.LOOPS.awake), loopStart = 0;
     let from = null, fromAt = 0, last = null, lastT = null;
-    const XF = 0.22;                                         // seconds to blend from one source into the next
+    const XF = 0.45;                                         // seconds to blend from one source into the next
     let y0 = null, vy = 0, lean0 = null, vlean = 0;
     let started = null;
 
@@ -60,6 +63,10 @@
     }
     function startClip(frames, now) { clip = true; clipFrames = frames; clipStart = now; handOff(now); }
     function play(name, now) {
+      // a gag comes in a version for each mood (tap_zoomies_idle, tap_zoomies_awake...): play the one for the
+      // mood he's in, so it starts and ends where he already is instead of snapping back afterwards
+      const base = name.replace(/_(idle|working|alert|done|waiting|longhaul|night|meeting|awake|letter|flag|boombox|hop|printdone|printfail)$/, '');
+      if (base !== name && L.CLIPS[`${base}_${mood}`]) name = `${base}_${mood}`;
       const s = expand((L.CLIPS[name] || {}).seq);
       if (!s.length) return false;
       startClip(s, now);
@@ -151,15 +158,22 @@
       else from = null;
       last = src;
 
-      // the body drives; its bounces and sways kick the loose parts
-      const y = src.y || 0, lean = src.lean || 0;
+      // the body leads, eased; its bounces and sways kick the loose parts, which follow a beat behind
+      const stiff = clip ? 1.6 : 1;            // gags keep their snap, but ease in and settle
+      const x = follow('x', src.x || 0, dt, stiff), y = follow('y', src.y || 0, dt, stiff);
+      const lean = follow('lean', src.lean || 0, dt, stiff), squash = follow('squash', src.squash || 0, dt, stiff);
       if (y0 === null) { y0 = y; lean0 = lean; }
       const vy2 = (y - y0) / dt, ay = Math.max(-5000, Math.min(5000, (vy2 - vy) / dt));
       const vl = (lean - lean0) / dt;
       y0 = y; vy = vy2; lean0 = lean; vlean = vl;
-      const stiff = clip ? 1.8 : 1;            // gags keep their snap, but still settle
+      const paw = (arm, kx, ky) => {
+        if (!arm) { delete sp[kx]; delete sp[ky]; return null; }   // tucked away: the blend already eases that
+        return [follow(kx, arm[0], dt, stiff), follow(ky, arm[1], dt, stiff)];
+      };
       const look = src.look || [0, 0];
       const pose = Object.assign({}, src, {
+        x, y, lean, squash,
+        armL: paw(src.armL, 'pawLx', 'pawLy'), armR: paw(src.armR, 'pawRx', 'pawRy'),
         tail: follow('tail', (src.tail || 0) + ay * 0.00028 - vlean * 0.25, dt, stiff),
         curl: follow('curl', (src.curl || 0) - ay * 0.00012, dt, stiff),
         tailK: follow('tailK', src.tailK ?? 1, dt, stiff),
