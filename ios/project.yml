@@ -30,6 +30,7 @@ targets:
       - { path: ../characters/fox/fox.js, buildPhase: resources }
       - { path: ../characters/fox/rig.js, buildPhase: resources }
       - { path: ../characters/fox/character.js, buildPhase: resources }
+      - { path: ../characters/fox/motion.js, buildPhase: resources }
       - { path: ../tools/foxbuddy/web/start.js, buildPhase: resources }
     dependencies:
       - package: FoxBuddyKit

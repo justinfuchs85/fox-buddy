@@ -1,11 +1,12 @@
 <!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<!-- The habit den's fox: the same drawings as the desktop fox (characters/fox), animated at 24 frames a second
-     on a transparent canvas. The app calls setMood('awake'), play('tap_disco'), snapshot(mood) and snapClip(clip, frac). -->
+<!-- The habit den's fox: the same drawings as the desktop fox (characters/fox), on a transparent canvas, moved by
+     motion.js at the screen's rate (springy tail and ears, idles that don't repeat). With Reduce Motion he holds still.
+     The app calls setMood('awake'), play('tap_disco'), snapshot(mood) and snapClip(clip, frac). -->
 <style>html, body { margin: 0; background: transparent; overflow: hidden; } #desk { display: block; width: 100vw; height: 100vh; }</style>
 <body><canvas id="desk"></canvas>
 <script src="start.js"></script>
-<script src="fox.js"></script><script src="rig.js"></script><script src="character.js"></script>
+<script src="fox.js"></script><script src="rig.js"></script><script src="character.js"></script><script src="motion.js"></script>
 <script>
 (() => {
   const L = window.__character, c = document.getElementById('desk'), raf = window.__realRAF || (f => setTimeout(f, 41));
@@ -19,7 +20,7 @@
   }
   // render() assumes a 240 x 240 canvas with a black backdrop (as the desktop fox does): scale every transform
   // it sets, skip the backdrop it paints first, and soften the floor shadow it draws next.
-  function draw(m, id, t) {
+  function draw(m, id, t, pose, secs) {
     const raw = c.getContext('2d'), k = c.width / 240;
     let skipped = false, fills = 0;
     const ctx = new Proxy(raw, {
@@ -34,21 +35,23 @@
     });
     raw.setTransform(1, 0, 0, 1, 0, 0); raw.clearRect(0, 0, c.width, c.height);
     L.setTint('#ff7657'); L.setLine('glow');
-    L.render(ctx, m, id, t, { dim: false, time: t / 24 });
+    L.render(ctx, m, id, t, { dim: false, time: secs ?? t / 24, pose });
   }
+  // Each frame: motion.js works out his pose for this moment; capped at 60 a second to spare the battery.
+  const M = window.__motion ? window.__motion(L) : null;
   function frame(now) {
-    if (now - last >= 1000 / 24) {
-      last = now; tick++;
-      if (clip) {
-        const i = tick - clipAt;
-        if (i < clip.length) draw(L.fxFor(clip[i]), clip[i], i); else clip = null;
-      }
-      if (!clip && loop.length) draw(mood, loop[(reduce.matches ? 0 : tick) % loop.length], tick);
+    if (reduce.matches || !M) {
+      // still: his mood's first drawing, at the old rate (nothing moves but the line)
+      if (now - last >= 1000 / 24) { last = now; tick++; draw(mood, loop[0], tick); }
+    } else if (now - last >= 1000 / 61) {
+      last = now;
+      const f = M.frame(now / 1000);
+      draw(f.pose.fx || 'none', null, f.tick, f.pose, now / 1000);
     }
     raf(frame);
   }
-  window.setMood = m => { if (L.LOOPS[m] && m !== mood) { mood = m; loop = expand(L.LOOPS[m]); } };
-  window.play = n => { const s = expand((L.CLIPS[n] || {}).seq); if (s.length && !reduce.matches) { clip = s; clipAt = tick; } };
+  window.setMood = m => { if (L.LOOPS[m] && m !== mood) { mood = m; loop = expand(L.LOOPS[m]); if (M) M.setMood(m, performance.now() / 1000); } };
+  window.play = n => { if (reduce.matches) return; if (M) { M.play(n, performance.now() / 1000); return; } const s = expand((L.CLIPS[n] || {}).seq); if (s.length) { clip = s; clipAt = tick; } };
   // A still of a mood as a PNG data URL, for the widget (the app saves it in the app group).
   window.snapshot = (m, px) => {
     const keep = [c.width, c.height]; c.width = c.height = px || 360;

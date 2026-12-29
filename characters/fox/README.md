@@ -8,6 +8,7 @@ repository's MIT license (see `LICENSE`).
 | `fox.js` | Drawing primitives: the gently drifting hand-drawn line (each point sways on its own slow loop) and the off-register fills |
 | `rig.js` | The puppet: body, head, ears, tail (a generated, smoothly curved spine), paws and face, all poseable |
 | `character.js` | His moods, transitions, fidgets, events and gags, as poses over time, plus his props and marks |
+| `motion.js` | For screens where he's watched up close (the iPhone den): blends between his drawings at the screen's rate, puts his tail, ears, head and eyes on springs of their own (so they lag, overshoot and settle), and makes up his awake, dozing and night idles as he goes instead of looping them |
 
 ## What he does
 

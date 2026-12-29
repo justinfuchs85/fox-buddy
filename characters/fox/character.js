@@ -824,7 +824,7 @@
   }
 
   function render(c, m, id, tick, opts = {}) {
-    let P = D[id] || D[LOOPS.idle[0][0]];
+    let P = opts.pose || D[id] || D[LOOPS.idle[0][0]];      // (opts.pose: a pose worked out elsewhere, e.g. motion.js)
     if (opts.gaze) P = gazeAt(P, opts.gaze);
     const seed = 11;                                       // the same for every drawing, so nothing jumps between them
     F.now = opts.still ? 0 : (opts.time ?? performance.now() / 1000);
@@ -852,6 +852,7 @@
     ACT_TICKS,
     // silent: his gags ask the bridge for no sounds
     name: 'fox', GAGS, silent: true, render, fxFor, D, LOOPS, TRANS, CLIPS, MOMENTS, meta, SWAPS, ACTS: Object.keys(ACTS),
+    blend, NUM,                      // for motion.js: in-betweens and the numbers it can spring
     setTint: v => { F.tint = v; }, setLine: v => { F.line = v; }, setProp: () => {},
   };
 })();

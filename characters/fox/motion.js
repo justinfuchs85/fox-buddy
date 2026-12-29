@@ -1,0 +1,185 @@
+// The fox in motion: what makes him look alive between and during his drawings, for screens where he's
+// watched up close (the iPhone den). Three things on top of character.js:
+//
+//   1. Smooth time. His drawings are one pose per 1/24 s; this blends between neighbouring poses, so he moves
+//      at the screen's own rate instead of stepping.
+//   2. Overlap and follow-through. His tail, ears, head and eyes each chase their pose on a spring of their own
+//      (the tail loosest, the eyes quickest), and his body's bounces kick them, so when he hops his ears and
+//      tail lag and settle instead of moving in lockstep with him.
+//   3. Idles that don't repeat. Awake, dozing and asleep at night aren't loops here: breathing, glances, blinks,
+//      ear flicks, tail sway and weight shifts each run on their own clock and their own dice, and while dozing
+//      he fidgets now and then.
+//
+// window.__motion(L) -> { setMood(m), play(name) -> bool, busy(), frame(seconds) -> { pose, tick } }
+// L is window.__character. Nothing here draws: render(ctx, m, id, tick, { pose }) does.
+(() => {
+  window.__motion = L => {
+    const ease = u => u * u * (3 - 2 * u);
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const between = (a, b) => a + Math.random() * (b - a);
+    const expand = seq => { const out = []; for (const [id, n] of seq || []) for (let k = 0; k < n; k++) if (L.D[id]) out.push(id); return out; };
+    const first = m => L.D[(L.LOOPS[m] || L.LOOPS.awake)[0][0]];
+
+    // ---------- springs: [stiffness, damping ratio] (lower ratio = more overshoot) ----------
+    const SPRING = {
+      tail: [42, 0.38], curl: [34, 0.45], tailK: [70, 0.6],
+      earL: [150, 0.3], earR: [135, 0.3], perk: [170, 0.38],
+      hx: [120, 0.55], hy: [110, 0.5], tilt: [75, 0.5],
+      lookX: [900, 0.85], lookY: [900, 0.85],
+    };
+    const sp = {};                                   // name -> { x, v }
+    function follow(name, target, dt, stiff = 1) {
+      const [k0, z] = SPRING[name], k = k0 * stiff, s = sp[name] || (sp[name] = { x: target, v: 0 });
+      const c = 2 * z * Math.sqrt(k);
+      s.v += (k * (target - s.x) - c * s.v) * dt;   // semi-implicit Euler: stable at screen rates
+      s.x += s.v * dt;
+      return s.x;
+    }
+
+    // ---------- what he's doing ----------
+    const IDLE = new Set(['awake', 'idle', 'night']);      // these are made up as they go, not looped
+    let mood = 'awake', clip = null, clipStart = 0, clipFrames = [];
+    let loopIds = expand(L.LOOPS.awake), loopStart = 0;
+    let from = null, fromAt = 0, last = null, lastT = null;
+    const XF = 0.22;                                         // seconds to blend from one source into the next
+    let y0 = null, vy = 0, lean0 = null, vlean = 0;
+    let started = null;
+
+    // the idle's own clocks
+    const I = { blinkAt: 2, blinkEnd: 0, blink2: false, glanceAt: 1.5, gaze: [0, 0], twitchAt: 5, twitch: null, fidgetAt: 25, slowBlink: false };
+
+    function handOff(now) { if (last) { from = last; fromAt = now; } }
+
+    function setMood(m, now) {
+      if (!L.LOOPS[m] || m === mood) return;
+      const t = L.TRANS[`${mood}>${m}`];
+      mood = m;
+      loopIds = expand(L.LOOPS[m]); loopStart = now ?? 0;
+      if (t && !clip) startClip(expand(t), now);              // the drawn move between the two, then the mood
+      else handOff(now);
+    }
+    function startClip(frames, now) { clip = true; clipFrames = frames; clipStart = now; handOff(now); }
+    function play(name, now) {
+      const s = expand((L.CLIPS[name] || {}).seq);
+      if (!s.length) return false;
+      startClip(s, now);
+      return true;
+    }
+
+    // One pose from a run of drawings at a moment in seconds, blending the two either side of it.
+    function along(ids, t, wrap) {
+      const u = t * 24, n = ids.length;
+      if (!wrap && u >= n - 1) return { pose: L.D[ids[n - 1]], tick: n - 1, end: u >= n };
+      const i = Math.floor(u), f = u - i, a = ids[i % n], b = ids[(i + 1) % n];
+      return { pose: L.blend(L.D[a], L.D[b], f), tick: i, end: false };
+    }
+
+    // ---------- idles ----------
+    function idle(m, t) {
+      // breathing: a slow in and out (slower asleep), the head lagging the chest a little
+      const period = m === 'awake' ? 3.7 : m === 'idle' ? 4.8 : 5.6;
+      const br = Math.sin(t * 2 * Math.PI / period), brh = Math.sin(t * 2 * Math.PI / period - 0.7);
+      const p = Object.assign({}, first(m));
+      if (m === 'awake') {
+        // glances: the eyes jump to somewhere new every few seconds (often back to the middle), the head follows
+        if (t >= I.glanceAt) {
+          I.gaze = Math.random() < 0.35 ? [0, 0] : [Math.round(between(-3.5, 3.5)), Math.round(between(-1.5, 2))];
+          I.glanceAt = t + between(1.6, 5.2);
+        }
+        // blinks: every couple of seconds, sometimes twice, now and then a slow contented one
+        if (t >= I.blinkAt) {
+          I.slowBlink = Math.random() < 0.12;
+          I.blinkEnd = t + (I.slowBlink ? 0.38 : 0.12);
+          I.blink2 = !I.slowBlink && Math.random() < 0.18;
+          I.blinkAt = t + (I.blink2 ? 0.28 : between(2.2, 6.5));
+        }
+        const blinking = t < I.blinkEnd;
+        Object.assign(p, {
+          eyes: blinking ? (I.slowBlink ? 'happy' : 'closed') : 'look', look: I.gaze,
+          tilt: I.gaze[0] * 0.022 + Math.sin(t * 0.7) * 0.025,
+          hx: I.gaze[0] * 0.6, hy: brh * 0.8,
+          squash: br * 0.014,
+          lean: Math.sin(t * 0.23) * 0.022 + Math.sin(t * 0.61 + 1) * 0.01,     // weight shifting foot to foot
+          earL: (I.gaze[0] < -1 ? -0.1 : 0.02), earR: (I.gaze[0] > 1 ? -0.1 : 0.02),
+          tail: 0.1 * Math.sin(t * 2 * Math.PI / 4.3) + 0.05 * Math.sin(t * 2 * Math.PI / 1.9 + 1),
+          curl: 0.07 * Math.sin(t * 2 * Math.PI / 6.1),
+          mouth: I.slowBlink && blinking ? 'smile' : 'w',
+        });
+      } else {
+        Object.assign(p, {
+          squash: (p.squash || 0) + br * (m === 'idle' ? 0.022 : 0.016),
+          hy: (p.hy || 0) + brh * (m === 'idle' ? 1.6 : 1.1),
+          tail: (p.tail || 0) + 0.04 * Math.sin(t * 2 * Math.PI / 7.3),
+        });
+      }
+      // ear flicks: one ear, a quick turn and back, whatever he's doing
+      if (t >= I.twitchAt) {
+        I.twitch = { ear: Math.random() < 0.5 ? 'earL' : 'earR', until: t + 0.11, by: m === 'awake' ? -0.32 : 0.35 };
+        I.twitchAt = t + (m === 'awake' ? between(4, 11) : between(6, 16));
+      }
+      if (I.twitch && t < I.twitch.until) p[I.twitch.ear] = (p[I.twitch.ear] || 0) + I.twitch.by;
+      return p;
+    }
+
+    // ---------- each frame ----------
+    function frame(now) {
+      if (started === null) { started = now; loopStart = now; }
+      const dt = Math.min(1 / 30, Math.max(1 / 240, lastT === null ? 1 / 60 : now - lastT));
+      lastT = now;
+      const t = now - started;
+      let src, tick;
+      if (clip) {
+        const a = along(clipFrames, now - clipStart, false);
+        if (a.end) { clip = null; handOff(now); }
+        else { src = a.pose; tick = a.tick; }
+      }
+      if (!src) {
+        if (IDLE.has(mood)) {
+          src = idle(mood, t); tick = Math.floor(t * 24);
+          // dozing: a fidget now and then (a toss, an ear twitch, a bubble)
+          if (mood === 'idle' && t >= I.fidgetAt) {
+            I.fidgetAt = t + between(18, 45);
+            play(pick(['fidget_twitch', 'fidget_toss', 'fidget_bubble']), now);
+          }
+        } else {
+          const a = along(loopIds, now - loopStart, true);
+          src = a.pose; tick = a.tick;
+        }
+      }
+      // blend from whatever he was just doing, so a new source never jumps
+      if (from && now - fromAt < XF) src = L.blend(from, src, ease((now - fromAt) / XF));
+      else from = null;
+      last = src;
+
+      // the body drives; its bounces and sways kick the loose parts
+      const y = src.y || 0, lean = src.lean || 0;
+      if (y0 === null) { y0 = y; lean0 = lean; }
+      const vy2 = (y - y0) / dt, ay = Math.max(-5000, Math.min(5000, (vy2 - vy) / dt));
+      const vl = (lean - lean0) / dt;
+      y0 = y; vy = vy2; lean0 = lean; vlean = vl;
+      const stiff = clip ? 1.8 : 1;            // gags keep their snap, but still settle
+      const look = src.look || [0, 0];
+      const pose = Object.assign({}, src, {
+        tail: follow('tail', (src.tail || 0) + ay * 0.00028 - vlean * 0.25, dt, stiff),
+        curl: follow('curl', (src.curl || 0) - ay * 0.00012, dt, stiff),
+        tailK: follow('tailK', src.tailK ?? 1, dt, stiff),
+        earL: follow('earL', (src.earL || 0) - ay * 0.00022, dt, stiff),
+        earR: follow('earR', (src.earR || 0) - ay * 0.0002, dt, stiff),
+        perk: follow('perk', src.perk ?? 1, dt, stiff),
+        hx: follow('hx', (src.hx || 0) - vlean * 2, dt, stiff),
+        hy: follow('hy', (src.hy || 0) + ay * 0.0022, dt, stiff),
+        tilt: follow('tilt', (src.tilt || 0) - vlean * 0.12, dt, stiff),
+        look: [follow('lookX', look[0], dt), follow('lookY', look[1], dt)],
+      });
+      return { pose, tick: tick || 0 };
+    }
+
+    return {
+      setMood: (m, now) => setMood(m, now),
+      play: (n, now) => play(n, now),
+      busy: () => !!clip,
+      mood: () => mood,
+      frame,
+    };
+  };
+})();
