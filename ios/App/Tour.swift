@@ -20,7 +20,7 @@ enum TourStop: Int, CaseIterable, Hashable {
     var body: String {
         switch self {
         case .den:
-            return "Each thing stands for one of his vitals: the bowl is Energy, the bed Rest, the plant Spirit, the desk Focus. They fill up, plump up, bloom or tidy up as you keep your habits. Tap him and he'll do something."
+            return "Each thing stands for one of his vitals: the bowl is Energy, the bed Rest, the plant Spirit, the desk Focus. They fill up, plump up, bloom or tidy up as you keep your habits, and the room itself gets drawn in, piece by piece, as good days add up. Tap him and he'll do something."
         case .vitals:
             return "Each one fades a little every day and rises with what you do. It never reaches zero, and one good day brings it most of the way back."
         case .habits:

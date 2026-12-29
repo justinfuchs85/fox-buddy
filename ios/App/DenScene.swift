@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import FoxBuddyKit
 
 /// Where each den thing's middle is, in the den screen's coordinates, so the dot knows where to fly.
@@ -15,10 +16,10 @@ struct DenScene: View {
     @EnvironmentObject var den: DenModel
     var bump: Meter? = nil
 
-    private static let plan = CGSize(width: 393, height: 290)
-    private static let horizon: CGFloat = 192
+    static let plan = CGSize(width: 393, height: 290)
+    static let horizon: CGFloat = 192
     /// Bottom-middle of each drawing on the plan, and its width.
-    private static let spots: [Meter: (name: String, x: CGFloat, bottom: CGFloat, width: CGFloat)] = [
+    static let spots: [Meter: (name: String, x: CGFloat, bottom: CGFloat, width: CGFloat)] = [
         .rest: ("bed", 82, 198, 146),
         .focus: ("desk", 314, 198, 138),
         .energy: ("bowl", 70, 276, 104),
@@ -31,6 +32,7 @@ struct DenScene: View {
             let origin = g.frame(in: .named("den")).origin
             ZStack(alignment: .topLeading) {
                 Construction(k: k, horizon: Self.horizon * k, night: den.look.mood == "night")
+                RoomLayers(pieces: den.built, size: g.size)
                 ForEach([Meter.rest, .focus], id: \.self) { thing($0, k) }
                 FoxView(mood: den.look.mood, clip: den.celebrate) { web in FoxSnapshots.saveIfNeeded(from: web) }
                     .frame(width: 176 * k, height: 176 * k)
@@ -84,6 +86,53 @@ struct DenScene: View {
         case (.focus, 2): return "Desk, tidy. Focus good."
         case (.focus, _): return "Desk, tidy with the lamp on. Focus full."
         }
+    }
+}
+
+/// The parts of his room drawn in so far, each a full-plan pencil layer.
+struct RoomLayers: View {
+    var pieces: [RoomPiece]
+    var size: CGSize
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(pieces.filter { $0 != .titleBlock }, id: \.self) { p in
+                Image("room-\(p.rawValue)").resizable().frame(width: size.width, height: size.height)
+                    .transition(.opacity.animation(.easeIn(duration: 1.2)))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A month's den, still, for the sketchbook: the room as built by then, his things at their month-end
+/// levels, and him in the middle (the saved still, if there is one yet).
+struct SketchRoom: View {
+    var page: SketchPage
+    var body: some View {
+        GeometryReader { g in
+            let k = g.size.width / DenScene.plan.width
+            ZStack(alignment: .topLeading) {
+                Construction(k: k, horizon: DenScene.horizon * k, night: false)
+                RoomLayers(pieces: page.built, size: g.size)
+                ForEach([Meter.rest, .focus, .energy, .spirit], id: \.self) { m in
+                    if let v = page.vitals[m], let s = DenScene.spots[m] {
+                        Image("den-\(s.name)-\(DenLevel.of(v))").resizable().scaledToFit()
+                            .frame(width: s.width * k)
+                            .position(x: s.x * k, y: (s.bottom - s.width * 0.4) * k)
+                            .zIndex(m == .energy || m == .spirit ? 2 : 0)
+                    }
+                }
+                if let url = FoxSnapshots.url("awake"), let img = UIImage(contentsOfFile: url.path) {
+                    Image(uiImage: img).resizable().scaledToFit()
+                        .frame(width: 176 * k, height: 176 * k)
+                        .position(x: 196 * k, y: (266 - 88) * k)
+                        .zIndex(1)
+                }
+            }
+        }
+        .aspectRatio(DenScene.plan.width / DenScene.plan.height, contentMode: .fit)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("The den at the end of the month, with \(page.built.count) of \(RoomPiece.allCases.count) parts of the room drawn in")
     }
 }
 

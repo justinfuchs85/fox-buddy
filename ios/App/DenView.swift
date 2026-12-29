@@ -24,6 +24,7 @@ struct DenView: View {
                         WeekStrip { picked += 1 }.tourStop(.week).padding(.top, 24)
                         DenScene(bump: bump).tourStop(.den).padding(.horizontal, -20).padding(.top, 12).id("tour-den")
                         FigureCaption(text: den.look.line).padding(.top, 2)
+                        progress.padding(.top, 14)
                         VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
                         habits.padding(.top, 40).id("habits")
                     }
@@ -65,8 +66,18 @@ struct DenView: View {
                         .task { try? await Task.sleep(for: .seconds(8)); withAnimation { den.milestone = nil } }
                 }
             }
+            .overlay(alignment: .top) {
+                if den.milestone == nil, den.tour == nil, !den.newPieces.isEmpty {
+                    PieceBanner(pieces: den.newPieces) { withAnimation { den.newPieces = [] } }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .task { try? await Task.sleep(for: .seconds(10)); withAnimation { den.newPieces = [] } }
+                }
+            }
             .animation(.spring(duration: 0.4), value: den.milestone?.days)
-            .navigationDestination(for: String.self) { HabitDetailView(habitID: $0) }
+            .animation(.spring(duration: 0.4), value: den.newPieces)
+            .navigationDestination(for: String.self) { id in
+                if id == "sketchbook" { SketchbookView() } else { HabitDetailView(habitID: id) }
+            }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $editing) {
                 HabitsView(onTour: {
@@ -114,6 +125,26 @@ struct DenView: View {
         let date = den.today.date().formatted(.dateTime.month(.wide).day())
         let n = den.goodDays
         return n >= 2 ? "\(date), \(n) good days in a row" : date
+    }
+
+    // MARK: the long clock
+
+    /// How much of his room is drawn, what's next, the sketchbook, and the title block once it's finished.
+    @ViewBuilder private var progress: some View {
+        let kept = den.goodDaysKept, total = RoomPiece.allCases.count
+        VStack(alignment: .leading, spacing: 12) {
+            if let next = RoomPiece.next(after: kept) {
+                let left = next.goodDays - kept
+                Text("\(den.built.count) of \(total) parts of his room drawn. \(next.name) comes after \(left) more good \(left == 1 ? "day" : "days").")
+                    .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let first = den.ledger.goodDays.min().flatMap({ Day(key: $0) }) {
+                TitleBlock(since: first, goodDays: kept)
+            }
+            Button("Open the sketchbook") { path.append("sketchbook") }
+                .buttonStyle(DraftedButtonStyle(kind: .link))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: habits

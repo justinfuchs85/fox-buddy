@@ -191,6 +191,84 @@ def desk(level):
 THINGS = {"bowl": bowl, "bed": bed, "plant": plant, "desk": desk}
 
 
+# ---- His room, drawn in over time (one layer per piece, on the den's 393 x 290 plan) ----
+RW, RH = 393, 290
+
+
+def room_svg(p, fill=""):
+    lines = "".join(p.out)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {RW} {RH}" width="{RW}" height="{RH}">{fill}'
+            f'<g fill="none" stroke="{CHALK}" stroke-linecap="round" stroke-linejoin="round">{lines}</g></svg>')
+
+
+def floorboards(p):
+    p.line((4, 185), (389, 184), weight=0.8)                                          # a skirting board
+    for y in (216, 246): p.line((0, y), (393, y + 1), faint=True)
+    for y in (216, 246): p.line((0, y + 0.8), (393, y + 1.6), faint=True, twice=False)
+    for x0, x1, y0, y1 in [(70, 52, 192, 216), (322, 340, 192, 216), (150, 144, 216, 246), (250, 258, 216, 246)]:
+        p.line((x0, y0), (x1, y1), faint=True)
+
+
+def frame(p):
+    p.poly([(36, 20), (98, 20), (98, 72), (36, 72)])
+    p.poly([(44, 28), (90, 28), (90, 64), (44, 64)], weight=0.7)
+
+
+def rug(p):
+    p.ellipse(198, 254, 88, 12, weight=0.8); p.ellipse(198, 254, 78, 9, weight=0.5)
+    p.hatch(130, 260, 248, 260, gap=10, slant=5)
+
+
+def curtains(p):
+    p.line((278, 13), (366, 13))
+    for x, side in ((284, -1), (360, 1)):
+        p.curve([(x, 13), (x + side * 6, 50), (x - side * 2, 80), (x + side * 4, 104)])
+        p.curve([(x + side * 8, 13), (x + side * 12, 56), (x + side * 7, 104)])
+        p.line((x - side * 2, 104), (x + side * 8, 104))
+
+
+def shelf(p):
+    p.line((142, 62), (234, 62)); p.line((142, 66), (234, 66), weight=0.7)
+    for x in (150, 226): p.line((x, 66), (x - 6, 76), weight=0.8)
+    x = 152
+    for w, h in [(7, 26), (6, 22), (9, 28), (6, 20), (8, 25), (7, 23)]:
+        p.poly([(x, 62), (x, 62 - h), (x + w, 62 - h), (x + w, 62)], closed=False)
+        x += w + 1
+    p.line((x + 3, 62), (x + 13, 39))                                               # one leaning on the rest
+
+
+def lamp(p):
+    p.line((262, -4), (262, 30), weight=0.8)
+    p.poly([(253, 30), (271, 30), (277, 42), (247, 42)])
+    p.line((252, 46), (246, 62), faint=True); p.line((272, 46), (276, 58), faint=True)
+
+
+def sill_plant(p):
+    p.poly([(334, 94), (336, 84), (346, 84), (348, 94)], closed=False)
+    p.curve([(341, 84), (339, 76), (334, 72)]); p.curve([(341, 83), (346, 75), (351, 73)])
+
+
+def tree(p):
+    p.line((306, 88), (307, 66), weight=0.8)
+    p.curve([(297, 68), (296, 54), (306, 46), (316, 54), (316, 66), (306, 70), (297, 68)], weight=0.8)
+
+
+def picture(p):
+    p.curve([(46, 60), (58, 46), (66, 52), (76, 40), (88, 58)], weight=0.8)
+    p.ellipse(56, 38, 5, 5, weight=0.7)
+
+
+def scarf(p):
+    p.line((112, 28), (124, 28)); p.curve([(118, 28), (118, 34), (114, 36)], weight=0.8)
+    p.curve([(112, 36), (108, 60), (112, 88)]); p.curve([(122, 36), (126, 62), (122, 82)])
+    p.line((112, 36), (122, 36))
+    for y in (82, 86, 90): p.line((108, y), (116, y + 1), weight=0.6)
+
+
+ROOM = {"floorboards": floorboards, "frame": frame, "rug": rug, "curtains": curtains, "shelf": shelf, "lamp": lamp,
+        "sillPlant": sill_plant, "tree": tree, "picture": picture, "scarf": scarf}
+
+
 def main():
     preview = []
     for name, draw in THINGS.items():
@@ -204,7 +282,21 @@ def main():
                 "info": {"author": "xcode", "version": 1},
                 "properties": {"preserves-vector-representation": True}}, indent=2))
             preview.append(f'<figure><div>{body}</div><figcaption>{name} {level}</figcaption></figure>')
+    layers = []
+    for i, (name, draw) in enumerate(ROOM.items()):
+        p = Pencil(500 + i); draw(p); body = room_svg(p)
+        d = ASSETS / f"room-{name}.imageset"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"room-{name}.svg").write_text(body)
+        (d / "Contents.json").write_text(json.dumps({
+            "images": [{"filename": f"room-{name}.svg", "idiom": "universal"}],
+            "info": {"author": "xcode", "version": 1},
+            "properties": {"preserves-vector-representation": True}}, indent=2))
+        layers.append(body)
     if "--preview" in sys.argv:
+        pathlib.Path("/tmp/room-layers.html").write_text(
+            '<body style="margin:0;background:#0A2939"><div style="position:relative;width:393px;height:290px">'
+            + "".join(f'<div style="position:absolute;inset:0">{b}</div>' for b in layers) + "</div>")
         pathlib.Path("/tmp/den-art.html").write_text(
             '<body style="background:#0A2939;color:#F4EDE2;font:13px system-ui;display:grid;'
             'grid-template-columns:repeat(4,220px);gap:12px;padding:20px">' + "".join(preview))

@@ -160,5 +160,44 @@ final class StreakTests: XCTestCase {
         XCTAssertEqual(l.goodDayStreak(today: d("2026-12-06"), calendar: utc), 4)
         XCTAssertEqual(l.goodDayStreak(today: d("2026-12-08"), calendar: utc), 0)   // the 7th was missed
     }
+
+    func testLongClock() throws {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        let d = { (k: String) in Day(key: k)! }
+        let a = Habit(id: "a", name: "A", meter: .spirit, source: .tap, target: 1, unit: "", symbol: "star.fill")
+        var l = Ledger(habits: [a], started: d("2026-11-25"))
+        for k in ["2026-11-25", "2026-11-26", "2026-11-28", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"] { l.set("a", on: d(k), to: 1) }
+        l.setRestDay(d("2026-11-27"), true)
+        l.set("a", on: d("2026-12-05"), to: 1)                      // today: not written down yet
+        let new = l.recordProgress(today: d("2026-12-05"), calendar: utc)
+        XCTAssertEqual(l.goodDays.count, 7)
+        XCTAssertEqual(new, [.floorboards, .frame])
+        XCTAssertEqual(l.goodDayCount(today: d("2026-12-05")), 8)
+        XCTAssertEqual(l.recordProgress(today: d("2026-12-05"), calendar: utc), [])   // nothing new the second time
+        // November's page is written once November is over; December is "so far"
+        let nov = try XCTUnwrap(l.pages["2026-11"])
+        XCTAssertEqual(nov.goodDays, 3); XCTAssertEqual(nov.goodDaysSoFar, 3); XCTAssertEqual(nov.restDays, 1)
+        XCTAssertEqual(nov.totals.first?.fullDays, 3)
+        let book = l.sketchbook(today: d("2026-12-05"), calendar: utc)
+        XCTAssertEqual(book.map(\.month), ["2026-12", "2026-11"])
+        XCTAssertEqual(book[0].goodDays, 5); XCTAssertEqual(book[0].goodDaysSoFar, 8)
+        // good days stay, even if the habit goes away later
+        XCTAssertEqual(l.recordProgress(today: d("2026-12-06"), calendar: utc), [])
+        XCTAssertEqual(l.goodDays.count, 8)
+        l.habits = []
+        l.recordProgress(today: d("2026-12-07"), calendar: utc)
+        XCTAssertEqual(l.goodDays.count, 8)
+        XCTAssertEqual(RoomPiece.next(after: 8), .rug)
+        XCTAssertEqual(RoomPiece.built(by: 180).count, RoomPiece.allCases.count)
+        XCTAssertEqual(Ledger.month(after: "2026-12"), "2027-01")
+    }
+
+    func testOldDenFileStillReads() throws {
+        let old = #"{"habits":[],"amounts":{},"restDays":[],"started":"2026-12-01"}"#
+        let l = try JSONDecoder().decode(Ledger.self, from: Data(old.utf8))
+        XCTAssertEqual(l.goodDays, []); XCTAssertEqual(l.pages, [:])
+        let again = try JSONDecoder().decode(Ledger.self, from: JSONEncoder().encode(l))
+        XCTAssertEqual(again, l)
+    }
 }
 

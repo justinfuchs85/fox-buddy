@@ -1,0 +1,135 @@
+import SwiftUI
+import FoxBuddyKit
+
+/// A page a month: the den as it was at the end of it, what got drawn in, and what went into it.
+struct SketchbookView: View {
+    @EnvironmentObject var den: DenModel
+
+    var body: some View {
+        let pages = den.ledger.sketchbook(today: den.today)
+        let oldestFirst = pages.reversed().map(\.month)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("A page a month: the den as it was, and what went into it. The room only ever fills in; a bad week can't take any of it back.")
+                    .font(.fgBodySmall).lineSpacing(3).foregroundStyle(Color.fgMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 28)
+                ForEach(Array(pages.enumerated()), id: \.element.id) { i, page in
+                    let previous = i + 1 < pages.count ? pages[i + 1] : nil
+                    SketchPageView(page: page, figure: (oldestFirst.firstIndex(of: page.month) ?? 0) + 1,
+                                   current: page.month == den.today.monthKey,
+                                   newPieces: Array(page.built.dropFirst(previous?.built.count ?? 0)))
+                        .padding(.bottom, 40)
+                }
+            }
+            .padding(20)
+        }
+        .background(Color.fgSurface.ignoresSafeArea())
+        .navigationTitle("Sketchbook")
+        .navigationBarTitleDisplayMode(.large)
+    }
+}
+
+struct SketchPageView: View {
+    var page: SketchPage
+    var figure: Int
+    var current: Bool
+    var newPieces: [RoomPiece]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SketchRoom(page: page)
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.fgSunk))
+            FigureCaption(number: figure, text: "\(monthName)\(current ? ", so far" : "")")
+            if !newPieces.isEmpty {
+                Text("Drawn in: \(newPieces.map { $0.name.lowercased() }.joined(separator: ", ")).")
+                    .font(.fgBodySmall).foregroundStyle(Color.fgSageText)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading),
+                                GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 16) {
+                stat("\(page.goodDays)", page.goodDays == 1 ? "good day" : "good days")
+                ForEach(page.totals.prefix(5), id: \.habitID) { t in
+                    let (n, label) = Self.describe(t)
+                    stat(n, label)
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private var monthName: String {
+        guard let d = Day(key: page.month + "-01") else { return page.month }
+        return d.date().formatted(.dateTime.month(.wide).year())
+    }
+
+    private func stat(_ n: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(n).font(.fgStat).tracking(-0.6).monospacedDigit().foregroundStyle(Color.fgInk)
+            Text(label).font(.fgCaption).foregroundStyle(Color.fgMuted).lineLimit(2)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// A habit's month as one number worth reading: miles rather than steps, hours rather than minutes.
+    static func describe(_ t: SketchPage.Total) -> (String, String) {
+        switch t.source {
+        case .steps:
+            let miles = t.amount / 2000
+            return (miles.formatted(.number.precision(.fractionLength(0))), "miles walked")
+        case .exerciseMinutes:
+            let h = t.amount / 60
+            return (h.formatted(.number.precision(.fractionLength(h < 10 ? 1 : 0))), "hours of exercise")
+        case .sleepHours:
+            return ("\(t.fullDays)", t.fullDays == 1 ? "full night of sleep" : "full nights of sleep")
+        case .tap:
+            if t.unit.isEmpty || t.unit == "times" {
+                return ("\(t.fullDays)", "days of \(t.name.lowercased())")
+            }
+            return (Int(t.amount).formatted(), "\(t.unit) of \(t.name.lowercased())")
+        }
+    }
+}
+
+/// Shown the morning a new part of his room appears.
+struct PieceBanner: View {
+    var pieces: [RoomPiece]
+    var dismiss: () -> Void
+    var body: some View {
+        let p = pieces.last ?? .floorboards
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                SquareTag(text: "New in his den", tone: .sage)
+                Text(pieces.count > 1 ? "\(p.name), and \(pieces.count - 1) more" : p.name)
+                    .font(.fgHeading2).tracking(-0.3).foregroundStyle(Color.fgInk)
+                Text(p.line).font(.fgBodySmall).foregroundStyle(Color.fgMuted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)) }
+                .buttonStyle(.plain).foregroundStyle(Color.fgMuted).accessibilityLabel("Close")
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.fgRaised))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.fgLine, lineWidth: 1))
+        .padding(.horizontal, 16)
+    }
+}
+
+/// The architect's title block, once the room is finished: whose den, and how long it took to draw.
+struct TitleBlock: View {
+    var since: Day
+    var goodDays: Int
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("Narmeset's den").font(.fg(13, .heavy, relativeTo: .footnote)).foregroundStyle(Color.fgInk)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+            Rectangle().fill(Color.fgLineStrong).frame(width: 1)
+            Text("Drawn over \(goodDays) good days, since \(since.date().formatted(.dateTime.month(.wide).year()))")
+                .font(.fg(12, .semibold, relativeTo: .caption)).foregroundStyle(Color.fgMuted)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .overlay(DraftedEdges().stroke(Color.fgLineStrong, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}

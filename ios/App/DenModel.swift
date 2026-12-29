@@ -20,6 +20,8 @@ final class DenModel: ObservableObject {
     @Published var celebrate: String? = nil
     /// A streak milestone just reached (7, 30, 100, 365 days), for the banner.
     @Published var milestone: (habit: Habit, days: Int)? = nil
+    /// Room pieces drawn in since you last looked (the morning after the good day that earned them).
+    @Published var newPieces: [RoomPiece] = []
 
     let store = LedgerStore.shared()
     private var demo = false
@@ -39,6 +41,7 @@ final class DenModel: ObservableObject {
         if ProcessInfo.processInfo.arguments.contains("-demoDen") { ledger = Self.demo(); onboarded = true; demo = true; toured = true }
         if ProcessInfo.processInfo.arguments.contains("-demoTour") { toured = false }
         #endif
+        if !demo { recordProgress() }
         recompute()
         health.onChange = { [weak self] in Task { await self?.syncHealth() } }
     }
@@ -47,8 +50,9 @@ final class DenModel: ObservableObject {
     /// A made-up fortnight for screenshots (launched with -demoDen in a simulator). Never saved.
     static func demo() -> Ledger {
         let t = Day(Date())
-        var l = Ledger(started: t.adding(-20))
-        for back in 1...20 {
+        let span = ProcessInfo.processInfo.arguments.contains("-demoLong") ? 170 : 20
+        var l = Ledger(started: t.adding(-span))
+        for back in 1...span {
             let d = t.adding(-back)
             for h in l.habits {
                 let miss = (back * 7 + h.id.count * 3) % 9 == 0
@@ -57,9 +61,22 @@ final class DenModel: ObservableObject {
         }
         l.set("steps", on: t, to: 9412); l.set("exercise", on: t, to: 17); l.set("sleep", on: t, to: 7.4)
         l.set("water", on: t, to: 4); l.set("family", on: t, to: 1)
+        l.recordProgress(today: t)
         return l
     }
     #endif
+
+    // MARK: the long clock
+
+    /// Writes down finished good days and finished months; anything newly drawn into his room gets announced.
+    func recordProgress() {
+        var added: [RoomPiece] = []
+        ledger = store.update { added = $0.recordProgress(today: today) }
+        if !added.isEmpty { newPieces = added }
+    }
+    /// Good days written down (finished days only: the room only changes overnight, and never goes back).
+    var goodDaysKept: Int { ledger.goodDays.count }
+    var built: [RoomPiece] { RoomPiece.built(by: goodDaysKept) }
 
     // MARK: the tour
 
@@ -85,7 +102,9 @@ final class DenModel: ObservableObject {
     func refresh() {
         if selectedDay > today || selectedDay < today.adding(-6) { selectedDay = today }
         if demo { recompute(); return }
-        ledger = store.load(); recompute()
+        ledger = store.load()
+        recordProgress()
+        recompute()
         Task { await syncHealth() }
     }
 

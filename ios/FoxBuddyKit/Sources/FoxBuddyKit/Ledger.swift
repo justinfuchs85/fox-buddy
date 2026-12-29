@@ -34,9 +34,26 @@ public struct Ledger: Codable, Equatable, Sendable {
     public var restDays: Set<String>
     /// The first day of the den: vitals are worked out from here.
     public var started: Day
+    /// Every finished day that counted as a good one (half the habits or more), kept for good: this is what
+    /// builds his room, and it only ever grows, whatever happens to the habits or the daily numbers later.
+    public var goodDays: Set<String>
+    /// The sketchbook's finished months ("2026-12" -> its page), written once a month is over.
+    public var pages: [String: SketchPage]
 
     public init(habits: [Habit] = Habit.starters, started: Day = Day(Date())) {
         self.habits = habits; self.amounts = [:]; self.restDays = []; self.started = started
+        self.goodDays = []; self.pages = [:]
+    }
+
+    enum CodingKeys: String, CodingKey { case habits, amounts, restDays, started, goodDays, pages }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        habits = try c.decode([Habit].self, forKey: .habits)
+        amounts = try c.decode([String: [String: Double]].self, forKey: .amounts)
+        restDays = try c.decode(Set<String>.self, forKey: .restDays)
+        started = try c.decode(Day.self, forKey: .started)
+        goodDays = try c.decodeIfPresent(Set<String>.self, forKey: .goodDays) ?? []      // added after 0.1
+        pages = try c.decodeIfPresent([String: SketchPage].self, forKey: .pages) ?? [:]
     }
 
     public var activeHabits: [Habit] { habits.filter(\.active) }
