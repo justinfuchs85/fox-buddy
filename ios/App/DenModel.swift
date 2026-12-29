@@ -56,6 +56,13 @@ final class DenModel: ObservableObject {
         if !demo {
             backup.onRemote = { [weak self] remote in self?.mergeFromCloud(remote) }
             backup.start()
+            // a habit logged on the Watch (applied to the file by WatchLink): read it again
+            NotificationCenter.default.addObserver(forName: .denChangedElsewhere, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.ledger = self.store.load(); self.recompute(); self.backup.push(self.ledger)
+                }
+            }
         }
     }
 
@@ -94,6 +101,7 @@ final class DenModel: ObservableObject {
         DenNotifications.refresh(ledger)
         pushToMac()
         backup.push(ledger)
+        WatchLink.shared.send(ledger)
     }
 
     // MARK: the iCloud copy

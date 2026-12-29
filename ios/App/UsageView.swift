@@ -66,6 +66,10 @@ struct UsageView: View {
                 HStack(alignment: .top, spacing: 0) {
                     stat("\(log.events.filter { $0.kind == .log }.count)", "in the app")
                     stat("\(log.events.filter { $0.kind == .widgetLog }.count)", "from the widget")
+                    stat("\(log.events.filter { $0.kind == .watchLog }.count)", "on the Watch")
+                }
+                .padding(.top, 16)
+                HStack(alignment: .top, spacing: 0) {
                     stat(log.medianSession.map { Self.duration($0) } ?? "–", "a typical visit")
                     stat("\(log.events.filter { $0.kind == .game }.count)", "games played")
                 }

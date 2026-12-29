@@ -16,3 +16,7 @@ ios/App/FoxBuddy.entitlements
 ios/Widget/Info.plist
 ios/Widget/FoxBuddyWidget.entitlements
 ios/FoxBuddyKit/.swiftpm/
+ios/Watch/Info.plist
+ios/Watch/FoxBuddyWatch.entitlements
+ios/WatchWidget/Info.plist
+ios/WatchWidget/FoxBuddyWatchWidget.entitlements

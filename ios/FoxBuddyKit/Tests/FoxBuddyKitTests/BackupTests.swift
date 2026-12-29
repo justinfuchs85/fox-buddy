@@ -73,3 +73,36 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try DenBackup.importFile(file), l)
     }
 }
+
+final class WatchTests: XCTestCase {
+    let today = Day(key: "2026-12-29")!
+
+    func testWatchDenAndTaps() {
+        var l = Ledger(started: today.adding(-10))
+        l.set("water", on: today, to: 2); l.set("read", on: today, to: 1)
+        var w = WatchDen.from(l, today: today, hour: 9)
+        XCTAssertEqual(w.amount("water", today: today), 2)
+        XCTAssertEqual(w.doneCount(today: today), 1)
+        XCTAssertEqual(w.amount("water", today: today.adding(1)), 0)       // a new day: nothing yet
+        XCTAssertLessThan(w.encoded()!.count, 8 * 1024)
+        XCTAssertEqual(WatchDen.decode(w.encoded()!), w)
+
+        let water = l.habits.first { $0.id == "water" }!, read = l.habits.first { $0.id == "read" }!
+        let t1 = w.tap(water, today: today)
+        XCTAssertEqual(t1.change, .addOne); XCTAssertEqual(w.amount("water", today: today), 3)
+        let t2 = w.tap(read, today: today)
+        XCTAssertEqual(t2.change, .set(0))
+
+        // the phone logged two more glasses meanwhile: the queued "one more" adds to that, never resets it
+        l.set("water", on: today, to: 4)
+        XCTAssertTrue(WatchTap(t1.payload)!.apply(to: &l, today: today))
+        XCTAssertEqual(l.amount("water", on: today), 5)
+        XCTAssertTrue(WatchTap(t2.payload)!.apply(to: &l, today: today))
+        XCTAssertEqual(l.amount("read", on: today), 0)
+        // not for Health habits, deleted habits, or days outside the week
+        XCTAssertFalse(WatchTap(habit: "steps", day: today, change: .addOne).apply(to: &l, today: today))
+        XCTAssertFalse(WatchTap(habit: "gone", day: today, change: .addOne).apply(to: &l, today: today))
+        XCTAssertFalse(WatchTap(habit: "water", day: today.adding(-9), change: .addOne).apply(to: &l, today: today))
+        XCTAssertNil(WatchTap(["tap": "water"]))
+    }
+}

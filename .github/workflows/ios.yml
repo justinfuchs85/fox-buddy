@@ -20,6 +20,11 @@ jobs:
           cd ios
           xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddy -configuration Debug \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 && st=0 || st=$?; grep -E 'error:|: error|warning: .*xcassets' build.log | sort -u | head -40; tail -15 build.log; exit $st
+      - name: Build the Watch app and complications (simulator, unsigned)
+        run: |
+          cd ios
+          xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddyWatch -configuration Debug \
+            -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build > watch.log 2>&1 && st=0 || st=$?; grep -E 'error:|: error' watch.log | sort -u | head -40; tail -15 watch.log; exit $st
       - name: Den relay works (a throwaway pair, deleted afterwards)
         if: startsWith(github.ref, 'refs/heads/ci/')
         continue-on-error: true
@@ -51,6 +56,20 @@ jobs:
           xcrun simctl terminate "$dev" com.foxbuddy.den || true
           xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoScroll
           sleep 8; xcrun simctl io "$dev" screenshot shots/den-scrolled.png
+      - name: Screenshot of the Watch app (simulator, made-up data)
+        if: startsWith(github.ref, 'refs/heads/ci/')
+        continue-on-error: true
+        run: |
+          cd ios
+          w=$(xcrun simctl list devices available | grep -E "Apple Watch.*(45|46|44)mm" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "watch: $w"
+          xcrun simctl boot "$w"
+          xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddyWatch -configuration Debug -destination "id=$w" \
+            -derivedDataPath ddw CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build > wshot.log 2>&1 || { grep -E "error:" wshot.log | head; exit 1; }
+          xcrun simctl install "$w" ddw/Build/Products/Debug-watchsimulator/FoxBuddyWatch.app
+          mkdir -p shots
+          xcrun simctl launch "$w" com.foxbuddy.den.watchkitapp -demoDen
+          sleep 10; xcrun simctl io "$w" screenshot shots/watch.png
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/ci/')
         with: { name: den-screenshots, path: ios/shots, if-no-files-found: ignore }

@@ -94,6 +94,7 @@ enum FoxSnapshots {
                 try? data.write(to: url, options: .atomic)
             }
             UserDefaults.standard.set(version, forKey: "snapshotsFor")
+            WatchLink.shared.sendStillsIfNeeded()
         }
     }
 }

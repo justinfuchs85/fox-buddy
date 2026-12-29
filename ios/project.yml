@@ -24,6 +24,7 @@ targets:
     platform: iOS
     sources:
       - App
+      - Shared
       - path: Widget/LogHabitIntent.swift
       # his drawings, the same files as the desktop fox
       - { path: ../characters/fox/fox.js, buildPhase: resources }
@@ -33,6 +34,7 @@ targets:
     dependencies:
       - package: FoxBuddyKit
       - target: FoxBuddyWidget
+      - target: FoxBuddyWatch
     info:
       path: App/Info.plist
       properties:
@@ -82,10 +84,63 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.foxbuddy.den.widget
         TARGETED_DEVICE_FAMILY: "1"
+  # The Apple Watch app (a single-target watchOS app, installed with the iPhone app) and its complications.
+  FoxBuddyWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - Watch
+      - Shared
+      - { path: App/Fonts, buildPhase: resources }
+    dependencies:
+      - package: FoxBuddyKit
+      - target: FoxBuddyWatchWidget
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Fox Buddy
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.foxbuddy.den
+        UIAppFonts: [Manrope_500Medium.ttf, Manrope_600SemiBold.ttf, Manrope_700Bold.ttf, Manrope_800ExtraBold.ttf]
+    entitlements:
+      path: Watch/FoxBuddyWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.foxbuddy.den]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.foxbuddy.den.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  FoxBuddyWatchWidget:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - WatchWidget
+      - Watch/WatchStore.swift
+    dependencies:
+      - package: FoxBuddyKit
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Fox Buddy
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: WatchWidget/FoxBuddyWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.foxbuddy.den]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.foxbuddy.den.watchkitapp.complications
+        TARGETED_DEVICE_FAMILY: "4"
 schemes:
   FoxBuddy:
-    build: { targets: { FoxBuddy: all, FoxBuddyWidget: all } }
+    build: { targets: { FoxBuddy: all, FoxBuddyWidget: all } }   # (the Watch app comes along as a dependency)
     run: { config: Debug }
     test:
       config: Debug
       targets: [{ package: FoxBuddyKit/FoxBuddyKitTests }]
+  FoxBuddyWatch:
+    build: { targets: { FoxBuddyWatch: all, FoxBuddyWatchWidget: all } }
+    run: { config: Debug }
