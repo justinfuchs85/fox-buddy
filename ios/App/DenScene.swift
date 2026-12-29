@@ -36,16 +36,17 @@ struct DenScene: View {
                 ForEach([Meter.rest, .focus], id: \.self) { thing($0, k) }
                 FoxView(mood: den.look.mood, clip: den.celebrate) { web in FoxSnapshots.saveIfNeeded(from: web) }
                     .frame(width: 176 * k, height: 176 * k)
-                    .position(x: 196 * k, y: (266 - 88) * k)
-                    .contentShape(Circle())
+                    // taps are read in his own square (so a tap's spot maps onto his drawing), before he's placed in the room
+                    .contentShape(Rectangle())
                     .onTapGesture(coordinateSpace: .local) { at in den.poke(at: at, in: CGSize(width: 176 * k, height: 176 * k)) }
                     .onLongPressGesture(minimumDuration: 0.45) { den.scratch() }
                     .accessibilityLabel("Narmeset")
                     .accessibilityHint("Tap to play. Touch and hold to scratch him.")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(named: "Scratch him") { den.scratch() }
+                    .position(x: 196 * k, y: (266 - 88) * k)
                 ForEach([Meter.energy, .spirit], id: \.self) { thing($0, k) }
-                if den.findShown { FindDrawing(find: den.find, k: k).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottom))) }
+                if den.findShown { FindDrawing(find: den.find, k: k).allowsHitTesting(false).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottom))) }
             }
             .preference(key: DenPoints.self, value: Dictionary(uniqueKeysWithValues: Self.spots.compactMap { m, s in
                 den.vitals[m] == nil ? nil : (m, CGPoint(x: origin.x + s.x * k, y: origin.y + (s.bottom - s.width * 0.4) * k))
@@ -66,6 +67,7 @@ struct DenScene: View {
                 .scaleEffect(bump == m ? 1.08 : 1, anchor: .bottom)
                 .position(x: s.x * k, y: (s.bottom - s.width * 0.4) * k)
                 .animation(.easeInOut(duration: 0.6), value: level)
+                .allowsHitTesting(false)                // drawings only: a tap on the bowl in front of him still reaches him
                 .accessibilityLabel(Self.describe(m, level))
         }
     }
