@@ -35,7 +35,7 @@ struct OnboardingView: View {
                 FoxView(mood: page == 0 ? "awake" : "idle", clip: nil).frame(height: 240)
                 if page == 0 {
                     Text("Meet Narmeset").font(.fgAppTitle).tracking(-0.85).foregroundStyle(Color.fgInk)
-                    Text("Your habits keep him well. Walk, sleep, read, drink water: each one feeds one of his four vitals, and he shows how you're doing. He never gets sick and never guilt-trips you. One good day brings him back.")
+                    Text("Other trackers keep score. Narmeset keeps you company. Your habits keep him well, and he never holds a bad day against you.")
                         .font(.fgBody).lineSpacing(4).multilineTextAlignment(.center).foregroundStyle(Color.fgMuted)
                     Spacer()
                     Button("Next") { withAnimation { page = 1 } }
