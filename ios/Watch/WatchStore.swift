@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UIKit
 import WidgetKit
 import FoxBuddyKit
 
@@ -22,6 +24,19 @@ enum WatchStore {
     static func still(_ name: String) -> URL? { folder?.appendingPathComponent("fox-\(name).png") }
     static func stillData(_ names: [String]) -> Data? {
         names.lazy.compactMap { still($0) }.compactMap { try? Data(contentsOf: $0) }.first
+    }
+
+    /// A small copy of a still for the complications: WidgetKit won't draw a complication whose picture is
+    /// bigger than the slot (it shows grey placeholder bars instead), so it's shrunk to fit first.
+    static func thumbnail(_ names: [String], maxPixels: Int = 96) -> UIImage? {
+        for n in names {
+            guard let u = still(n), let src = CGImageSourceCreateWithURL(u as CFURL, nil) else { continue }
+            let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                         kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+                                         kCGImageSourceCreateThumbnailWithTransform: true]
+            if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) { return UIImage(cgImage: cg) }
+        }
+        return nil
     }
 
     /// A reaction still for a minute after logging, like the iPhone widget.

@@ -87,7 +87,7 @@ struct DenComplicationView: View {
     }
 
     @ViewBuilder private var fox: some View {
-        if let d = WatchStore.stillData([entry.still, entry.den?.mood, "awake"].compactMap { $0 }), let img = UIImage(data: d) {
+        if let img = WatchStore.thumbnail([entry.still, entry.den?.mood, "awake"].compactMap { $0 }) {
             Image(uiImage: img).resizable().scaledToFit().widgetAccentable().accessibilityLabel("Narmeset")
         } else {
             Image(systemName: "pawprint.fill").font(.title2).widgetAccentable()
