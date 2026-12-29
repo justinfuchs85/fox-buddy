@@ -10,3 +10,9 @@ cube/fox_cube/build/
 ios/FoxBuddy.xcodeproj/
 ios/Config/Local.xcconfig
 ios/FoxBuddyKit/.build/
+# made by xcodegen from ios/project.yml (cd ios && xcodegen)
+ios/App/Info.plist
+ios/App/FoxBuddy.entitlements
+ios/Widget/Info.plist
+ios/Widget/FoxBuddyWidget.entitlements
+ios/FoxBuddyKit/.swiftpm/
