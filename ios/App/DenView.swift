@@ -1,8 +1,8 @@
 import SwiftUI
 import FoxBuddyKit
 
-/// The den: the day and the week across the top, his room in the middle, and the day's habits as tiles that
-/// fill up as you go. Logging one that fills sends a spark into the thing in his den it feeds.
+/// The den: the day and the week, his room drawn in pencil with him in it, his four vitals, and the day's
+/// habits as ruled rows. Logging one that fills sends a small dot up into the thing in his den it feeds.
 struct DenView: View {
     @EnvironmentObject var den: DenModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,31 +18,28 @@ struct DenView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollViewReader { reader in
-            ScrollView {
-                VStack(spacing: 0) {
-                    VStack(spacing: 16) {
-                        header
-                        WeekStrip { picked += 1 }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        header.padding(.top, 8)
+                        WeekStrip { picked += 1 }.padding(.top, 24)
+                        DenScene(bump: bump).padding(.horizontal, -20).padding(.top, 12)
+                        FigureCaption(text: den.look.line).padding(.top, 2)
+                        VitalsGrid(vitals: den.vitals).padding(.top, 26)
+                        habits.padding(.top, 40).id("habits")
                     }
-                    .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 6)
-                    DenScene(bump: bump)
-                    tray.id("tray")
+                    .padding(.horizontal, 20).padding(.bottom, 48)
+                    .coordinateSpace(.named("den"))
+                    .onPreferenceChange(DenPoints.self) { points = $0 }
+                    .overlay(alignment: .topLeading) { if let s = spark { SparkView(spark: s).allowsHitTesting(false) } }
                 }
-                .coordinateSpace(.named("den"))
-                .onPreferenceChange(DenPoints.self) { points = $0 }
-                .overlay(alignment: .topLeading) { if let s = spark { SparkView(spark: s).allowsHitTesting(false) } }
-            }
-            .onAppear {
-                #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("tray", anchor: .bottom) }
-                #endif
-            }
+                .onAppear {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("habits", anchor: .top) }
+                    #endif
+                }
             }
             .scrollIndicators(.hidden)
-            .background(alignment: .top) {
-                // the wall above the fold when you pull down, the tray's colour below
-                VStack(spacing: 0) { Color.denWall.frame(height: 600); Color.denTray }.ignoresSafeArea()
-            }
+            .background(Color.fgSurface.ignoresSafeArea())
             .overlay(alignment: .top) {
                 if let m = den.milestone {
                     MilestoneBanner(habit: m.habit, days: m.days) { withAnimation { den.milestone = nil } }
@@ -65,32 +62,26 @@ struct DenView: View {
 
     private var header: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.cream)
-                    .contentTransition(.numericText())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.fgAppTitle).tracking(-0.85).foregroundStyle(Color.fgInk)
                 if den.isToday {
-                    Text(subtitle).font(.subheadline.weight(.semibold)).foregroundStyle(Color.cream.opacity(0.6))
+                    Text(subtitle).font(.fg(14, .semibold, relativeTo: .subheadline)).foregroundStyle(Color.fgMuted)
                 } else {
                     Button { withAnimation(.snappy) { den.selectedDay = den.today }; picked += 1 } label: {
-                        Text("Filling in \(den.selectedDay.date().formatted(.dateTime.month(.wide).day())). Back to today")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.foxOrange)
+                        Text("Back to today")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DraftedButtonStyle(kind: .link))
                 }
             }
             Spacer()
-            Button { editing = true } label: {
-                Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.cream).frame(width: 42, height: 42)
-                    .background(Color.cream.opacity(0.08), in: Circle())
-            }
-            .accessibilityLabel("Habits and settings")
+            Button { editing = true } label: { Image(systemName: "line.3.horizontal") }
+                .buttonStyle(SquareButtonStyle())
+                .accessibilityLabel("Habits and settings")
         }
     }
 
     private var title: String {
         let d = den.selectedDay
-        if d == den.today { return d.date().formatted(.dateTime.weekday(.wide)) }
         if d == den.today.adding(-1) { return "Yesterday" }
         return d.date().formatted(.dateTime.weekday(.wide))
     }
@@ -101,63 +92,45 @@ struct DenView: View {
         return n >= 2 ? "\(date), \(n) good days in a row" : date
     }
 
-    // MARK: the tray of habits
+    // MARK: habits
 
-    private var tray: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(den.isToday ? "Today" : title).font(.title2.weight(.heavy)).foregroundStyle(Color.cream)
-                Spacer()
-                let n = den.ledger.activeHabits.count
-                if n > 0 {
-                    Text(den.doneCount == n ? "All done" : "\(den.doneCount) of \(n) done")
-                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.cream.opacity(0.55))
-                        .contentTransition(.numericText())
-                }
-            }
-            .padding(.horizontal, 4)
+    private var habits: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let n = den.ledger.activeHabits.count
+            RuledHeader(title: den.isToday ? "Today" : "\(title), \(den.selectedDay.date().formatted(.dateTime.month(.abbreviated).day()))",
+                        note: n == 0 ? nil : (den.doneCount == n ? "All done" : "\(den.doneCount) of \(n) done"))
+                .padding(.bottom, 4)
 
-            if den.ledger.activeHabits.isEmpty {
-                Button { editing = true } label: {
-                    Label("Pick a few habits for him", systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent).tint(Color.foxOrange).controlSize(.large)
+            if n == 0 {
+                Button("Pick a few habits") { editing = true }
+                    .buttonStyle(DraftedButtonStyle(kind: .outline)).padding(.top, 16)
             }
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(den.ledger.activeHabits) { h in
-                    HabitTile(habit: h, completion: den.completion(h), progress: den.progressText(h),
-                              streak: den.ledger.streak(h, today: den.today),
-                              onLog: { from in log(h, from: from) },
-                              onOpen: { path.append(h.id) },
-                              onUndo: { den.untap(h); logged += 1 })
-                }
+            ForEach(den.ledger.activeHabits) { h in
+                HabitRow(habit: h, completion: den.completion(h), progress: den.progressText(h),
+                         streak: den.ledger.streak(h, today: den.today),
+                         onLog: { from in log(h, from: from) },
+                         onOpen: { path.append(h.id) },
+                         onUndo: { den.untap(h); logged += 1 })
+                Rectangle().fill(Color.fgLine).frame(height: 1)
             }
 
             if den.healthState == .notAsked, den.ledger.activeHabits.contains(where: \.fromHealth) {
-                Button { Task { await den.connectHealth() } } label: {
-                    Label("Count steps, exercise and sleep from Apple Health", systemImage: "heart.fill")
-                        .font(.subheadline.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 4)
-                }
-                .buttonStyle(.borderedProminent).tint(Color.foxOrange).controlSize(.large)
+                Button("Count steps, exercise and sleep from Apple Health") { Task { await den.connectHealth() } }
+                    .buttonStyle(DraftedButtonStyle(kind: .outline)).padding(.top, 20)
             }
 
-            Button {
+            Button(den.isRestDay ? "Undo the rest day" : (den.isToday ? "Take today off" : "Make it a rest day")) {
                 withAnimation(.snappy) { den.setRestDay(!den.isRestDay) }; picked += 1
-            } label: {
-                Label(den.isRestDay ? "\(den.isToday ? "Today" : "This day") is a rest day. Undo" : "Take \(den.isToday ? "today" : "this day") off",
-                      systemImage: den.isRestDay ? "moon.zzz.fill" : "moon.zzz")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.cream.opacity(den.isRestDay ? 0.85 : 0.5))
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("A rest day doesn't count against him or your streaks")
+            .buttonStyle(DraftedButtonStyle(kind: .link))
+            .padding(.top, 24)
+            .accessibilityHint("A rest day doesn't count against him or any streak")
+            if den.isRestDay {
+                Text("A rest day. It won't count against him or any streak.")
+                    .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted).padding(.top, 10)
+            }
         }
-        .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 40)
-        .frame(maxWidth: .infinity)
-        .background(Color.denTray, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous))
-        .padding(.top, -18)
     }
 
     private func log(_ h: Habit, from: CGPoint) {
@@ -171,7 +144,7 @@ struct DenView: View {
         Task {
             try? await Task.sleep(for: .milliseconds(560))
             if spark?.id == s.id { spark = nil }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { bump = h.meter }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { bump = h.meter }
             try? await Task.sleep(for: .milliseconds(260))
             withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { bump = nil }
         }
@@ -180,7 +153,8 @@ struct DenView: View {
 
 // MARK: the week
 
-/// The last seven days: a ring each for how much got done. Tap one to fill in a day you forgot.
+/// The last seven days, a dot each: filled sage when everything got done, part-filled for part.
+/// Tap one to fill in a day you forgot.
 struct WeekStrip: View {
     @EnvironmentObject var den: DenModel
     var onPick: () -> Void
@@ -189,30 +163,25 @@ struct WeekStrip: View {
         HStack(spacing: 0) {
             ForEach(den.week, id: \.self) { d in
                 let c = den.ledger.dayCompletion(on: d) ?? 0, on = d == den.selectedDay, rest = den.ledger.isRestDay(d)
-                Button {
-                    withAnimation(.snappy) { den.selectedDay = d }; onPick()
-                } label: {
-                    VStack(spacing: 7) {
-                        ZStack {
-                            Circle().stroke(Color.cream.opacity(0.1), lineWidth: 4)
-                            Circle().trim(from: 0, to: c).stroke(Color.foxOrange, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            if on { Circle().fill(Color.foxOrange).padding(5) }
-                            Group {
-                                if rest { Image(systemName: "moon.zzz.fill").font(.system(size: 11, weight: .bold)) }
-                                else if c >= 1 && !on { Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)) }
-                                else { Text(d.date().formatted(.dateTime.day())).font(.system(size: 13, weight: .heavy)) }
-                            }
-                            .foregroundStyle(on ? Color.ink : Color.cream.opacity(c >= 1 ? 0.9 : 0.55))
-                        }
-                        .frame(width: 38, height: 38)
-                        .animation(.easeOut(duration: 0.5), value: c)
+                Button { withAnimation(.snappy) { den.selectedDay = d }; onPick() } label: {
+                    VStack(spacing: 10) {
                         Text(d.date().formatted(.dateTime.weekday(.narrow)))
-                            .font(.caption2.weight(.heavy))
-                            .foregroundStyle(Color.cream.opacity(on ? 1 : 0.5))
+                            .font(.fg(12, .bold, relativeTo: .caption))
+                            .foregroundStyle(on ? Color.fgInk : Color.fgMuted)
+                        ZStack {
+                            if rest {
+                                Image(systemName: "moon.zzz").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.fgMuted)
+                            } else {
+                                Circle().stroke(c > 0 ? Color.fgSage : Color.fgLineStrong, lineWidth: 1.5)
+                                Pie(fraction: c).fill(Color.fgSage)
+                            }
+                        }
+                        .frame(width: 14, height: 14)
+                        .padding(4)
+                        .overlay { if on { Circle().stroke(Color.fgInk, lineWidth: 1.5) } }
+                        .animation(.easeOut(duration: 0.4), value: c)
                     }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(d.date().formatted(.dateTime.weekday(.wide).month().day())), \(rest ? "rest day" : "\(Int((c * 100).rounded())) percent done")")
@@ -222,10 +191,57 @@ struct WeekStrip: View {
     }
 }
 
-// MARK: a habit tile
+struct Pie: Shape {
+    var fraction: Double
+    var animatableData: Double { get { fraction } set { fraction = newValue } }
+    func path(in r: CGRect) -> Path {
+        guard fraction > 0 else { return Path() }
+        if fraction >= 1 { return Path(ellipseIn: r) }
+        return Path { p in
+            let c = CGPoint(x: r.midX, y: r.midY)
+            p.move(to: c)
+            p.addArc(center: c, radius: r.width / 2, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
+            p.closeSubpath()
+        }
+    }
+}
 
-/// One habit. Its colour rises from the bottom as you go, and it's all colour once it's done.
-struct HabitTile: View {
+// MARK: vitals
+
+/// His four vitals as small stats: the name, the number, a sage bar.
+struct VitalsGrid: View {
+    var vitals: Vitals
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(vitals.meters, id: \.self) { m in
+                let v = vitals[m] ?? 0
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(m.title).font(.fgCaption).foregroundStyle(Color.fgMuted)
+                    Text("\(Int((v * 100).rounded()))").font(.fgStat).tracking(-0.6).monospacedDigit()
+                        .foregroundStyle(Color.fgInk).contentTransition(.numericText())
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(Color.fgSunk)
+                            Rectangle().fill(Color.fgSage).frame(width: g.size.width * v)
+                        }
+                    }
+                    .frame(height: 4).clipShape(RoundedRectangle(cornerRadius: 2))
+                    .padding(.top, 2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.easeOut(duration: 0.6), value: v)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(m.title), \(Int((v * 100).rounded())) out of 100")
+            }
+        }
+    }
+}
+
+// MARK: a habit row
+
+/// One habit: its icon, name, how far along, its streak, and a square button to log it (or "Health" when
+/// Apple Health counts it). The row opens its streak page.
+struct HabitRow: View {
     var habit: Habit
     var completion: Double
     var progress: String
@@ -237,108 +253,64 @@ struct HabitTile: View {
 
     private var done: Bool { completion >= 1 }
     private var logs: Bool { habit.source == .tap }
-    private var tint: Color { .meter(habit.meter) }
 
     var body: some View {
-        Button { logs ? onLog(CGPoint(x: frame.midX, y: frame.midY)) : onOpen() } label: {
-            ZStack(alignment: .topLeading) {
-                Liquid(level: done ? 1 : completion, wavy: !done && completion > 0)
-                    .fill(tint.opacity(done ? 1 : 0.28))
-                    .animation(.spring(response: 0.55, dampingFraction: 0.75), value: completion)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        Image(systemName: habit.symbol).font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(done ? Color.ink : tint)
-                            .symbolEffect(.bounce, value: done)
-                        Spacer()
-                        if streak >= 2 {
-                            Label("\(streak)", systemImage: "flame.fill").labelStyle(Tight())
-                                .font(.caption.weight(.heavy))
-                                .foregroundStyle(done ? Color.ink.opacity(0.8) : Color.foxOrange)
-                                .contentTransition(.numericText())
+        HStack(spacing: 14) {
+            Button(action: onOpen) {
+                HStack(spacing: 14) {
+                    Image(systemName: habit.symbol).font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(done ? Color.fgSageText : Color.fgMuted).frame(width: 26)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(habit.name).font(.fgHeading3).foregroundStyle(Color.fgInk)
+                        HStack(spacing: 10) {
+                            Text(progress).contentTransition(.numericText())
+                            if streak >= 2 { Text("\(streak) days").foregroundStyle(Color.fgSageText).contentTransition(.numericText()) }
+                        }
+                        .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
+                        if completion > 0, !done {
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Rectangle().fill(Color.fgSunk)
+                                    Rectangle().fill(Color.fgSage).frame(width: g.size.width * completion)
+                                }
+                            }
+                            .frame(height: 3).clipShape(RoundedRectangle(cornerRadius: 1.5)).padding(.top, 6)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.8), value: completion)
                         }
                     }
-                    Spacer(minLength: 10)
-                    HStack(alignment: .bottom) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(habit.name).font(.system(size: 17, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(progress).font(.caption.weight(.bold)).opacity(0.65).lineLimit(1).minimumScaleFactor(0.8)
-                                .contentTransition(.numericText())
-                        }
-                        Spacer(minLength: 4)
-                        badge
-                    }
+                    Spacer(minLength: 8)
                 }
-                .foregroundStyle(done ? Color.ink : Color.cream)
-                .padding(14)
+                .contentShape(Rectangle())
             }
-            .frame(height: 104)
-            .background(Color.cream.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(habit.name), \(progress)\(streak >= 2 ? ", \(streak) days in a row" : "")")
+            .accessibilityHint("Opens its streak and calendar")
+
+            if logs {
+                Button { onLog(CGPoint(x: frame.midX, y: frame.midY)) } label: {
+                    Image(systemName: habit.target <= 1 || done ? "checkmark" : "plus")
+                }
+                .buttonStyle(SquareButtonStyle(filled: done))
+                .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .named("den")) }
+                    .onChange(of: g.frame(in: .named("den"))) { _, f in frame = f } })
+                .accessibilityLabel(habit.target <= 1 ? (done ? "Untick \(habit.name)" : "Tick off \(habit.name)") : "Add one to \(habit.name)")
+            } else {
+                Text("Health").font(.fg(12, .bold, relativeTo: .caption)).foregroundStyle(Color.fgMuted)
+                    .frame(width: 52, alignment: .trailing)
+                    .accessibilityLabel("Counted from Apple Health")
+            }
         }
-        .buttonStyle(Squish())
-        .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .named("den")) }
-            .onChange(of: g.frame(in: .named("den"))) { _, f in frame = f } })
+        .padding(.vertical, 14)
         .contextMenu {
             Button { onOpen() } label: { Label("Streak and calendar", systemImage: "calendar") }
             if logs, completion > 0 {
                 Button { onUndo() } label: { Label(habit.target <= 1 ? "Not done after all" : "Take one back", systemImage: "arrow.uturn.backward") }
             }
         }
-        .accessibilityLabel("\(habit.name), \(progress)\(streak >= 2 ? ", \(streak) days in a row" : "")")
-        .accessibilityHint(logs ? (habit.target <= 1 ? (done ? "Double-tap to untick" : "Double-tap to tick off") : "Double-tap to add one") : "From Apple Health. Double-tap for its streak")
-        .accessibilityAction(named: "Streak and calendar") { onOpen() }
-    }
-
-    @ViewBuilder private var badge: some View {
-        if logs {
-            Image(systemName: habit.target <= 1 ? (done ? "checkmark" : "checkmark") : (done ? "checkmark" : "plus"))
-                .font(.system(size: 13, weight: .heavy))
-                .frame(width: 30, height: 30)
-                .background(done ? Color.ink.opacity(0.12) : Color.cream.opacity(0.1), in: Circle())
-                .overlay(Circle().stroke(done ? .clear : Color.cream.opacity(0.35), lineWidth: 1.5))
-                .opacity(habit.target <= 1 && !done ? 0.8 : 1)
-        } else {
-            Image(systemName: "heart.fill").font(.system(size: 11, weight: .bold)).opacity(0.4)
-        }
     }
 }
 
-/// The fill: a level from the bottom, with a soft wave on top while it's partway.
-struct Liquid: Shape {
-    var level: Double
-    var wavy: Bool
-    var animatableData: Double { get { level } set { level = newValue } }
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let y = r.maxY - r.height * min(max(level, 0), 1)
-        guard level > 0 else { return p }
-        p.move(to: CGPoint(x: r.minX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: y))
-        if wavy {
-            let a: CGFloat = 4
-            p.addCurve(to: CGPoint(x: r.midX, y: y), control1: CGPoint(x: r.width * 0.2, y: y - a), control2: CGPoint(x: r.width * 0.3, y: y + a))
-            p.addCurve(to: CGPoint(x: r.maxX, y: y), control1: CGPoint(x: r.width * 0.7, y: y - a), control2: CGPoint(x: r.width * 0.8, y: y + a))
-        } else {
-            p.addLine(to: CGPoint(x: r.maxX, y: y))
-        }
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-        p.closeSubpath()
-        return p
-    }
-}
-
-struct Squish: ButtonStyle {
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.scaleEffect(c.isPressed ? 0.95 : 1).animation(.spring(response: 0.25, dampingFraction: 0.6), value: c.isPressed)
-    }
-}
-
-struct Tight: LabelStyle {
-    func makeBody(configuration c: Configuration) -> some View { HStack(spacing: 3) { c.icon; c.title } }
-}
-
-// MARK: the spark
+// MARK: the dot that flies into his den
 
 struct Spark: Equatable {
     let id = UUID()
@@ -347,16 +319,11 @@ struct Spark: Equatable {
     var to: CGPoint
 }
 
-/// A little glowing dot that arcs from the tile up into his den.
 struct SparkView: View {
     let spark: Spark
     @State private var t: CGFloat = 0
     var body: some View {
-        Circle()
-            .fill(Color.meter(spark.meter))
-            .frame(width: 18, height: 18)
-            .shadow(color: Color.meter(spark.meter), radius: 10)
-            .scaleEffect(1 - 0.4 * t)
+        Circle().fill(Color.fgSage).frame(width: 12, height: 12)
             .modifier(Arc(from: spark.from, to: spark.to, t: t))
             .onAppear { withAnimation(.easeIn(duration: 0.55)) { t = 1 } }
     }
@@ -366,8 +333,7 @@ struct Arc: GeometryEffect {
     var from: CGPoint, to: CGPoint, t: CGFloat
     var animatableData: CGFloat { get { t } set { t = newValue } }
     func effectValue(size: CGSize) -> ProjectionTransform {
-        let lift = min(from.y, to.y) - 90
-        let c = CGPoint(x: (from.x + to.x) / 2, y: lift)
+        let c = CGPoint(x: (from.x + to.x) / 2, y: min(from.y, to.y) - 90)
         let u = 1 - t
         let x = u * u * from.x + 2 * u * t * c.x + t * t * to.x
         let y = u * u * from.y + 2 * u * t * c.y + t * t * to.y
@@ -375,34 +341,7 @@ struct Arc: GeometryEffect {
     }
 }
 
-// MARK: colours
-
-/// Behind other screens (a habit's page, onboarding): the den's wall at dusk with a warm glow.
+/// Behind the other screens: the plain Fox-blue page.
 struct DenBackground: View {
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color.denWall, Color.denTray], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Color.foxOrange.opacity(0.18), .clear], center: UnitPoint(x: 0.5, y: 0.15),
-                           startRadius: 10, endRadius: 280)
-        }
-    }
-}
-
-extension Color {
-    static let foxOrange = Color(red: 1.0, green: 0.48, blue: 0.27)
-    static let cream = Color(red: 1.0, green: 0.945, blue: 0.863)     // #FFF1DC, his outline
-    static let ink = Color(red: 0.14, green: 0.08, blue: 0.06)        // text on a full tile
-    static let denWall = Color(red: 0.106, green: 0.145, blue: 0.188) // #1B2530
-    static let denWallLow = Color(red: 0.141, green: 0.188, blue: 0.231)
-    static let denFloor = Color(red: 0.231, green: 0.169, blue: 0.145) // #3B2B25
-    static let denFloorDeep = Color(red: 0.173, green: 0.129, blue: 0.114)
-    static let denTray = Color(red: 0.102, green: 0.078, blue: 0.067)  // #1A1411
-    static func meter(_ m: Meter) -> Color {
-        switch m {
-        case .energy: return Color(red: 1.0, green: 0.74, blue: 0.30)
-        case .rest: return Color(red: 0.55, green: 0.66, blue: 1.0)
-        case .focus: return Color(red: 0.46, green: 0.86, blue: 0.70)
-        case .spirit: return Color(red: 1.0, green: 0.55, blue: 0.66)
-        }
-    }
+    var body: some View { Color.fgSurface }
 }

@@ -33,6 +33,9 @@ struct HabitsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.fgSurface)
+            .listRowBackground(Color.fgRaised)
             .navigationTitle("Habits")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $adding) {
@@ -107,7 +110,9 @@ struct HabitEditor: View {
                 Section { Button("Delete Habit", role: .destructive) { den.delete(habit); dismiss() } }
             }
         }
-        .navigationTitle(isNew ? "New Habit" : habit.name)
+        .scrollContentBackground(.hidden)
+        .background(Color.fgSurface)
+        .navigationTitle(isNew ? "New habit" : habit.name)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(isNew ? "Add" : "Save") { den.save(habit); dismiss() }

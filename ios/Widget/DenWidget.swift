@@ -80,7 +80,7 @@ struct DenWidgetView: View {
            let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
             Image(uiImage: img).resizable().scaledToFit().accessibilityLabel("Narmeset")
         } else {
-            Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(Color(red: 1, green: 0.48, blue: 0.27))
+            Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(Color(red: 1, green: 0.463, blue: 0.341))
         }
     }
 
@@ -114,20 +114,12 @@ struct DenWidgetView: View {
 }
 
 struct WidgetBackground: View {
-    var body: some View {
-        LinearGradient(colors: [Color(red: 0.07, green: 0.10, blue: 0.14), Color(red: 0.12, green: 0.17, blue: 0.21)], startPoint: .top, endPoint: .bottom)
-    }
+    var body: some View { Color(red: 0.039, green: 0.161, blue: 0.224) }   // Foxglove's Fox blue
 }
 
 enum WidgetColors {
-    static func meter(_ m: Meter) -> Color {
-        switch m {
-        case .energy: return Color(red: 1.0, green: 0.74, blue: 0.30)
-        case .rest: return Color(red: 0.55, green: 0.66, blue: 1.0)
-        case .focus: return Color(red: 0.46, green: 0.86, blue: 0.70)
-        case .spirit: return Color(red: 1.0, green: 0.55, blue: 0.66)
-        }
-    }
+    /// Foxglove's sage, for healthy progress.
+    static func meter(_ m: Meter) -> Color { Color(red: 0.498, green: 0.639, blue: 0.569) }
 }
 
 /// The fox stills the app saves in the app group (FoxView.swift's FoxSnapshots, same file names).

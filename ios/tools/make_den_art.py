@@ -1,163 +1,213 @@
 #!/usr/bin/env python3
 """Draws the things in Narmeset's den, each at four levels (0 low .. 3 full), as SVGs in the app's asset
 catalog. One per vital: Energy is his food bowl, Rest his bed, Spirit his plant, Focus his desk.
-Drawn like him: cream outlines (his "glow" line), warm fills, near-black details. Run after changing them:
+
+Drawn the Foxglove way, as pencil sketches: every line twice, slightly off, with a small bow and a little
+overrun; sparse diagonal hatching instead of shading; chalk (cream) lines for the app's dark Fox-blue page;
+and at most one filled shape per drawing, in coral. Seeded, so the same run gives the same drawings.
 
     python3 ios/tools/make_den_art.py            # add --preview to write /tmp/den-art.html to look at
 """
-import json, pathlib, sys
+import json, math, pathlib, random, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASSETS = HERE.parent / "App" / "Assets.xcassets"
-CREAM, INK, DARK = "#FFF1DC", "#1E1714", "#3A2620"
+CHALK, CORAL = "#F4EDE2", "#FF7657"
 W, H = 200, 160
-LINE = f'stroke="{CREAM}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"'
-THIN = f'stroke="{INK}" stroke-width="2" stroke-linecap="round" fill="none"'
 
 
-def svg(body):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{body}</svg>'
+class Pencil:
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+        self.out = []
 
+    def _j(self, v=1.2):
+        return self.r.uniform(-v, v)
 
-def shadow(cx=100, w=78):
-    return f'<ellipse cx="{cx}" cy="150" rx="{w}" ry="7" fill="#000" opacity=".28"/>'
+    def line(self, a, b, weight=1.0, faint=False, twice=True):
+        """A drawn line from a to b: overruns its ends a little and bows slightly."""
+        (x1, y1), (x2, y2) = a, b
+        L = math.hypot(x2 - x1, y2 - y1) or 1
+        ux, uy = (x2 - x1) / L, (y2 - y1) / L
+        for k in range(2 if twice else 1):
+            o1, o2 = self.r.uniform(0.5, 3.5), self.r.uniform(0.5, 3.0)
+            sx, sy = x1 - ux * o1 + self._j(0.6), y1 - uy * o1 + self._j(0.6)
+            ex, ey = x2 + ux * o2 + self._j(0.6), y2 + uy * o2 + self._j(0.6)
+            bow = self.r.uniform(-0.9, 0.9) * min(1.0, L / 60)
+            mx, my = (sx + ex) / 2 - uy * bow, (sy + ey) / 2 + ux * bow
+            op = self.r.uniform(0.18, 0.3) if faint else self.r.uniform(0.5, 0.88)
+            w = (0.9 if faint else self.r.uniform(1.1, 1.7)) * weight
+            self.out.append(f'<path d="M{sx:.1f},{sy:.1f} Q{mx:.1f},{my:.1f} {ex:.1f},{ey:.1f}" stroke-width="{w:.2f}" opacity="{op:.2f}"/>')
+
+    def poly(self, pts, closed=True, **kw):
+        for i in range(len(pts) - (0 if closed else 1)):
+            self.line(pts[i], pts[(i + 1) % len(pts)], **kw)
+
+    def curve(self, pts, weight=1.0):
+        """A freehand curve through points, drawn twice."""
+        for _ in range(2):
+            q = [(x + self._j(0.9), y + self._j(0.9)) for x, y in pts]
+            d = f"M{q[0][0]:.1f},{q[0][1]:.1f} " + " ".join(
+                f"Q{q[i][0]:.1f},{q[i][1]:.1f} {(q[i][0] + q[i + 1][0]) / 2:.1f},{(q[i][1] + q[i + 1][1]) / 2:.1f}" for i in range(1, len(q) - 1))
+            d += f" L{q[-1][0]:.1f},{q[-1][1]:.1f}"
+            self.out.append(f'<path d="{d}" stroke-width="{self.r.uniform(1.1, 1.6) * weight:.2f}" opacity="{self.r.uniform(0.5, 0.85):.2f}"/>')
+
+    def ellipse(self, cx, cy, rx, ry, weight=1.0):
+        for _ in range(2):
+            self.out.append(f'<ellipse cx="{cx + self._j(0.8):.1f}" cy="{cy + self._j(0.6):.1f}" rx="{rx + self._j(1):.1f}" '
+                            f'ry="{ry + self._j(0.6):.1f}" stroke-width="{self.r.uniform(1.1, 1.6) * weight:.2f}" opacity="{self.r.uniform(0.5, 0.85):.2f}"/>')
+
+    def hatch(self, x0, x1, ytop, ybot, gap=6, slant=8):
+        """Sparse diagonal hatching across a band."""
+        x = x0
+        while x < x1:
+            self.out.append(f'<path d="M{x + self._j(1):.1f},{ybot + self._j(1):.1f} L{x + slant + self._j(1):.1f},{ytop + self._j(1):.1f}" '
+                            f'stroke-width="{self.r.uniform(0.7, 1.0):.2f}" opacity="{self.r.uniform(0.22, 0.4):.2f}"/>')
+            x += gap + self._j(1.5)
+
+    def ground(self, x0, x1, y=148):
+        self.line((x0, y), (x1, y), faint=True)
+
+    def svg(self, fill=""):
+        lines = "".join(self.out)
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{fill}'
+                f'<g fill="none" stroke="{CHALK}" stroke-linecap="round" stroke-linejoin="round">{lines}</g></svg>')
 
 
 # ---- Energy: his food bowl ----
 def bowl(level):
-    kib = ["#C98B4A", "#B47436", "#D9A05E"]
-    b = shadow(100, 70)
-    pile = ""
-    if level >= 1:   # kibble: a few, half, heaped
-        rows = {1: [(78, 108), (122, 110)], 2: [(70, 106), (86, 102), (102, 104), (118, 101), (132, 106), (94, 96), (110, 95)],
-                3: [(66, 104), (80, 98), (95, 92), (110, 90), (124, 95), (136, 102), (86, 86), (102, 82), (118, 84), (96, 74), (110, 72)]}[level]
-        pile = "".join(f'<circle cx="{x}" cy="{y}" r="8" fill="{kib[i % 3]}" stroke="{INK}" stroke-width="1.6"/>' for i, (x, y) in enumerate(rows))
-    apple = ""
-    if level == 3:
-        apple = (f'<path d="M100 44 C84 40 78 58 86 70 C92 79 98 76 102 74 C106 76 113 79 118 70 C125 57 116 40 102 44 Z" fill="#E5484D" {LINE}/>'
-                 f'<path d="M102 44 C101 36 104 31 108 28" {THIN}/><path d="M104 36 C112 30 120 32 122 36 C114 40 108 39 104 36 Z" fill="#6FBF73" stroke="{INK}" stroke-width="1.6"/>'
-                 f'<path d="M92 52 C90 56 90 60 92 63" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".7"/>')
-    crumbs = "" if level else f'<circle cx="86" cy="113" r="2.5" fill="#C98B4A"/><circle cx="116" cy="115" r="2" fill="#C98B4A"/>'
-    body = (f'<path d="M34 106 L48 142 Q100 156 152 142 L166 106 Z" fill="#5B8DD6" {LINE}/>'
-            f'<path d="M48 124 Q100 136 152 124" stroke="#8FB4EA" stroke-width="5" fill="none" stroke-linecap="round"/>'
-            f'<text x="100" y="146" font-family="Arial Rounded MT Bold, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle" fill="{CREAM}">N</text>')
-    rim = f'<ellipse cx="100" cy="106" rx="66" ry="14" fill="#3E6DB5" {LINE}/>'
-    inside = f'<ellipse cx="100" cy="108" rx="56" ry="9" fill="#2B4F86"/>'
-    return svg(b + body + rim + inside + crumbs + pile + apple)
+    p = Pencil(100 + level)
+    p.ground(30, 170)
+    p.ellipse(100, 104, 58, 13)                                     # the rim
+    p.curve([(42, 106), (50, 136), (100, 146), (150, 136), (158, 106)])
+    p.line((60, 140), (140, 140), faint=True)
+    p.hatch(58, 140, 122, 138, gap=7)
+    fill = ""
+    if level == 1:
+        for x, y in [(84, 106), (112, 108)]: p.ellipse(x, y, 6, 4)
+        fill = f'<circle cx="98" cy="108" r="5" fill="{CORAL}"/>'
+    elif level >= 2:
+        top = 92 if level == 2 else 74
+        mound = f'M60,104 Q78,{top} 100,{top - 4} Q122,{top} 140,104 Q100,112 60,104 Z'
+        fill = f'<path d="{mound}" fill="{CORAL}"/>'
+        p.curve([(58, 104), (78, top), (100, top - 4), (122, top), (142, 104)])
+        for x, y in ([(80, 98), (100, 94), (118, 99)] if level == 2 else [(78, 94), (96, 84), (114, 86), (124, 96), (100, 74)]):
+            p.ellipse(x, y, 5, 3.5, weight=0.8)
+        if level == 3:                                              # an apple on top, lines only
+            p.curve([(100, 74), (86, 66), (88, 48), (100, 52), (112, 48), (116, 66), (100, 74)])
+            p.line((100, 52), (104, 40))
+    else:
+        p.line((82, 108), (86, 108), weight=0.8); p.line((116, 110), (119, 110), weight=0.8)   # crumbs
+    return p.svg(fill)
 
 
 # ---- Rest: his bed ----
 def bed(level):
-    b = shadow(100, 82)
-    if level == 0:   # squashed flat, a lumpy rumple
-        cushion = (f'<path d="M22 138 Q24 122 52 124 Q100 118 148 124 Q178 122 178 138 Q100 152 22 138 Z" fill="#7C5FB0" {LINE}/>'
-                   f'<path d="M60 130 Q72 126 84 131 M112 128 Q126 124 138 130" {THIN}/>')
-    else:
-        lift = {1: 0, 2: 4, 3: 8}[level]
-        cushion = (f'<path d="M18 132 Q16 {104 - lift} 48 {104 - lift} L152 {104 - lift} Q184 {104 - lift} 182 132 Q182 148 100 148 Q18 148 18 132 Z" fill="#7C5FB0" {LINE}/>'
-                   f'<path d="M40 {120 - lift} Q100 {130 - lift} 160 {120 - lift}" stroke="#A58AD6" stroke-width="5" fill="none" stroke-linecap="round"/>')
-    blanket = ""
-    if level >= 2:
-        blanket = (f'<path d="M96 110 Q130 98 166 108 L172 140 Q140 146 104 142 Z" fill="#3FA7A3" {LINE}/>'
-                   f'<path d="M112 116 L118 138 M128 112 L134 140 M144 110 L150 140" stroke="#7FD1CC" stroke-width="3" stroke-linecap="round"/>')
-    extras = ""
-    if level == 3:
-        extras = (f'<path d="M36 102 Q40 84 62 86 Q84 84 86 100 Q84 112 60 112 Q38 112 36 102 Z" fill="{CREAM}" stroke="{INK}" stroke-width="2"/>'
-                  f'<path d="M150 40 A16 16 0 1 0 166 62 A12 12 0 1 1 150 40 Z" fill="#FFD23F" stroke="{INK}" stroke-width="1.6"/>'
-                  f'<text x="120" y="70" font-family="Arial Rounded MT Bold, Arial, sans-serif" font-size="16" font-weight="700" fill="{CREAM}" opacity=".85">z</text>'
-                  f'<text x="132" y="54" font-family="Arial Rounded MT Bold, Arial, sans-serif" font-size="12" font-weight="700" fill="{CREAM}" opacity=".7">z</text>')
-    elif level == 1:
-        extras = f'<path d="M40 112 Q46 100 64 102 Q80 102 82 110 Q80 118 62 118 Q42 118 40 112 Z" fill="#E8DCC8" stroke="{INK}" stroke-width="2"/>'
-    return svg(b + cushion + blanket + extras)
+    p = Pencil(200 + level)
+    p.ground(10, 190)
+    h = {0: 10, 1: 18, 2: 26, 3: 32}[level]
+    # the cushion: a long rounded box seen from the front-ish
+    p.curve([(22, 140), (18, 140 - h), (34, 132 - h - 8), (100, 128 - h - 12), (166, 132 - h - 8), (182, 140 - h), (178, 140)])
+    p.line((22, 140), (178, 140))
+    p.curve([(36, 136 - h + 4), (100, 130 - h - 2), (164, 136 - h + 4)])          # the dip where he lies
+    p.hatch(26, 172, 140 - h * 0.45, 140, gap=8)
+    fill = ""
+    if level == 0:
+        p.curve([(60, 128), (80, 126), (100, 130)]); p.curve([(118, 127), (140, 125)])   # creases, flat
+    if level == 1:
+        p.curve([(70, 118), (84, 112), (98, 118)]); p.curve([(120, 116), (138, 112), (150, 118)])  # lumps
+    if level >= 2:                                                  # a blanket over one end
+        p.poly([(110, 102 - (level - 2) * 6), (176, 108 - (level - 2) * 6), (172, 140), (116, 140)], closed=False)
+        for x in range(120, 170, 10): p.line((x, 110 - (level - 2) * 6), (x - 4, 138), weight=0.7)
+    if level == 3:                                                  # a plump pillow, the coral thing
+        fill = f'<path d="M34,96 Q58,82 86,92 Q90,106 82,112 Q56,118 34,110 Q28,102 34,96 Z" fill="{CORAL}"/>'
+        p.curve([(33, 96), (58, 82), (87, 92), (90, 106), (82, 113), (56, 119), (33, 110), (33, 96)])
+    return p.svg(fill)
 
 
 # ---- Spirit: his plant ----
 def plant(level):
-    b = shadow(100, 50)
-    pot = (f'<path d="M70 108 L78 148 L122 148 L130 108 Z" fill="#C8643B" {LINE}/>'
-           f'<rect x="64" y="100" width="72" height="14" rx="5" fill="#D9784E" {LINE}/>')
-    soil = '<ellipse cx="100" cy="101" rx="30" ry="4" fill="#4A2E22"/>'
-    green, light = "#5DBB63", "#8EDB8E"
-    def leaf(x, y, ang, size=1.0, colour=green):
-        s = size
-        return (f'<g transform="translate({x} {y}) rotate({ang}) scale({s})">'
-                f'<path d="M0 0 C10 -16 32 -18 40 -8 C30 4 12 8 0 0 Z" fill="{colour}" stroke="{INK}" stroke-width="1.8"/>'
-                f'<path d="M4 -1 C14 -6 24 -8 34 -8" stroke="{light if colour == green else "#C9A27A"}" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>')
-    if level == 0:   # wilting: a bent brown stem, leaves hanging
-        stem = f'<path d="M100 100 C100 80 104 66 118 62 C128 60 132 70 128 80" stroke="#9C7A4E" stroke-width="5" fill="none" stroke-linecap="round"/>'
-        leaves = leaf(126, 80, 100, 0.7, "#B38B5A") + leaf(102, 84, 150, 0.6, "#B38B5A")
-        petal = '<path d="M84 146 C86 140 92 140 92 146" fill="#B38B5A" stroke="#1E1714" stroke-width="1.4"/>'
-        return svg(b + stem + pot + soil + leaves + petal)
-    heights = {1: 74, 2: 46, 3: 34}
-    top = heights[level]
-    stem = f'<path d="M100 100 C98 {top + 30} 102 {top + 12} 100 {top}" stroke="#3E8E4A" stroke-width="5" fill="none" stroke-linecap="round"/>'
-    leaves = leaf(100, 84, -150, 0.6) + leaf(100, 84, -30, 0.6)
-    if level >= 2:
-        leaves += leaf(100, 66, -160, 0.75) + leaf(100, 60, -20, 0.75) + leaf(100, 44 if level == 3 else 50, -95, 0.55)
-    flowers = ""
-    if level == 3:
-        def flower(x, y, c):
-            petals = "".join(f'<ellipse cx="{x}" cy="{y - 9}" rx="6" ry="9" fill="{c}" stroke="{INK}" stroke-width="1.5" transform="rotate({a} {x} {y})"/>' for a in range(0, 360, 72))
-            return petals + f'<circle cx="{x}" cy="{y}" r="5" fill="#FFD23F" stroke="{INK}" stroke-width="1.5"/>'
-        flowers = flower(100, top - 2, "#FF8FA8") + flower(66, 62, "#FFB86B") + flower(134, 58, "#FF8FA8")
-        stem += (f'<path d="M100 76 C86 72 74 70 66 62" stroke="#3E8E4A" stroke-width="4" fill="none" stroke-linecap="round"/>'
-                 f'<path d="M100 70 C114 66 126 64 134 58" stroke="#3E8E4A" stroke-width="4" fill="none" stroke-linecap="round"/>')
-    return svg(b + stem + leaves + flowers + pot + soil)
+    p = Pencil(300 + level)
+    p.ground(50, 150)
+    p.poly([(72, 104), (128, 104), (120, 146), (80, 146)])          # the pot
+    p.line((68, 104), (132, 104)); p.line((70, 112), (130, 112))
+    p.hatch(80, 120, 114, 144, gap=8)
+    fill = ""
+    if level == 0:                                                  # wilting: a stem bent over, a fallen leaf
+        p.curve([(100, 104), (102, 84), (112, 76), (122, 82), (126, 94)])
+        p.curve([(126, 94), (120, 102), (124, 110), (130, 100), (126, 94)])                  # a leaf hanging off it
+        p.curve([(140, 146), (150, 140), (158, 146), (148, 148), (140, 146)])
+    else:
+        top = {1: 82, 2: 52, 3: 40}[level]
+        p.curve([(100, 104), (98, (104 + top) / 2), (100, top)])
+        leaves = {1: [(-1, 90)], 2: [(-1, 92), (1, 80), (-1, 68), (1, 58)], 3: [(-1, 92), (1, 82), (-1, 70), (1, 60), (-1, 50)]}[level]
+        for side, y in leaves:
+            tip = (100 + side * 26, y - 10)
+            p.curve([(100, y), (100 + side * 10, y - 12), tip])
+            p.curve([(100, y), (100 + side * 16, y - 2), tip])
+        if level == 3:                                              # in bloom: the coral thing
+            fill = "".join(f'<circle cx="{100 + 9 * math.cos(a):.1f}" cy="{30 + 9 * math.sin(a):.1f}" r="7" fill="{CORAL}"/>'
+                           for a in [i * 2 * math.pi / 5 - math.pi / 2 for i in range(5)])
+            p.ellipse(100, 30, 4, 4)
+        elif level == 2:
+            fill = f'<circle cx="100" cy="46" r="5" fill="{CORAL}"/>'          # a bud
+    return p.svg(fill)
 
 
 # ---- Focus: his desk ----
 def desk(level):
-    b = shadow(100, 86)
-    wood, dark = "#A8693F", "#7E4B2B"
-    table = (f'<rect x="26" y="96" width="148" height="12" rx="4" fill="{wood}" {LINE}/>'
-             f'<path d="M38 108 L36 148 M162 108 L164 148" {LINE} fill="none"/>'
-             f'<rect x="120" y="108" width="40" height="22" rx="3" fill="{dark}" {LINE}/>'
-             f'<circle cx="140" cy="119" r="2.5" fill="{CREAM}"/>')
-    def paper(x, y, ang, w=30, h=38):
-        return (f'<g transform="rotate({ang} {x + w / 2} {y + h / 2})"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="#F4EFE6" stroke="{INK}" stroke-width="1.8"/>'
-                f'<path d="M{x + 6} {y + 10} h{w - 12} M{x + 6} {y + 17} h{w - 16} M{x + 6} {y + 24} h{w - 12}" stroke="#B9AE9F" stroke-width="1.6"/></g>')
-    def mug(x, y, tipped=False):
-        g = (f'<rect x="{x}" y="{y}" width="20" height="22" rx="4" fill="#E5484D" stroke="{INK}" stroke-width="1.8"/>'
-             f'<path d="M{x + 20} {y + 6} q8 0 8 7 q0 7 -8 7" stroke="{INK}" stroke-width="1.8" fill="none"/>')
-        return f'<g transform="rotate(90 {x + 10} {y + 11})">{g}</g>' if tipped else g
-    if level == 0:   # a mess: papers everywhere, a tipped mug, crumpled balls
-        stuff = (paper(40, 60, -18) + paper(66, 56, 14) + paper(52, 64, 32) + paper(120, 66, -28) +
-                 mug(150, 74, tipped=True) + '<path d="M150 96 q14 2 18 10 q-10 4 -22 -2 z" fill="#7A4A2A" opacity=".8"/>' +
-                 f'<circle cx="62" cy="142" r="7" fill="#F4EFE6" stroke="{INK}" stroke-width="1.6"/><circle cx="128" cy="144" r="6" fill="#F4EFE6" stroke="{INK}" stroke-width="1.6"/>' +
-                 paper(84, 130, 70, 22, 26))
-    elif level == 1:
-        stuff = paper(46, 60, -10) + paper(58, 58, 8) + paper(124, 62, 22) + mug(96, 74)
-    elif level == 2:
-        stuff = paper(48, 60, 0) + paper(50, 57, 3) + mug(132, 74) + f'<path d="M92 92 L120 66" stroke="#FFD23F" stroke-width="5" stroke-linecap="round"/><path d="M120 66 l4 -4" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
-    else:            # tidy, with his lamp on
-        stuff = (f'<defs><radialGradient id="glow"><stop offset="0" stop-color="#FFE7A0" stop-opacity=".75"/><stop offset="1" stop-color="#FFE7A0" stop-opacity="0"/></radialGradient></defs>'
-                 f'<ellipse cx="128" cy="70" rx="44" ry="34" fill="url(#glow)"/>'
-                 f'<path d="M156 96 L156 60 L142 46" {LINE} fill="none"/><path d="M122 46 L144 34 L152 50 Z" fill="#3FA7A3" {LINE}/>'
-                 f'<circle cx="134" cy="52" r="4" fill="#FFF6D0"/>' +
-                 paper(52, 60, 0) + paper(54, 57, 2) + mug(96, 74) +
-                 f'<path d="M100 66 q3 -6 0 -12 M106 66 q3 -6 0 -12" stroke="{CREAM}" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round"/>')
-    return svg(b + table + stuff)
+    p = Pencil(400 + level)
+    p.ground(10, 190)
+    p.poly([(20, 92), (180, 92), (172, 102), (28, 102)])            # the top, a little in perspective
+    for x in (34, 166): p.line((x, 102), (x, 148))
+    p.poly([(120, 102), (162, 102), (162, 122), (120, 122)], closed=False)    # a drawer
+    p.line((136, 112), (146, 112), weight=0.8)
+    p.line((20, 92), (100, 40), faint=True); p.line((180, 92), (100, 40), faint=True)   # construction rays
+    fill = ""
+    if level == 0:                                                  # a mess: papers askew, a mug on its side
+        p.poly([(40, 90), (72, 84), (76, 90), (44, 94)])
+        p.poly([(60, 80), (88, 70), (94, 80), (64, 88)])
+        p.poly([(104, 88), (124, 60), (132, 66), (112, 90)])
+        p.ellipse(150, 86, 10, 6); p.line((140, 86), (160, 86))
+        p.poly([(56, 148), (82, 140), (86, 148)], closed=False)    # one on the floor
+    elif level == 1:                                                # cluttered
+        p.poly([(42, 90), (76, 86), (78, 92), (44, 94)])
+        p.poly([(52, 84), (84, 76), (88, 84), (56, 90)])
+        p.poly([(128, 90), (128, 70), (146, 70), (146, 90)])        # a mug
+        p.line((146, 76), (152, 80)); p.line((152, 80), (146, 86))
+    else:                                                           # tidy: a square stack and a mug
+        for i in range(3 if level == 2 else 4):
+            p.poly([(44, 90 - i * 5), (82, 90 - i * 5), (82, 86 - i * 5), (44, 86 - i * 5)], closed=False, weight=0.8)
+        p.poly([(132, 90), (132, 72), (148, 72), (148, 90)])
+        p.line((148, 76), (154, 80)); p.line((154, 80), (148, 86))
+        if level == 3:                                              # the lamp, its shade the coral thing
+            p.line((104, 92), (114, 92)); p.line((109, 92), (100, 60)); p.line((100, 60), (112, 44))
+            fill = f'<path d="M100,46 L124,34 L130,52 Z" fill="{CORAL}"/>'
+            p.poly([(100, 46), (124, 34), (130, 52)])
+            p.line((126, 54), (138, 82), faint=True); p.line((118, 56), (122, 84), faint=True)
+    return p.svg(fill)
 
 
-ART = {"bowl": bowl, "bed": bed, "plant": plant, "desk": desk}
+THINGS = {"bowl": bowl, "bed": bed, "plant": plant, "desk": desk}
 
 
 def main():
-    for name, draw in ART.items():
+    preview = []
+    for name, draw in THINGS.items():
         for level in range(4):
-            key = f"den-{name}-{level}"
-            d = ASSETS / f"{key}.imageset"
+            body = draw(level)
+            d = ASSETS / f"den-{name}-{level}.imageset"
             d.mkdir(parents=True, exist_ok=True)
-            (d / f"{key}.svg").write_text(draw(level))
+            (d / f"den-{name}-{level}.svg").write_text(body)
             (d / "Contents.json").write_text(json.dumps({
-                "images": [{"filename": f"{key}.svg", "idiom": "universal"}],
+                "images": [{"filename": f"den-{name}-{level}.svg", "idiom": "universal"}],
                 "info": {"author": "xcode", "version": 1},
                 "properties": {"preserves-vector-representation": True}}, indent=2))
-    (ASSETS / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2))
+            preview.append(f'<figure><div>{body}</div><figcaption>{name} {level}</figcaption></figure>')
     if "--preview" in sys.argv:
-        rows = "".join(f'<div>{"".join(ART[n](l) for l in range(4))}</div>' for n in ART)
-        pathlib.Path("/tmp/den-art.html").write_text(f'<body style="margin:0;background:#16202a">{rows}</body>')
-    print(f"{len(ART) * 4} drawings in {ASSETS.relative_to(HERE.parent.parent)}")
+        pathlib.Path("/tmp/den-art.html").write_text(
+            '<body style="background:#0A2939;color:#F4EDE2;font:13px system-ui;display:grid;'
+            'grid-template-columns:repeat(4,220px);gap:12px;padding:20px">' + "".join(preview))
 
 
 if __name__ == "__main__":
