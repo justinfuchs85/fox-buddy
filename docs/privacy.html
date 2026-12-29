@@ -46,7 +46,7 @@
     <li>Apple Health is read-only: steps, exercise minutes and sleep. Those numbers never leave your phone.</li>
     <li>Vitals, streaks, his room and the daily find are all worked out on the phone.</li>
     <li>Both notifications are scheduled by the phone itself. No push service is involved.</li>
-    <li>The link to the desktop fox on your Mac is off until you pair it. When on, it sends only today's habit names, done or not, and today's find.</li>
+    <li>The link to the desktop fox on your Mac is off until you pair it. When on, it sends only today's habit names, done or not, and today's find, sealed so only your Mac can read it.</li>
     <li>No ads, analytics, trackers or AI services.</li>
     <li>You can turn everything off or delete it yourself, without asking anyone.</li>
   </ul>
@@ -58,8 +58,8 @@
   <tr><td>Your habits, daily amounts, rest days, good days, streaks, sketchbook</td><td>The app's private storage on your iPhone</td><td>Only today's habit names, done or not, if you pair the Mac</td></tr>
   <tr><td>Daily totals read from Apple Health</td><td>The app's private storage on your iPhone</td><td>Never</td></tr>
   <tr><td>The usage record (when the app opens, from where, how long)</td><td>A file on your iPhone</td><td>Only if you export it</td></tr>
-  <tr><td>Settings and the Mac pairing code</td><td>The app's settings on your iPhone</td><td>No</td></tr>
-  <tr><td>Today's status for the Mac</td><td>Fox Buddy's relay (Supabase, US)</td><td>Yes, only while paired; each update replaces the last</td></tr>
+  <tr><td>Settings and the Mac pairing code</td><td>The app's settings, and the Keychain for the code, on your iPhone</td><td>No</td></tr>
+  <tr><td>Today's status for the Mac</td><td>Fox Buddy's relay (Supabase, US)</td><td>Yes, only while paired, sealed so only your Mac can read it; each update replaces the last</td></tr>
 </table>
 <p class="muted">Daily amounts and rest days older than 400 days are trimmed. Like any app's data, the app's storage is included in your iPhone's backups if you use them.</p>
 
@@ -73,9 +73,10 @@
 <p>If you pair the iPhone with the Fox Buddy desktop app, the iPhone sends a small status for today: each habit's name and whether it's done, today's count for habits you tap, whether today is a rest day or a good day, how far the next part of his room is, and today's find. No Apple Health numbers, past days or usage record are sent.</p>
 <ul>
   <li>It goes over HTTPS to a single function on Supabase, hosted on AWS in the US.</li>
-  <li>Each pairing uses a random 24-character code. The relay stores only a SHA-256 hash of it, and refuses any request without the right code.</li>
-  <li>Only the latest status is kept, and turning the link off in the app deletes it.</li>
-  <li>The status is stored as plain data rather than end-to-end encrypted, so the people who run the relay could technically read it. Supabase also keeps standard request logs.</li>
+  <li>The status is sealed on your iPhone (AES-GCM) with a key made from your pairing code, and only your Mac can open it. The relay, its operator and Supabase can't read it.</li>
+  <li>Each pairing uses a random 24-character code that never leaves your iPhone (where it's kept in the Keychain) and your Mac. The relay sees only a token made from it, and stores only a SHA-256 hash of that token.</li>
+  <li>Only the latest status is kept. Turning the link off deletes it, and a status not updated for 3 days is deleted automatically.</li>
+  <li>Supabase keeps standard request logs, such as when a request came in and from which network address.</li>
 </ul>
 
 <h2>Sharing</h2>
