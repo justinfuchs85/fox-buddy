@@ -4,15 +4,18 @@
 //   GET    (the Mac)                             -> { status, updated_at }
 //   DELETE (either)                              -> forgets the pair
 //
-// Every request names its pair and proves it with the secret, in the headers x-den-pair and x-den-secret
-// (both come from the pairing code the iPhone shows). Only a SHA-256 of pair:secret is kept. The table is
-// public.foxbuddy_den, reachable only with the service role. 240 requests an hour per pair, statuses up to 8 KB.
+// Every request names its pair and proves it with a token, in the headers x-den-pair and x-den-secret. Both
+// come from the pairing code the iPhone shows: the token is derived from the code's secret one way only, so
+// the relay never sees the secret. Only a SHA-256 of pair:token is kept. The status itself arrives sealed
+// (AES-GCM, with a key from the code that never leaves the iPhone and the Mac), so the relay can't read it.
+// The table is public.foxbuddy_den, reachable only with the service role. 240 requests an hour per pair,
+// statuses up to 8 KB, and a status not updated for 3 days is deleted.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const PAIR = /^[A-Z2-7]{8}$/, SECRET = /^[A-Z2-7]{16}$/;
-const LIMIT = 240, WINDOW_MS = 3600_000, MAX_BODY = 8192;
+const PAIR = /^[A-Z2-7]{8}$/, SECRET = /^([A-Z2-7]{16}|[0-9A-F]{64})$/;      // the 16-letter form is the first version's
+const LIMIT = 240, WINDOW_MS = 3600_000, MAX_BODY = 8192, KEEP_MS = 3 * 86400_000;
 
 const json = (code: number, body: unknown) =>
   new Response(JSON.stringify(body), { status: code, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -32,6 +35,9 @@ Deno.serve(async (req) => {
   const pair = (req.headers.get("x-den-pair") ?? "").toUpperCase(), secret = (req.headers.get("x-den-secret") ?? "").toUpperCase();
   if (!PAIR.test(pair) || !SECRET.test(secret)) return json(400, { error: "pair and secret headers required" });
   const hash = await sha256(`${pair}:${secret}`);
+
+  // forget anything nobody has updated for 3 days (a deleted app, a phone left in a drawer)
+  await db.from("foxbuddy_den").delete().lt("updated_at", new Date(Date.now() - KEEP_MS).toISOString());
 
   const { data: row, error } = await db.from("foxbuddy_den").select("secret_hash, status, updated_at, window_start, window_count").eq("pair", pair).maybeSingle();
   if (error) return json(500, { error: "storage" });

@@ -285,5 +285,18 @@ final class StreakTests: XCTestCase {
         var g = Array(repeating: 0, count: 81); g[0] = 5; g[8] = 5
         XCTAssertEqual(Sudoku.conflicts(g), [0, 8])
     }
+
+    func testMacLinkSealsTheStatus() throws {
+        let p = MacLink.Pairing(pair: "ABCDEFGH", secret: "IJKLMNOPQRSTUVWX")
+        let token = MacLink.authToken(p)
+        XCTAssertEqual(token.count, 64); XCTAssertFalse(token.contains(p.secret))
+        XCTAssertEqual(token, MacLink.authToken(p))                                   // the Mac makes the same one
+        let sealed = try MacLink.seal(["day": "2026-12-29", "find": "a sock"], p)
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: sealed) as? [String: Any])
+        XCTAssertEqual(stored["v"] as? Int, 2)
+        XCTAssertFalse(String(data: sealed, encoding: .utf8)!.contains("sock"))       // nothing readable on the relay
+        XCTAssertEqual(MacLink.open(stored, p)?["find"] as? String, "a sock")
+        XCTAssertNil(MacLink.open(stored, MacLink.Pairing(pair: "ABCDEFGH", secret: "AAAAAAAAAAAAAAAA")))
+    }
 }
 

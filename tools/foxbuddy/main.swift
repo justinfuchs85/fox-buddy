@@ -15,6 +15,7 @@
 import Carbon.HIToolbox
 import IOKit.pwr_mgt
 import Cocoa
+import CryptoKit
 import Contacts
 import Network
 import ServiceManagement
@@ -3036,6 +3037,22 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         guard let d = try? Data(contentsOf: App.denFile), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         return o["code"] as? String
     }
+    /// What the relay is shown instead of the secret, and the key that opens the sealed status: both made from
+    /// the code the same way the iPhone makes them (HKDF-SHA256), so the relay never sees the secret or the key.
+    static func denKey(_ p: (pair: String, secret: String), _ info: String) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: Data(p.secret.utf8)), salt: Data(p.pair.utf8), info: Data(info.utf8), outputByteCount: 32)
+    }
+    static func denToken(_ p: (pair: String, secret: String)) -> String {
+        denKey(p, "foxbuddy-den auth v1").withUnsafeBytes { Data($0) }.map { String(format: "%02x", $0) }.joined()
+    }
+    static func denOpen(_ stored: [String: Any]?, _ p: (pair: String, secret: String)) -> [String: Any]? {
+        guard let stored else { return nil }
+        guard let b = stored["box"] as? String else { return stored }               // the first version sent it plain
+        guard let d = Data(base64Encoded: b), let box = try? AES.GCM.SealedBox(combined: d),
+              let plain = try? AES.GCM.open(box, using: denKey(p, "foxbuddy-den key v1")) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any]
+    }
+
     /// The code's 24 letters, split into the pair name and the secret.
     static func denParts(_ code: String) -> (pair: String, secret: String)? {
         let s = String(code.uppercased().filter { denAlphabet.contains($0) })
@@ -3058,14 +3075,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         guard force || now - denLastFetch >= 600 else { denSpeak(); return }
         denLastFetch = now
         var r = URLRequest(url: App.denRelay, timeoutInterval: 15)
-        r.setValue(p.pair, forHTTPHeaderField: "x-den-pair"); r.setValue(p.secret, forHTTPHeaderField: "x-den-secret")
+        r.setValue(p.pair, forHTTPHeaderField: "x-den-pair"); r.setValue(App.denToken(p), forHTTPHeaderField: "x-den-secret")
         URLSession.shared.dataTask(with: r) { [weak self] data, resp, _ in
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            var code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             let o = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            let status = App.denOpen(o?["status"] as? [String: Any], p)
+            if code == 200 && status == nil { code = -1 }                              // there, but it won't open
             DispatchQueue.main.async {
                 guard let self else { return }
                 switch code {
-                case 200: self.denStatus = o?["status"] as? [String: Any]; self.denHeard = Date(); self.denProblem = nil; self.denSpeak()
+                case 200: self.denStatus = status; self.denHeard = Date(); self.denProblem = nil; self.denSpeak()
+                case -1: self.denProblem = "Can't Open the Status (Code Doesn't Match?)"
                 case 404: self.denProblem = "Waiting for the iPhone"
                 case 403: self.denProblem = "Code Doesn't Match"
                 case 0: self.denProblem = "Can't Reach the Relay"

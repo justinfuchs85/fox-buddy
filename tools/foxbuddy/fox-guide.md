@@ -77,7 +77,9 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   halfway in the afternoon ("Water's behind, by the way. 2 of 6 glasses so far."), "One more and today
   counts" between 5 and 7, and a good day the moment it's locked in. iPhone Den › Check Now reads it right
   away and says whether it worked; the Den: line at the top says when I last heard. Unpair forgets the code
-  on the Mac; turning it off in the iPhone app deletes it from the relay too. What's shared: today's habits
+  on the Mac; turning it off in the iPhone app deletes it from the relay too. The status is sealed on the
+  iPhone with a key made from the code, so only the Mac can read it (the relay can't), and the relay deletes
+  any status that hasn't been updated for 3 days. What's shared: today's habits
   by name, done or not, and how many for tapped ones; whether today's good or one away; how far the next
   part of the room is; today's find. No Apple Health numbers, no past days, no usage record.
 - Take a minute (under the habits in the den): three tiny offline games for a breather instead of a scroll.
