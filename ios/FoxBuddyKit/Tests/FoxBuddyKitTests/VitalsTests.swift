@@ -144,4 +144,21 @@ final class StreakTests: XCTestCase {
     func testDenLevels() {
         XCTAssertEqual([0.1, 0.4, 0.7, 0.9].map(DenLevel.of), [0, 1, 2, 3])
     }
+
+    func testGoodDays() {
+        let utc = { () -> Calendar in var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
+        let d = { (k: String) in Day(key: k)! }
+        let a = Habit(id: "a", name: "A", meter: .spirit, source: .tap, target: 1, unit: "", symbol: "star.fill")
+        let b = Habit(id: "b", name: "B", meter: .spirit, source: .tap, target: 1, unit: "", symbol: "star.fill")
+        var l = Ledger(habits: [a, b], started: d("2026-12-01"))
+        XCTAssertEqual(l.dayCompletion(on: d("2026-12-01")), 0)
+        for k in ["2026-12-02", "2026-12-03", "2026-12-05"] { l.set("a", on: d(k), to: 1) }
+        l.setRestDay(d("2026-12-04"), true)
+        XCTAssertEqual(l.dayCompletion(on: d("2026-12-02")), 0.5)
+        XCTAssertEqual(l.goodDayStreak(today: d("2026-12-06"), calendar: utc), 3)   // 5, (rest 4), 3, 2; today not yet
+        l.set("a", on: d("2026-12-06"), to: 1)
+        XCTAssertEqual(l.goodDayStreak(today: d("2026-12-06"), calendar: utc), 4)
+        XCTAssertEqual(l.goodDayStreak(today: d("2026-12-08"), calendar: utc), 0)   // the 7th was missed
+    }
 }
+

@@ -95,3 +95,28 @@ public enum DenLevel {
         }
     }
 }
+
+// MARK: whole days
+
+extension Ledger {
+    /// How much of a day's habits got done, 0...1 (each habit counts the same, capped at full). Nil with no habits.
+    public func dayCompletion(on day: Day) -> Double? {
+        let hs = activeHabits
+        guard !hs.isEmpty else { return nil }
+        return hs.map { completion($0, on: day) }.reduce(0, +) / Double(hs.count)
+    }
+
+    /// Good days in a row: days where at least half his habits got done. Rest days are skipped, and today only
+    /// counts once it's good (an unfinished today doesn't break the run).
+    public func goodDayStreak(today: Day = Day(Date()), calendar: Calendar = .current) -> Int {
+        var run = 0, d = today
+        if (dayCompletion(on: d) ?? 0) >= 0.5 { run = 1 }
+        d = d.adding(-1, calendar: calendar)
+        while d >= started {
+            if isRestDay(d) { d = d.adding(-1, calendar: calendar); continue }
+            guard (dayCompletion(on: d) ?? 0) >= 0.5 else { break }
+            run += 1; d = d.adding(-1, calendar: calendar)
+        }
+        return run
+    }
+}

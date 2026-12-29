@@ -20,6 +20,11 @@ final class DenModel: ObservableObject {
     let store = LedgerStore.shared()
     let health = HealthSync()
     var today: Day { Day(Date()) }
+    /// The day the habit tiles log to: today, or one of the last six days to fill in something you forgot.
+    @Published var selectedDay = Day(Date())
+    /// The last seven days, oldest first, ending today.
+    var week: [Day] { (0..<7).reversed().map { today.adding(-$0) } }
+    var isToday: Bool { selectedDay == today }
 
     init() {
         ledger = store.load()
@@ -41,6 +46,7 @@ final class DenModel: ObservableObject {
 
     /// Back in the app: read the file again (the widget may have logged something), then Apple Health.
     func refresh() {
+        if selectedDay > today || selectedDay < today.adding(-6) { selectedDay = today }
         ledger = store.load(); recompute()
         Task { await syncHealth() }
     }
@@ -69,13 +75,28 @@ final class DenModel: ObservableObject {
 
     // MARK: habits
 
-    func tap(_ habit: Habit) {
-        let before = ledger.completion(habit, on: today), streak = Streak.of(habit, in: ledger, today: today)
-        change { $0.tapCycle(habit, on: today) }
-        let after = ledger.completion(habit, on: today)
-        if before < 1, after >= 1 { react(to: habit, streakBefore: streak, filled: true) }
-        else if after > before { play("fidget_twitch") }                    // one more glass: a little twitch
+    /// Log one (or tick it off) on the selected day. True when that filled the habit up.
+    @discardableResult
+    func tap(_ habit: Habit) -> Bool {
+        let day = selectedDay
+        let before = ledger.completion(habit, on: day), streak = Streak.of(habit, in: ledger, today: today)
+        change { $0.tapCycle(habit, on: day) }
+        let after = ledger.completion(habit, on: day)
+        if before < 1, after >= 1 { react(to: habit, streakBefore: streak, filled: true); return true }
+        if after > before { play("fidget_twitch") }                          // one more glass: a little twitch
+        return false
     }
+
+    /// Take one back (a glass logged by mistake), or untick it.
+    func untap(_ habit: Habit) {
+        let day = selectedDay, a = ledger.amount(habit.id, on: day)
+        guard a > 0 else { return }
+        change { $0.set(habit.id, on: day, to: habit.target <= 1 ? 0 : max(0, a - 1)) }
+    }
+
+    func completion(_ habit: Habit) -> Double { ledger.completion(habit, on: selectedDay) }
+    var doneCount: Int { ledger.activeHabits.filter { completion($0) >= 1 }.count }
+    var goodDays: Int { ledger.goodDayStreak(today: today) }
 
     /// Tapping him: a random gag.
     func poke() {
@@ -110,8 +131,8 @@ final class DenModel: ObservableObject {
         celebrate = clip
         Task { try? await Task.sleep(for: .seconds(5)); if celebrate == clip { celebrate = nil } }   // so the same one can play again
     }
-    func setRestDay(_ on: Bool) { change { $0.setRestDay(today, on) } }
-    var isRestDay: Bool { ledger.isRestDay(today) }
+    func setRestDay(_ on: Bool) { change { $0.setRestDay(selectedDay, on) } }
+    var isRestDay: Bool { ledger.isRestDay(selectedDay) }
 
     func save(_ habit: Habit) {
         change { l in
@@ -122,12 +143,12 @@ final class DenModel: ObservableObject {
     func delete(_ habit: Habit) { change { $0.habits.removeAll { $0.id == habit.id } } }
 
     func progressText(_ habit: Habit) -> String {
-        let a = ledger.amount(habit.id, on: today)
+        let a = ledger.amount(habit.id, on: selectedDay)
         switch habit.source {
         case .steps: return "\(a.formatted(.number.precision(.fractionLength(0)))) of \(habit.target.formatted(.number.precision(.fractionLength(0)))) steps"
         case .exerciseMinutes: return "\(Int(a)) of \(Int(habit.target)) min"
-        case .sleepHours: return a == 0 ? "No sleep logged last night" : "\(a.formatted(.number.precision(.fractionLength(1)))) of \(habit.target.formatted(.number.precision(.fractionLength(0)))) h last night"
-        case .tap: return habit.target <= 1 ? (a >= 1 ? "Done" : "Not yet") : "\(Int(a)) of \(Int(habit.target)) \(habit.unit)"
+        case .sleepHours: return a == 0 ? "No sleep logged" : "\(a.formatted(.number.precision(.fractionLength(1)))) of \(habit.target.formatted(.number.precision(.fractionLength(0)))) hours"
+        case .tap: return habit.target <= 1 ? (a >= 1 ? "Done" : "Tap when done") : "\(Int(a)) of \(Int(habit.target)) \(habit.unit)"
         }
     }
 }

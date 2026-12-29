@@ -13,6 +13,8 @@ struct FoxBuddyApp: App {
             }
             .environmentObject(den)
             .preferredColorScheme(.dark)
+            .fontDesign(.rounded)
+            .tint(Color.foxOrange)
             .onAppear { den.health.watchInBackground() }
         }
         .onChange(of: phase) { _, p in if p == .active { den.refresh() } }
@@ -30,16 +32,16 @@ struct OnboardingView: View {
             VStack(spacing: 18) {
                 FoxView(mood: page == 0 ? "awake" : "idle", clip: nil).frame(height: 240)
                 if page == 0 {
-                    Text("Meet Narmeset").font(.largeTitle.bold())
+                    Text("Meet Narmeset").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.cream)
                     Text("Your habits keep him well. Walk, sleep, read, drink water: each one feeds one of his four vitals, and he shows how you're doing. He never gets sick and never guilt-trips you. One good day brings him back.")
-                        .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.8))
+                        .font(.body.weight(.medium)).multilineTextAlignment(.center).foregroundStyle(Color.cream.opacity(0.75))
                     Spacer()
                     Button { withAnimation { page = 1 } } label: { Text("Next").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent).controlSize(.large).tint(Color.foxOrange)
                 } else {
-                    Text("Steps, exercise and sleep").font(.title.bold())
+                    Text("Steps, exercise and sleep").font(.system(size: 28, weight: .heavy)).foregroundStyle(Color.cream)
                     Text("To count these by themselves, Fox Buddy reads them from Apple Health. It only reads, it never sends your health data off this iPhone, and you can turn it off any time in Settings.")
-                        .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.8))
+                        .font(.body.weight(.medium)).multilineTextAlignment(.center).foregroundStyle(Color.cream.opacity(0.75))
                     Spacer()
                     Button {
                         Task { await den.connectHealth(); den.onboarded = true }
