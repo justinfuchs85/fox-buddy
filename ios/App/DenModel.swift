@@ -18,6 +18,7 @@ final class DenModel: ObservableObject {
     @Published var milestone: (habit: Habit, days: Int)? = nil
 
     let store = LedgerStore.shared()
+    private var demo = false
     let health = HealthSync()
     var today: Day { Day(Date()) }
     /// The day the habit tiles log to: today, or one of the last six days to fill in something you forgot.
@@ -29,9 +30,30 @@ final class DenModel: ObservableObject {
     init() {
         ledger = store.load()
         onboarded = UserDefaults.standard.bool(forKey: "onboarded")
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoDen") { ledger = Self.demo(); onboarded = true; demo = true }
+        #endif
         recompute()
         health.onChange = { [weak self] in Task { await self?.syncHealth() } }
     }
+
+    #if DEBUG
+    /// A made-up fortnight for screenshots (launched with -demoDen in a simulator). Never saved.
+    static func demo() -> Ledger {
+        let t = Day(Date())
+        var l = Ledger(started: t.adding(-20))
+        for back in 1...20 {
+            let d = t.adding(-back)
+            for h in l.habits {
+                let miss = (back * 7 + h.id.count * 3) % 9 == 0
+                l.set(h.id, on: d, to: miss ? h.target * 0.4 : h.target)
+            }
+        }
+        l.set("steps", on: t, to: 9412); l.set("exercise", on: t, to: 17); l.set("sleep", on: t, to: 7.4)
+        l.set("water", on: t, to: 4); l.set("family", on: t, to: 1)
+        return l
+    }
+    #endif
 
     func recompute() {
         vitals = VitalsEngine.vitals(ledger, on: today)
@@ -47,6 +69,7 @@ final class DenModel: ObservableObject {
     /// Back in the app: read the file again (the widget may have logged something), then Apple Health.
     func refresh() {
         if selectedDay > today || selectedDay < today.adding(-6) { selectedDay = today }
+        if demo { recompute(); return }
         ledger = store.load(); recompute()
         Task { await syncHealth() }
     }

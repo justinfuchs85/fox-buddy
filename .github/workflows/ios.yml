@@ -20,3 +20,24 @@ jobs:
           cd ios
           xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddy -configuration Debug \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 && st=0 || st=$?; grep -E 'error:|: error|warning: .*xcassets' build.log | sort -u | head -40; tail -15 build.log; exit $st
+      - name: Screenshots of the den (simulator, made-up data)
+        if: startsWith(github.ref, 'refs/heads/ci/')
+        continue-on-error: true
+        run: |
+          cd ios
+          dev=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? \(" | grep -v Max | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "simulator: $dev"
+          xcrun simctl boot "$dev"
+          xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddy -configuration Debug -destination "id=$dev" \
+            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build > shot.log 2>&1 || { grep -E "error:" shot.log | head; exit 1; }
+          xcrun simctl status_bar "$dev" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$dev" dd/Build/Products/Debug-iphonesimulator/FoxBuddy.app
+          mkdir -p shots
+          xcrun simctl launch "$dev" com.foxbuddy.den -demoDen
+          sleep 8; xcrun simctl io "$dev" screenshot shots/den.png
+          xcrun simctl terminate "$dev" com.foxbuddy.den || true
+          xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoScroll
+          sleep 8; xcrun simctl io "$dev" screenshot shots/den-scrolled.png
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/heads/ci/')
+        with: { name: den-screenshots, path: ios/shots, if-no-files-found: ignore }

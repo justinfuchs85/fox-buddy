@@ -17,6 +17,7 @@ struct DenView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
                     VStack(spacing: 16) {
@@ -25,11 +26,17 @@ struct DenView: View {
                     }
                     .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 6)
                     DenScene(bump: bump)
-                    tray
+                    tray.id("tray")
                 }
                 .coordinateSpace(.named("den"))
                 .onPreferenceChange(DenPoints.self) { points = $0 }
                 .overlay(alignment: .topLeading) { if let s = spark { SparkView(spark: s).allowsHitTesting(false) } }
+            }
+            .onAppear {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("tray", anchor: .bottom) }
+                #endif
+            }
             }
             .scrollIndicators(.hidden)
             .background(alignment: .top) {
