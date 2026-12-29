@@ -13,13 +13,26 @@ https://github.com/justinfuchs85/fox-buddy.
 A separate app, built from the repo's ios/ folder with Xcode (ios/README.md has the steps; not in the App
 Store yet). It's Narmeset on the iPhone, kept well by real habits: steps, exercise and sleep from Apple
 Health by themselves, and reading, water and family time with a tap, in the app or from its widget. Each
-habit feeds one of four vitals (Energy, Rest, Focus, Spirit); he shows how the user's doing, and plays a
-little dance when a habit fills up.
+habit feeds one of four vitals, and each vital is a thing in his den drawn at four levels: Energy is his
+food bowl (empty to heaped), Rest his bed (flat to fluffed up), Spirit his plant (wilting to in bloom),
+Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds Focus).
+- The den screen: the day and "good days in a row" (days with at least half the habits done) at the top,
+  then the last seven days as rings. Tap a past day to fill in something you forgot; "Back to today" returns.
+  Below his room, each habit is a tile that fills with colour as you go. Tap a tile to log one (or tick it
+  off); a tile from Apple Health opens its page instead. Press and hold a tile for its streak and calendar,
+  or to take one back. Tapping him plays a gag; what he says is in his speech bubble.
+- When a habit fills up he does its move (steps: zooms around; exercise: chases his tail; sleep: a big
+  stretch; reading: peekaboo; water: hiccups; family time: a boop; your own: a dance), and a spark flies
+  into the thing it feeds. One more glass of water gets a little twitch.
+- Streaks: each habit's page has days in a row, its best run, freezes, milestones (7, 30, 100, 365 days,
+  with a banner and a dubstep dance when reached) and a 16-week calendar. Every 7 days in a row earns a
+  freeze (up to 2); a missed day uses one instead of ending the streak. Rest days and an unfinished today
+  never break one.
 - He never gets sick or guilt-trips: each vital fades a little each day, never reaches zero, and one good
-  day brings him most of the way back. A full day counts once, however far past the goal. A Rest day
-  (a switch in the den) doesn't count against him.
-- Habits are set in the den's settings button: turn them on or off, change what a full day is, add your own
-  tap habits (for any of the four vitals).
+  day brings him most of the way back. A full day counts once, however far past the goal. "Take today off"
+  at the bottom of the den makes it a rest day, which doesn't count against him or any streak.
+- Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
+  add your own tap habits (for any of the four vitals).
 - Apple Health is only read, on the iPhone, and never sent anywhere.
 - Not yet: alerts and a Live Activity from the desktop fox, work habits from the Mac, his vitals on the
   desktop fox or the Fox Cube, and acorns and outfits.

@@ -42,19 +42,23 @@ You need a Mac with **Xcode** (free, from the App Store) and your Apple develope
 | | |
 |---|---|
 | `FoxBuddyKit/` | The logic, shared by the app and the widget: habits, the day-by-day ledger, his vitals and how he looks. Tested with `swift test`. |
-| `App/` | The app: the den screen, the animated fox (`Fox/den-fox.html`, drawing the same files as the desktop fox in `characters/fox`), habits, Apple Health. |
+| `App/` | The app: the den screen (`DenView`, `DenScene`), a habit's streak page (`HabitDetailView`), the animated fox (`Fox/den-fox.html`, drawing the same files as the desktop fox in `characters/fox`), habits, Apple Health. |
+| `App/Assets.xcassets` | The app icon and his den things at four levels (`den-bowl-0` … `den-desk-3`), drawn by `tools/make_den_art.py`. |
 | `Widget/` | The Home Screen and Lock Screen widget, and the button that logs a habit from it. |
 | `project.yml` | The Xcode project's definition (XcodeGen). |
 
 The den lives in one small file, `den.json`, in the app's App Group, so the app and the widget share it.
 Apple Health is only read, on the iPhone, and only "how much of each habit, each day" is kept.
 
+To see the den with made-up data in a simulator (nothing is saved), add `-demoDen` under Product › Scheme ›
+Edit Scheme › Run › Arguments. CI does the same and keeps screenshots on the run's page (den-screenshots).
+
 ## Coming next
 
 - Alerts and a Live Activity from the desktop fox (Claude needs you, Claude's done, a long job running).
 - The Mac connection: Focus habits from launch and closing sequences and focus sessions, and his vitals on
   the desktop fox and the Fox Cube.
-- The game: acorns, outfits that show on all three screens, streak freezes, weekly quests.
+- The game: acorns, outfits that show on all three screens, weekly quests.
 
-Before the App Store: an app icon, a privacy policy page (the app collects nothing; Apple still asks for
+Before the App Store: a privacy policy page (the app collects nothing; Apple still asks for
 one), and screenshots.
