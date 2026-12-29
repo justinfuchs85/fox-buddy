@@ -112,23 +112,34 @@ struct BreatheGame: View {
     private let clock = Timer.publish(every: 1.0 / 30, on: .main, in: .common).autoconnect()
     private static let cycle = 12.0, rounds = 5.0
 
+    private var c: Double { t.truncatingRemainder(dividingBy: Self.cycle) }
+    private var word: String { c < 4 ? "In" : c < 6 ? "Hold" : "Out" }
+    private var k: Double {
+        if c < 4 { return ease(c / 4) }
+        if c < 6 { return 1 }
+        return 1 - ease((c - 6) / 6)
+    }
+    private var phase: Int {
+        let step: Int = c < 4 ? 0 : (c < 6 ? 1 : 2)
+        return Int(t / Self.cycle) * 3 + step
+    }
+    private var secondsLeft: Int { max(0, Int(Self.cycle * Self.rounds - t + 0.99)) }
+
     var body: some View {
-        let c = t.truncatingRemainder(dividingBy: Self.cycle)
-        let (word, k): (String, Double) = c < 4 ? ("In", ease(c / 4)) : c < 6 ? ("Hold", 1) : ("Out", 1 - ease((c - 6) / 6))
-        let phase = Int(t / Self.cycle) * 3 + (c < 4 ? 0 : c < 6 ? 1 : 2)
         GeometryReader { g in
-            let side = min(g.size.width, g.size.height) * 0.8
+            let side: CGFloat = min(g.size.width, g.size.height) * 0.8
+            let grow = CGFloat(0.42 + 0.58 * k)
             ZStack {
                 ForEach(0..<2, id: \.self) { i in
                     Circle().stroke(Color.fgInk.opacity(i == 0 ? 0.75 : 0.35), lineWidth: 1.2)
-                        .frame(width: side * (0.42 + 0.58 * k) + CGFloat(i) * 3)
+                        .frame(width: side * grow + CGFloat(i) * 3)
                         .offset(x: CGFloat(i) * 1.5, y: CGFloat(i) * -1)
                 }
                 Circle().stroke(Color.fgInk.opacity(0.1), lineWidth: 0.8).frame(width: side)
                 VStack(spacing: 6) {
                     Text(word).font(.fg(34, .heavy, relativeTo: .largeTitle)).foregroundStyle(Color.fgInk)
                         .contentTransition(.opacity).animation(.easeInOut(duration: 0.4), value: word)
-                    Text("\(max(0, Int(Self.cycle * Self.rounds - t + 0.99)))s").font(.fgCaption).monospacedDigit().foregroundStyle(Color.fgMuted)
+                    Text("\(secondsLeft)s").font(.fgCaption).monospacedDigit().foregroundStyle(Color.fgMuted)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -164,14 +175,14 @@ struct LeavesGame: View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, s in
                     for l in leaves {
-                        let x = l.x + sin(l.sway + (t - l.born) * 1.3) * 22
+                        let x = CGFloat(l.x + sin(l.sway + (t - l.born) * 1.3) * 22)
                         var c = ctx
-                        c.translateBy(x: x, y: l.y)
+                        c.translateBy(x: x, y: CGFloat(l.y))
                         c.rotate(by: .radians(sin((t - l.born) * l.spin) * 0.8))
                         c.stroke(Self.leafPath, with: .color(Color.fgInk.opacity(0.85)), lineWidth: 1.3)
                     }
                     // the pile at the bottom, growing with what you've caught
-                    let pile = min(Double(caught), 40)
+                    let pile = CGFloat(min(caught, 40))
                     var p = Path()
                     p.move(to: CGPoint(x: s.width * 0.2, y: s.height - 20))
                     p.addQuadCurve(to: CGPoint(x: s.width * 0.8, y: s.height - 20), control: CGPoint(x: s.width * 0.5, y: s.height - 20 - pile * 2.2))
@@ -206,11 +217,13 @@ struct LeavesGame: View {
         nextLeaf -= dt
         if nextLeaf <= 0 {
             nextLeaf = Double.random(in: 0.9...1.6)
-            leaves.append(Leaf(x: Double.random(in: 40...(size.width - 40)), y: -20, speed: Double.random(in: 55...85),
+            let w = Double(size.width)
+            leaves.append(Leaf(x: Double.random(in: 40...max(41, w - 40)), y: -20, speed: Double.random(in: 55...85),
                                sway: Double.random(in: 0...6), spin: Double.random(in: 0.8...1.6), born: t))
         }
         for i in leaves.indices { leaves[i].y += leaves[i].speed * dt }
-        leaves.removeAll { $0.y > size.height + 20 }
+        let bottom = Double(size.height) + 20
+        leaves.removeAll { $0.y > bottom }
         if t >= Self.length {
             let best = UserDefaults.standard.integer(forKey: "best.leaves")
             if caught > best { UserDefaults.standard.set(caught, forKey: "best.leaves") }
@@ -226,7 +239,8 @@ struct LeavesGame: View {
         }
     }
     private func dist(_ l: Leaf, _ p: CGPoint) -> Double {
-        hypot(l.x + sin(l.sway + (t - l.born) * 1.3) * 22 - p.x, l.y - p.y)
+        let x: Double = l.x + sin(l.sway + (t - l.born) * 1.3) * 22
+        return hypot(x - Double(p.x), l.y - Double(p.y))
     }
 
     static let leafPath: Path = {
@@ -253,13 +267,15 @@ struct StackGame: View {
     @State private var size: CGSize = .zero
     private let clock = Timer.publish(every: 1.0 / 30, on: .main, in: .common).autoconnect()
     private static let h = 22.0
+    private var W: Double { Double(size.width) }
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, s in
-                    let base = s.height - 40, shift = max(0, Double(stack.count) - 10) * Self.h
-                    var desk = Path(); desk.move(to: CGPoint(x: 12, y: base + shift)); desk.addLine(to: CGPoint(x: s.width - 12, y: base + shift))
+                    let base = Double(s.height) - 40, shift = max(0, Double(stack.count) - 10) * Self.h
+                    let right = Double(s.width) - 12
+                    var desk = Path(); desk.move(to: CGPoint(x: 12, y: base + shift)); desk.addLine(to: CGPoint(x: right, y: base + shift))
                     ctx.stroke(desk, with: .color(Color.fgInk.opacity(0.4)), lineWidth: 1.2)
                     for (i, b) in stack.enumerated() { book(ctx, b, y: base + shift - Double(i + 1) * Self.h, top: false) }
                     if !over { book(ctx, moving, y: base + shift - Double(stack.count + 1) * Self.h - 18, top: true) }
@@ -285,8 +301,8 @@ struct StackGame: View {
     }
 
     private func reset() {
-        let w = size.width * 0.5
-        stack = [Book(x: (size.width - w) / 2, w: w)]        // the first one sits on the desk already
+        let w = W * 0.5
+        stack = [Book(x: (W - w) / 2, w: w)]        // the first one sits on the desk already
         moving = Book(x: 12, w: w); dir = 1; over = false
     }
 
@@ -294,7 +310,7 @@ struct StackGame: View {
         guard !over, size.width > 0 else { return }
         let speed = 120 + Double(stack.count) * 9
         moving.x += dir * speed * dt
-        if moving.x + moving.w > size.width - 12 { moving.x = size.width - 12 - moving.w; dir = -1 }
+        if moving.x + moving.w > W - 12 { moving.x = W - 12 - moving.w; dir = -1 }
         if moving.x < 12 { moving.x = 12; dir = 1 }
     }
 
@@ -311,7 +327,8 @@ struct StackGame: View {
         // a near-perfect drop snaps square, so a steady hand is rewarded
         let snapped = abs(moving.x - top.x) < 4
         stack.append(snapped ? top : Book(x: lo, w: hi - lo))
-        moving = Book(x: dir > 0 ? 12 : size.width - 12 - (snapped ? top.w : hi - lo), w: snapped ? top.w : hi - lo)
+        let nw = snapped ? top.w : hi - lo
+        moving = Book(x: dir > 0 ? 12 : W - 12 - nw, w: nw)
     }
 
     private func book(_ ctx: GraphicsContext, _ b: Book, y: Double, top: Bool) {
