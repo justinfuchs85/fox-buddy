@@ -33,30 +33,24 @@ struct LatheGame: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 14)
 
+                // Lying down, like a real lathe, so there's room above and below it for the chisel and your hand.
                 GeometryReader { cg in
-                    let upright = cg.size.height > cg.size.width     // a phone held upright gets an upright lathe
                     TimelineView(.animation(paused: reduceMotion)) { tl in
                         Canvas { ctx, size in
-                            var c = ctx
-                            if upright { c.concatenate(Self.flip) }
-                            draw(c, Geo(size: upright ? CGSize(width: size.height, height: size.width) : size),
-                                 t: tl.date.timeIntervalSinceReferenceDate, upright: upright)
+                            draw(ctx, Geo(size: size), t: tl.date.timeIntervalSinceReferenceDate)
                         }
                     }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { v in
-                            let p = upright ? v.location.applying(Self.flip) : v.location
-                            cut(to: p, geo: Geo(size: upright ? CGSize(width: cg.size.height, height: cg.size.width) : cg.size))
-                        }
+                        .onChanged { v in cut(to: v.location, geo: Geo(size: cg.size)) }
                         .onEnded { _ in touch = nil; last = nil })
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("The lathe. Drag along the wood to carve it down to the dashed shape. \(lathe.match(target)) percent match.")
+                .accessibilityLabel("The lathe. Drag the chisel along the wood to carve it down to the dashed shape. \(lathe.match(target)) percent match.")
                 .accessibilityAddTraits(.allowsDirectInteraction)
 
                 HStack(spacing: 24) {
-                    Text("Drag along the wood").font(.fgCaption).foregroundStyle(Color.fgMuted)
+                    Text("Drag the chisel along the wood").font(.fgCaption).foregroundStyle(Color.fgMuted)
                     Spacer()
                     Button("Done") { end(Lathe.verdict(lathe.match(target), shape: shape)) }
                         .buttonStyle(DraftedButtonStyle(kind: .primary)).fixedSize()
@@ -77,26 +71,32 @@ struct LatheGame: View {
 
     // MARK: layout
 
-    /// Swaps across and down, so the lathe (drawn lying down) stands up, headstock at the top. It's its own inverse,
-    /// so the same flip takes a touch back into the lathe's own coordinates.
-    static let flip = CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0)
-
     /// Where the blank sits in the canvas.
     struct Geo {
         let size: CGSize
-        var left: Double { 46 }
-        var right: Double { Double(size.width) - 46 }
-        var cy: Double { Double(size.height) * 0.5 }
-        var maxR: Double { min(Double(size.height) * 0.3, (right - left) * 0.2) }
+        var left: Double { 34 }
+        var right: Double { Double(size.width) - 34 }
+        var cy: Double { Double(size.height) * 0.4 }                 // a little high: the chisel and your hand mostly work below it
+        var maxR: Double { min(Double(size.height) * 0.22, (right - left) * 0.27) }
         func x(_ i: Int) -> Double { left + (Double(i) + 0.5) / Double(Lathe.columns) * (right - left) }
     }
 
     // MARK: carving
 
-    private func cut(to p: CGPoint, geo: Geo) {
-        touch = p
-        let from = last ?? p
-        last = p
+    /// How far the chisel's tip reaches past your finger, so the finger holds the handle, clear of the line.
+    static let reach = 92.0
+
+    /// Where the chisel's tip is for a finger at `p`: straight in towards the middle of the wood.
+    static func tip(_ p: CGPoint, _ geo: Geo) -> CGPoint {
+        let off = Double(p.y) - geo.cy, side: Double = off < 0 ? -1 : 1
+        return CGPoint(x: p.x, y: geo.cy + side * max(0, abs(off) - reach))
+    }
+
+    private func cut(to finger: CGPoint, geo: Geo) {
+        touch = finger
+        let p = Self.tip(finger, geo)
+        let from = last.map { Self.tip($0, geo) } ?? p
+        last = finger
         // carve along the whole stroke, so a fast drag doesn't skip
         let steps = max(1, Int(hypot(p.x - from.x, p.y - from.y) / 3))
         var removed = 0.0
@@ -125,7 +125,7 @@ struct LatheGame: View {
 
     // MARK: drawing
 
-    private func draw(_ ctx: GraphicsContext, _ g: Geo, t: Double, upright: Bool) {
+    private func draw(_ ctx: GraphicsContext, _ g: Geo, t: Double) {
         let ink = Color.fgInk
         // the lathe: headstock, tailstock and the bed under them, in pencil
         var bed = Path(); bed.move(to: CGPoint(x: 10, y: g.cy + g.maxR + 26)); bed.addLine(to: CGPoint(x: g.size.width - 10, y: g.cy + g.maxR + 26))
@@ -183,14 +183,29 @@ struct LatheGame: View {
         var axis = Path(); axis.move(to: CGPoint(x: g.left - 8, y: g.cy)); axis.addLine(to: CGPoint(x: g.right + 8, y: g.cy))
         ctx.stroke(axis, with: .color(ink.opacity(0.18)), style: StrokeStyle(lineWidth: 0.8, dash: [10, 3, 2, 3]))
 
-        // the chisel, resting on the tool rest and pointing at the wood
-        if let p = touch {
-            let below = Double(p.y) >= g.cy
-            let tip = CGPoint(x: p.x, y: p.y)
-            let tail = CGPoint(x: p.x + 14, y: below ? g.cy + g.maxR + 70 : g.cy - g.maxR - 70)
-            var tool = Path(); tool.move(to: tip); tool.addLine(to: tail)
-            ctx.stroke(tool, with: .color(ink.opacity(0.85)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6)), with: .color(Color.fgCoral))
+        // the chisel: steel blade to the tip, handle under your finger; resting beside the wood when you let go
+        let finger = touch ?? CGPoint(x: g.left + (g.right - g.left) * 0.78, y: g.cy + g.maxR + Self.reach + 24)
+        let tipP = Self.tip(finger, g)
+        let side: Double = Double(finger.y) < g.cy ? -1 : 1
+        let fy = Double(finger.y), ty = Double(tipP.y), fx = Double(finger.x)
+        let held = touch != nil
+        let bladeEnd = fy - side * 14                                   // the blade meets the handle just past the finger
+        var blade = Path()
+        blade.addRoundedRect(in: CGRect(x: fx - 4.5, y: min(ty, bladeEnd), width: 9, height: abs(bladeEnd - ty)), cornerSize: CGSize(width: 2, height: 2))
+        ctx.fill(blade, with: .linearGradient(Gradient(colors: [Color(white: 0.62), Color(white: 0.92), Color(white: 0.7)]),
+                                               startPoint: CGPoint(x: fx - 4.5, y: 0), endPoint: CGPoint(x: fx + 4.5, y: 0)))
+        ctx.stroke(blade, with: .color(ink.opacity(0.5)), lineWidth: 0.8)
+        var ferrule = Path(); ferrule.addRect(CGRect(x: fx - 7, y: bladeEnd - (side < 0 ? 6 : 0), width: 14, height: 6))
+        ctx.fill(ferrule, with: .color(Color(white: 0.75)))
+        let hStart = bladeEnd + side * 6, hEnd = fy + side * 62
+        var handle = Path()
+        handle.addRoundedRect(in: CGRect(x: fx - 9, y: min(hStart, hEnd), width: 18, height: abs(hEnd - hStart)), cornerSize: CGSize(width: 9, height: 9))
+        ctx.fill(handle, with: .linearGradient(Gradient(colors: [Color.fgSage.opacity(0.75), Color.fgSage, Color.fgSage.opacity(0.65)]),
+                                                startPoint: CGPoint(x: fx - 9, y: 0), endPoint: CGPoint(x: fx + 9, y: 0)))
+        ctx.stroke(handle, with: .color(ink.opacity(0.45)), lineWidth: 0.8)
+        if held {
+            // where it's cutting: a small mark at the tip, on the line you're following
+            ctx.fill(Path(ellipseIn: CGRect(x: tipP.x - 2.5, y: tipP.y - 2.5, width: 5, height: 5)), with: .color(Color.fgCoral))
         }
 
         // shavings
@@ -198,9 +213,8 @@ struct LatheGame: View {
         for c in chips {
             let age = now.timeIntervalSince(c.born)
             guard age < 0.9 else { continue }
-            // gravity pulls down the screen: along the lathe when it stands up, across it when it lies down
-            let x = Double(c.p.x) + c.v.dx * age + (upright ? 420 * age * age : 0)
-            let y = Double(c.p.y) + c.v.dy * age + (upright ? 0 : 420 * age * age)
+            let x = Double(c.p.x) + c.v.dx * age
+            let y = Double(c.p.y) + c.v.dy * age + 420 * age * age
             var curl = Path()
             curl.addArc(center: CGPoint(x: x, y: y), radius: 3.5, startAngle: .radians(c.spin + age * 9), endAngle: .radians(c.spin + age * 9 + 4.2), clockwise: false)
             ctx.stroke(curl, with: .color(Self.woodLight.opacity(1 - age / 0.9)), lineWidth: 1.6)
