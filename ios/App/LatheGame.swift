@@ -34,14 +34,21 @@ struct LatheGame: View {
                 .padding(.horizontal, 20).padding(.top, 14)
 
                 GeometryReader { cg in
+                    let upright = cg.size.height > cg.size.width     // a phone held upright gets an upright lathe
                     TimelineView(.animation(paused: reduceMotion)) { tl in
                         Canvas { ctx, size in
-                            draw(ctx, Geo(size: size), t: tl.date.timeIntervalSinceReferenceDate)
+                            var c = ctx
+                            if upright { c.concatenate(Self.flip) }
+                            draw(c, Geo(size: upright ? CGSize(width: size.height, height: size.width) : size),
+                                 t: tl.date.timeIntervalSinceReferenceDate, upright: upright)
                         }
                     }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { v in cut(to: v.location, geo: Geo(size: cg.size)) }
+                        .onChanged { v in
+                            let p = upright ? v.location.applying(Self.flip) : v.location
+                            cut(to: p, geo: Geo(size: upright ? CGSize(width: cg.size.height, height: cg.size.width) : cg.size))
+                        }
                         .onEnded { _ in touch = nil; last = nil })
                 }
                 .accessibilityElement(children: .ignore)
@@ -63,7 +70,6 @@ struct LatheGame: View {
                 shape = .vase
                 let t = shape.profile
                 for i in 0..<Int(Double(Lathe.columns) * 0.62) { lathe.carve(at: (Double(i) + 0.5) / Double(Lathe.columns), depth: t[i] + 0.03, width: 0.6) }
-                touch = CGPoint(x: 250, y: 150)
             }
             #endif
         }
@@ -71,13 +77,17 @@ struct LatheGame: View {
 
     // MARK: layout
 
+    /// Swaps across and down, so the lathe (drawn lying down) stands up, headstock at the top. It's its own inverse,
+    /// so the same flip takes a touch back into the lathe's own coordinates.
+    static let flip = CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0)
+
     /// Where the blank sits in the canvas.
     struct Geo {
         let size: CGSize
         var left: Double { 46 }
         var right: Double { Double(size.width) - 46 }
-        var cy: Double { Double(size.height) * 0.46 }
-        var maxR: Double { min(Double(size.height) * 0.3, (right - left) * 0.24) }
+        var cy: Double { Double(size.height) * 0.5 }
+        var maxR: Double { min(Double(size.height) * 0.3, (right - left) * 0.2) }
         func x(_ i: Int) -> Double { left + (Double(i) + 0.5) / Double(Lathe.columns) * (right - left) }
     }
 
@@ -106,14 +116,16 @@ struct LatheGame: View {
         let now = Date()
         let n = min(4, Int(removed * 6) + 1)
         for _ in 0..<n {
-            chips.append(Chip(p: p, v: CGVector(dx: .random(in: -90...90), dy: .random(in: -260 ... -120)), born: now, spin: .random(in: 0...6)))
+            // thrown off the side being cut, away from the middle
+            let side: Double = Double(p.y) < geo.cy ? -1 : 1
+            chips.append(Chip(p: p, v: CGVector(dx: .random(in: -90...90), dy: side * .random(in: 120...260)), born: now, spin: .random(in: 0...6)))
         }
         if chips.count > 80 { chips.removeFirst(chips.count - 80) }
     }
 
     // MARK: drawing
 
-    private func draw(_ ctx: GraphicsContext, _ g: Geo, t: Double) {
+    private func draw(_ ctx: GraphicsContext, _ g: Geo, t: Double, upright: Bool) {
         let ink = Color.fgInk
         // the lathe: headstock, tailstock and the bed under them, in pencil
         var bed = Path(); bed.move(to: CGPoint(x: 10, y: g.cy + g.maxR + 26)); bed.addLine(to: CGPoint(x: g.size.width - 10, y: g.cy + g.maxR + 26))
@@ -186,8 +198,9 @@ struct LatheGame: View {
         for c in chips {
             let age = now.timeIntervalSince(c.born)
             guard age < 0.9 else { continue }
-            let x = Double(c.p.x) + c.v.dx * age
-            let y = Double(c.p.y) + c.v.dy * age + 420 * age * age
+            // gravity pulls down the screen: along the lathe when it stands up, across it when it lies down
+            let x = Double(c.p.x) + c.v.dx * age + (upright ? 420 * age * age : 0)
+            let y = Double(c.p.y) + c.v.dy * age + (upright ? 0 : 420 * age * age)
             var curl = Path()
             curl.addArc(center: CGPoint(x: x, y: y), radius: 3.5, startAngle: .radians(c.spin + age * 9), endAngle: .radians(c.spin + age * 9 + 4.2), clockwise: false)
             ctx.stroke(curl, with: .color(Self.woodLight.opacity(1 - age / 0.9)), lineWidth: 1.6)

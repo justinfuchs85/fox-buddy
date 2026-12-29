@@ -82,11 +82,14 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   any status that hasn't been updated for 3 days. What's shared: today's habits
   by name, done or not, and how many for tapped ones; whether today's good or one away; how far the next
   part of the room is; today's find. No Apple Health numbers, no past days, no usage record.
-- Take a minute (under the habits in the den): three tiny offline games for a breather instead of a scroll.
+- Take a minute (under the habits in the den): five tiny offline games for a breather instead of a scroll.
   Breathe with him: a ring grows for 4 seconds, holds for 2, shrinks for 6, five times (one minute), with a
   light tap at each change. Catch the leaves: tap leaves as they drift down for 60 seconds; missing one
   costs nothing. Stack the books: tap to drop each book onto the stack; whatever hangs over falls off, and
-  it ends when one misses. Sudoku: today's puzzle at Gentle, Steady or Tricky (the same puzzle for
+  it ends when one misses. The lathe: a block of wood spins between the headstock and tailstock with a
+  dashed shape on it (a vase, a candlestick, a string of beads, a spindle, an egg or a goblet, a different
+  one each time); drag along the wood to carve it down to the line (it only ever takes wood away), then tap
+  Done for how close it came; no timer. Sudoku: today's puzzle at Gentle, Steady or Tricky (the same puzzle for
   everyone that day, always one answer), with notes, erase and undo; no timer and no mistake count, though
   clashing numbers turn pink; it keeps your place if you leave. No ads, levels or unlocks; it remembers your best. Each game played goes in the
   usage record.
