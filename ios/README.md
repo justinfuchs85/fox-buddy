@@ -29,13 +29,19 @@ You need a Mac with **Xcode** (free, from the App Store) and your Apple develope
    ```
    Run `xcodegen` again after a `git pull` that adds files.
 4. Plug in your iPhone, pick it at the top of the Xcode window, and press **Run** (⌘R). The first time:
-   - Xcode registers the app's ID, App Group and HealthKit for you (Signing & Capabilities, "Automatically
-     manage signing"). If it says the bundle ID is taken, change `com.foxbuddy.den` in `project.yml` to
+   - Xcode registers the app's ID, App Group, HealthKit and iCloud (key-value storage, for the backup) for
+     you (Signing & Capabilities, "Automatically manage signing"), and the Watch app's IDs too. If it
+     complains about iCloud, click the FoxBuddy target › Signing & Capabilities › + Capability › iCloud and
+     tick Key-value storage. If it says the bundle ID is taken, change `com.foxbuddy.den` in `project.yml` to
      something of yours, like `com.yourname.foxbuddy`, and run `xcodegen` again.
    - On the iPhone, turn on **Developer Mode** when asked (Settings › Privacy & Security), and trust your
      developer profile (Settings › General › VPN & Device Management).
 5. Add the widget: long-press the Home Screen › Edit › Add Widget › Fox Buddy. The medium size has
    tap-to-log buttons; the Lock Screen has small ones too.
+6. The Apple Watch app comes with it: once the iPhone app is installed, it appears on a paired Watch (or
+   in the Watch app on the iPhone › Available Apps › Install). To run it from Xcode instead, pick the
+   **FoxBuddyWatch** scheme and your Watch. Open the iPhone app once so it sends his drawings over; then
+   add a complication by touching and holding the watch face › Edit.
 
 ## What's where
 
@@ -45,13 +51,18 @@ You need a Mac with **Xcode** (free, from the App Store) and your Apple develope
 | `App/` | The app: the den screen (`DenView`, `DenScene`), a habit's streak page (`HabitDetailView`), the animated fox (`Fox/den-fox.html`, drawing the same files as the desktop fox in `characters/fox`), habits, Apple Health. |
 | `App/Assets.xcassets` | The app icon and his den things at four levels (`den-bowl-0` … `den-desk-3`), drawn by `tools/make_den_art.py`. |
 | `Widget/` | The Home Screen and Lock Screen widget, and the button that logs a habit from it. |
+| `Watch/`, `WatchWidget/` | The Apple Watch app and its complications. They show today's den as the iPhone sends it (`WatchDen`) and send taps back (`WatchTap`). |
+| `Shared/WatchLink.swift` | The iPhone and the Watch talking (WatchConnectivity, direct, no server). |
+| `App/CloudBackup.swift` | The sealed iCloud copy of the den (`DenBackup` in the kit does the sealing and the merging). |
 | `project.yml` | The Xcode project's definition (XcodeGen). |
 
 The den lives in one small file, `den.json`, in the app's App Group, so the app and the widget share it.
+A sealed copy goes to your own iCloud (key-value storage), locked with a key kept in iCloud Keychain.
 Apple Health is only read, on the iPhone, and only "how much of each habit, each day" is kept.
 
 To see the den with made-up data in a simulator (nothing is saved), add `-demoDen` under Product › Scheme ›
-Edit Scheme › Run › Arguments. CI does the same and keeps screenshots on the run's page (den-screenshots).
+Edit Scheme › Run › Arguments (the Watch scheme takes it too). CI does the same and keeps screenshots on the
+run's page (den-screenshots).
 
 ## Coming next
 

@@ -4,7 +4,7 @@ import Security
 import FoxBuddyKit
 
 /// Keeps a sealed copy of the den in your own iCloud, so a new phone (or a reinstall) picks up where you
-/// left off. The copy lives in iCloud key-value storage; the key that seals it lives in iCloud Keychain,
+/// left off. Apple Health numbers are left out of it (they're read from Health again after a restore). The copy lives in iCloud key-value storage; the key that seals it lives in iCloud Keychain,
 /// which is end-to-end encrypted, so only your own devices can open it.
 ///
 /// Your changes here replace the copy as they are; a copy changed on another device (or found on a new
@@ -82,7 +82,7 @@ final class CloudBackup: ObservableObject {
         if let e = existing, let id = DenBackup.sealedWith(e), id != DenBackup.keyID(key) {
             status = .waitingForKey; return
         }
-        guard let sealed = try? DenBackup.seal(ledger, key: key) else { return }
+        guard let sealed = try? DenBackup.seal(ledger.withoutHealthNumbers, key: key) else { return }
         kvs.set(sealed, forKey: DenBackup.storeKey)
         lastPushed = ledger
         let now = Date()
@@ -98,6 +98,20 @@ final class CloudBackup: ObservableObject {
     private var stampedAt: Date? {
         let t = kvs.double(forKey: DenBackup.storeKey + ".at")
         return t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }
+
+    /// Settings › Backup › Delete the iCloud Copy: the copy and its key, gone from iCloud on every device
+    /// (backup is turned off too, or the next change would make a new one).
+    func deleteCopy() {
+        pending?.cancel()
+        UserDefaults.standard.set(false, forKey: Self.enabledKey)
+        kvs.removeObject(forKey: DenBackup.storeKey)
+        kvs.removeObject(forKey: DenBackup.storeKey + ".at")
+        kvs.synchronize()
+        BackupKey.forget()
+        lastPushed = nil
+        status = .off
+        objectWillChange.send()
     }
 
     /// For when the old key is gone for good (iCloud Keychain was off on the old phone): starts a new

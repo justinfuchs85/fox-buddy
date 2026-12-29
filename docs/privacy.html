@@ -42,8 +42,8 @@
 <div class="takeaway">
   <span class="tag">The short version</span>
   <ul>
-    <li>No account and no sign-up. Everything the app knows lives on your iPhone.</li>
-    <li>Apple Health is read-only: steps, exercise minutes and sleep. Those numbers never leave your phone.</li>
+    <li>No account and no sign-up. Everything the app knows lives on your iPhone, with a sealed backup in your own iCloud that only your devices can open.</li>
+    <li>Apple Health is read-only: steps, exercise minutes and sleep. Those numbers stay on your iPhone, apart from today's, shown on your own Apple Watch. They're never in the iCloud backup.</li>
     <li>Vitals, streaks, his room and the daily find are all worked out on the phone.</li>
     <li>Both notifications are scheduled by the phone itself. No push service is involved.</li>
     <li>The link to the desktop fox on your Mac is off until you pair it. When on, it sends only today's habit names, done or not, and today's find, sealed so only your Mac can read it.</li>
@@ -55,19 +55,31 @@
 <h2>What's stored, and where</h2>
 <table>
   <tr><th>Data</th><th>Where</th><th>Leaves the iPhone?</th></tr>
-  <tr><td>Your habits, daily amounts, rest days, good days, streaks, sketchbook</td><td>The app's private storage on your iPhone</td><td>Only today's habit names, done or not, if you pair the Mac</td></tr>
-  <tr><td>Daily totals read from Apple Health</td><td>The app's private storage on your iPhone</td><td>Never</td></tr>
+  <tr><td>Your habits, daily amounts, rest days, good days, streaks, sketchbook</td><td>The app's private storage on your iPhone</td><td>To your own iCloud, sealed, if Backup is on; today's to your Apple Watch; today's habit names, done or not, if you pair the Mac</td></tr>
+  <tr><td>Daily totals read from Apple Health</td><td>The app's private storage on your iPhone</td><td>Only today's, to your own Apple Watch. Never to iCloud or anywhere else</td></tr>
+  <tr><td>The backup's key</td><td>iCloud Keychain (end-to-end encrypted by Apple)</td><td>Only to your own devices</td></tr>
   <tr><td>The usage record (when the app opens, from where, how long)</td><td>A file on your iPhone</td><td>Only if you export it</td></tr>
   <tr><td>Settings and the Mac pairing code</td><td>The app's settings, and the Keychain for the code, on your iPhone</td><td>No</td></tr>
   <tr><td>Today's status for the Mac</td><td>Fox Buddy's relay (Supabase, US)</td><td>Yes, only while paired, sealed so only your Mac can read it; each update replaces the last</td></tr>
 </table>
-<p class="muted">Daily amounts and rest days older than 400 days are trimmed. Like any app's data, the app's storage is included in your iPhone's backups if you use them.</p>
+<p class="muted">Daily amounts and rest days older than 400 days are trimmed. Like any app's data, the app's storage is also included in your iPhone's own backups if you use them.</p>
 
 <h2>Apple Health</h2>
 <p>Fox Buddy asks to read step count, exercise minutes and sleep, after explaining why. It reads daily totals for the last 14 days, and Health can wake it about once an hour when new data arrives. It never writes to Health, never reads anything else, and never sends a Health number off your iPhone. Health data is not used for advertising or shared with anyone. To stop it: Settings &rsaquo; Privacy &amp; Security &rsaquo; Health &rsaquo; Fox Buddy.</p>
 
 <h2>Notifications</h2>
 <p>Two, both off until you allow them: at 7 pm, only on a day when one more habit would make it a good day; and at 8 am, only after a good day adds something to his room. They're scheduled on the phone, so no server knows when they come.</p>
+
+<h2>iCloud backup</h2>
+<p>So a new iPhone picks up where you left off, the app keeps a copy of the den in your own iCloud (iCloud key-value storage, under your Apple Account): your habits, what you logged by tapping, rest days, good days and the sketchbook. Apple Health numbers are left out, and a restored iPhone reads them from Apple Health again.</p>
+<ul>
+  <li>The copy is compressed and sealed on your iPhone (AES-GCM, 256-bit) before it goes anywhere. The key is made at random on your iPhone and kept in iCloud Keychain, which Apple encrypts end to end, so only devices signed in to your Apple Account can open the copy. Apple can't read it, and there is no Fox Buddy server involved.</li>
+  <li>It's on by default and can be turned off in settings &rsaquo; Backup. Turning it off stops new copies. Delete the iCloud Copy (same screen) removes the copy and its key from iCloud on all your devices.</li>
+  <li>Save a Copy makes a readable file of the den that goes only where you put it.</li>
+</ul>
+
+<h2>Apple Watch</h2>
+<p>If you use the Watch app, the iPhone sends it today's den (habit names, today's amounts including Apple Health totals, his vitals and line) and his drawings, and the Watch sends back habits you log on it. This goes directly between your iPhone and Watch over Apple's WatchConnectivity (Bluetooth or Wi-Fi), never through a server, and stays in the Watch app's own storage.</p>
 
 <h2>The desktop fox link (optional)</h2>
 <p>If you pair the iPhone with the Fox Buddy desktop app, the iPhone sends a small status for today: each habit's name and whether it's done, today's count for habits you tap, whether today is a rest day or a good day, how far the next part of his room is, and today's find. No Apple Health numbers, past days or usage record are sent.</p>
@@ -93,7 +105,7 @@
 </ul>
 
 <h2>Deleting your data</h2>
-<p>Turn off the Mac link (settings &rsaquo; The desktop fox on your Mac &rsaquo; Turn it off) to delete what's on the relay. Then delete the app: its storage, settings and widgets go with it. On a Mac, the desktop fox's iPhone Den &rsaquo; Unpair forgets the code there.</p>
+<p>Turn off the Mac link (settings &rsaquo; The desktop fox on your Mac &rsaquo; Turn it off) to delete what's on the relay. Then delete the app: its storage, settings, widgets and Watch app go with it. Before deleting the app, settings &rsaquo; Backup &rsaquo; Delete the iCloud Copy removes the iCloud copy and its key. On a Mac, the desktop fox's iPhone Den &rsaquo; Unpair forgets the code there.</p>
 
 <h2>Children</h2>
 <p>Fox Buddy isn't directed at children under 13 and doesn't knowingly collect anything from them; it collects nothing from anyone unless the Mac link is on.</p>

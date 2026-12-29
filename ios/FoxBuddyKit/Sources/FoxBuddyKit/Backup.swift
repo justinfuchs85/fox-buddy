@@ -25,6 +25,32 @@ public extension Ledger {
         return m
     }
 
+    /// The den without the numbers that came from Apple Health (steps, exercise minutes, sleep), for the
+    /// iCloud copy: health data isn't kept in iCloud. A restored phone reads them from Apple Health again
+    /// (Health keeps its own history). Good days already earned stay, being yours, not Health's.
+    var withoutHealthNumbers: Ledger {
+        var l = self
+        let health = Set(habits.filter(\.fromHealth).map(\.id))
+        l.amounts = amounts.mapValues { $0.filter { !health.contains($0.key) } }.filter { !$0.value.isEmpty }
+        l.pages = pages.mapValues { p in var p = p; p.totals.removeAll { $0.source != .tap }; return p }
+        return l
+    }
+
+    /// After a restore, once Apple Health has been read again: puts the Health lines back on the
+    /// sketchbook pages it has numbers for (the backup left them out). Returns true if any page changed.
+    @discardableResult
+    mutating func refillHealthTotals(today: Day = Day(Date())) -> Bool {
+        var changed = false
+        for (k, page) in pages {
+            let fresh = self.page(for: k, today: today).totals.filter { $0.source != .tap && $0.amount > 0 }
+            let missing = fresh.filter { f in !page.totals.contains { $0.habitID == f.habitID } }
+            guard !missing.isEmpty else { continue }
+            pages[k]?.totals += missing
+            changed = true
+        }
+        return changed
+    }
+
     /// Anything worth keeping: a logged amount, a kept good day or a finished page. A brand-new den has none.
     var hasHistory: Bool {
         !goodDays.isEmpty || !pages.isEmpty || amounts.values.contains { $0.values.contains { $0 > 0 } }

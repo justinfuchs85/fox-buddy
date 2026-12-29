@@ -117,6 +117,8 @@ final class DenModel: ObservableObject {
         if wasEmpty, remote.hasHistory {
             restored = true
             toured = true
+            UserDefaults.standard.set(true, forKey: "healthCatchUp")    // the backup has no Health numbers: read them all again
+            Task { await syncHealth() }
         }
         recordProgress()
         recompute()
@@ -183,8 +185,14 @@ final class DenModel: ObservableObject {
     func syncHealth() async {
         healthState = health.state
         guard health.state == .allowed else { return }
-        let found = await health.lastDays(14, habits: ledger.activeHabits.filter(\.fromHealth))
+        // Usually the last fortnight; after a restore from iCloud, the whole year and more, once.
+        let catchUp = UserDefaults.standard.bool(forKey: "healthCatchUp")
+        let found = await health.lastDays(catchUp ? 400 : 14, habits: ledger.activeHabits.filter(\.fromHealth))
+        if catchUp { UserDefaults.standard.set(false, forKey: "healthCatchUp") }
         guard !found.isEmpty else { return }
+        if catchUp {
+            change { l in for (day, values) in found { for (id, v) in values { l.set(id, on: day, to: v) } }; l.refillHealthTotals(today: today) }
+        }
         let healthHabits = ledger.activeHabits.filter(\.fromHealth)
         let before = Dictionary(uniqueKeysWithValues: healthHabits.map { ($0.id, (ledger.completion($0, on: today), Streak.of($0, in: ledger, today: today))) })
         change { l in for (day, values) in found { for (id, v) in values { l.set(id, on: day, to: v) } } ; l.trim() }

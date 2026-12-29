@@ -9,6 +9,7 @@ struct BackupView: View {
     @State private var importing = false
     @State private var note: String?
     @State private var confirmStartOver = false
+    @State private var confirmDelete = false
 
     var body: some View {
         List {
@@ -18,6 +19,7 @@ struct BackupView: View {
                 if backup.status == .waitingForKey {
                     Button("Start a New Backup", role: .destructive) { confirmStartOver = true }
                 }
+                Button("Delete the iCloud Copy", role: .destructive) { confirmDelete = true }
             } footer: {
                 Text("A sealed copy of the den goes to your own iCloud: your habits, what you logged, his room and the sketchbook. The key that opens it is kept in iCloud Keychain, so only your own devices can open it. Apple can't. On a new iPhone signed in to the same Apple Account, the den comes back by itself.")
             }
@@ -46,6 +48,11 @@ struct BackupView: View {
             } else {
                 note = "That file isn't a Fox Buddy den."
             }
+        }
+        .confirmationDialog("Delete the iCloud copy?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete the iCloud Copy", role: .destructive) { backup.deleteCopy() }
+        } message: {
+            Text("The copy and its key are removed from iCloud on all your devices, and backup turns off. The den on this iPhone stays as it is.")
         }
         .confirmationDialog("Start a new backup?", isPresented: $confirmStartOver, titleVisibility: .visible) {
             Button("Start a New Backup", role: .destructive) { backup.startOver(with: den.ledger) }

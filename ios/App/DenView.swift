@@ -407,7 +407,11 @@ struct HabitRow: View {
                 .buttonStyle(SquareButtonStyle(filled: done))
                 .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .named("den")) }
                     .onChange(of: g.frame(in: .named("den"))) { _, f in frame = f } })
-                .accessibilityLabel(habit.target <= 1 ? (done ? "Untick \(habit.name)" : "Tick off \(habit.name)") : "Add one to \(habit.name)")
+                .accessibilityLabel(habit.target <= 1 ? (done ? "Untick \(habit.name)" : "Tick off \(habit.name)")
+                                    : done ? "Start \(habit.name) again from zero" : "Add one to \(habit.name)")
+                .accessibilityActions {
+                    if habit.target > 1, completion > 0 { Button("Take one back") { onUndo() } }
+                }
             } else {
                 Text("Health").font(.fg(12, .bold, relativeTo: .caption)).foregroundStyle(Color.fgMuted)
                     .frame(width: 52, alignment: .trailing)

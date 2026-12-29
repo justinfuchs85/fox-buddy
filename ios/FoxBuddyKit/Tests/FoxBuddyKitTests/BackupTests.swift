@@ -106,3 +106,37 @@ final class WatchTests: XCTestCase {
         XCTAssertNil(WatchTap(["tap": "water"]))
     }
 }
+
+final class BackupHealthTests: XCTestCase {
+    func testNoHealthNumbersInTheBackup() throws {
+        let t = Day(key: "2026-12-29")!
+        var l = Ledger(started: t.adding(-3))
+        l.set("steps", on: t, to: 9000); l.set("sleep", on: t, to: 7); l.set("water", on: t, to: 3)
+        l.goodDays = ["2026-12-28"]
+        let b = l.withoutHealthNumbers
+        XCTAssertEqual(b.amount("steps", on: t), 0)
+        XCTAssertEqual(b.amount("sleep", on: t), 0)
+        XCTAssertEqual(b.amount("water", on: t), 3)
+        XCTAssertEqual(b.goodDays, l.goodDays)
+        XCTAssertEqual(b.habits, l.habits)
+        // and merging it back never wipes the phone's own Health numbers
+        XCTAssertEqual(l.merged(with: b).amount("steps", on: t), 9000)
+    }
+
+    func testPagesLoseHealthLinesThenGetThemBack() {
+        let today = Day(key: "2027-01-05")!
+        var l = Ledger(started: Day(key: "2026-12-01")!)
+        for d in 1...31 { let day = Day(key: String(format: "2026-12-%02d", d))!; for h in l.habits { l.set(h.id, on: day, to: h.target) } }
+        l.recordProgress(today: today)
+        let dec = l.pages["2026-12"]!
+        XCTAssertTrue(dec.totals.contains { $0.habitID == "steps" })
+        var restored = Ledger(started: today).merged(with: l.withoutHealthNumbers)
+        XCTAssertFalse(restored.pages["2026-12"]!.totals.contains { $0.source != .tap })
+        XCTAssertTrue(restored.pages["2026-12"]!.totals.contains { $0.habitID == "water" })
+        // Health read again on the new phone
+        for d in 1...31 { let day = Day(key: String(format: "2026-12-%02d", d))!; for h in l.habits where h.fromHealth { restored.set(h.id, on: day, to: h.target) } }
+        XCTAssertTrue(restored.refillHealthTotals(today: today))
+        XCTAssertEqual(Set(restored.pages["2026-12"]!.totals.map(\.habitID)), Set(dec.totals.map(\.habitID)))
+        XCTAssertFalse(restored.refillHealthTotals(today: today))
+    }
+}

@@ -99,8 +99,26 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   hiccup for water, sunglasses for your own), then goes back. During the day he changes pose every half
   hour (waking up and yawning in the morning; a leaf, a wave, now and then sunglasses later). Lock Screen versions show his overall
   vitals and what he's saying.
+- Backup (settings button › Backup, on by default): a sealed copy of the den in the user's own iCloud
+  (habits, what was logged, his room, the sketchbook), updated a few seconds after each change. The key
+  that opens it is in iCloud Keychain, so only their own devices can read it, Apple included. On a new
+  iPhone signed in to the same Apple Account the den comes back by itself after the welcome pages, and he
+  says "You're back. He kept everything"; nothing is ever lost when two copies meet (each day keeps the
+  most logged, good days and pages are joined, the most recently edited habit list wins). If the line
+  says the key hasn't arrived, iCloud Keychain (Passwords) needs to be on; Start a New Backup replaces a
+  copy nobody can open. Save a Copy makes a readable .json file of the whole den; Bring Back a Copy adds
+  one to the den.
+- Apple Watch (installs with the iPhone app; on the Watch, find Fox Buddy in the app list, or in the
+  Watch app on the iPhone › Available Apps): him, his line, today's habits and how many are done. Tap a
+  tapped habit to log it (a tap on the wrist when it fills up, and his still from its move for a minute);
+  Apple Health ones show their numbers. Complications (touch and hold the watch face › Edit): a ring of
+  habits done, the count in a corner, "Narmeset · 3 of 6" on one line, or him with how the day's going.
+  It talks to the iPhone directly (Bluetooth or Wi-Fi, no server): logs from the Watch reach the den even
+  with the iPhone app closed, and wait if the phone's away. The Watch app needs the iPhone app opened once
+  to bring him over.
 - Apple Health is only read, on the iPhone, and never sent anywhere.
-- Not yet: alerts and a Live Activity from the desktop fox, work habits from the Mac, his vitals on the
+- Not yet: alerts and a Live Activity from the desktop fox, Apple Health read on the Watch itself (it shows
+  the phone's numbers), work habits from the Mac, his vitals on the
   desktop fox or the Fox Cube, and acorns and outfits.
 
 ## Where everything is (the right-click menu)
