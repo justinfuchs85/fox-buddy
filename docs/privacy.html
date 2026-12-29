@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fox Buddy for iPhone: privacy</title>
+<meta name="description" content="How the Fox Buddy iPhone app handles your data: on your iPhone, read-only Apple Health, an optional link to the desktop fox, and nothing else.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<!-- No analytics or tag manager on this page, on purpose. -->
+<style>
+  :root { --surface: #0A2939; --raised: #11354B; --ink: #F4EDE2; --muted: #B3C2C8; --line: #1F4559; --strong: #6A8798; --coral: #FF7657; --sage: #7FA391; }
+  * { box-sizing: border-box; }
+  html { background: var(--surface); color: var(--ink); }
+  body { margin: 0; font: 500 17px/1.65 Manrope, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 720px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1 { font: 400 clamp(40px, 6vw, 60px)/1.05 'DM Serif Display', Georgia, serif; margin: 0 0 16px; }
+  h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.015em; margin: 48px 0 12px; padding-top: 14px; border-top: 1.5px solid var(--ink); }
+  p, li { color: var(--ink); }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 32px; }
+  .muted { color: var(--muted); font-size: 15px; }
+  ul { padding-left: 20px; } li { margin: 6px 0; } li::marker { color: var(--sage); }
+  a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--strong); }
+  a:hover { text-decoration-color: var(--coral); }
+  :focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; }
+  .takeaway { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 20px 24px; margin: 8px 0 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #FF8A6E; background: #3B2F2C; border-radius: 2px; padding: 4px 8px; margin-bottom: 10px; }
+  .takeaway ul { margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+  th { font-weight: 700; color: var(--muted); }
+  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Your den stays on your iPhone</h1>
+<p class="lead">How the Fox Buddy iPhone app handles your data. Last updated December 29, 2026.</p>
+
+<div class="takeaway">
+  <span class="tag">The short version</span>
+  <ul>
+    <li>No account and no sign-up. Everything the app knows lives on your iPhone.</li>
+    <li>Apple Health is read-only: steps, exercise minutes and sleep. Those numbers never leave your phone.</li>
+    <li>Vitals, streaks, his room and the daily find are all worked out on the phone.</li>
+    <li>Both notifications are scheduled by the phone itself. No push service is involved.</li>
+    <li>The link to the desktop fox on your Mac is off until you pair it. When on, it sends only today's habit names, done or not, and today's find.</li>
+    <li>No ads, analytics, trackers or AI services.</li>
+    <li>You can turn everything off or delete it yourself, without asking anyone.</li>
+  </ul>
+</div>
+
+<h2>What's stored, and where</h2>
+<table>
+  <tr><th>Data</th><th>Where</th><th>Leaves the iPhone?</th></tr>
+  <tr><td>Your habits, daily amounts, rest days, good days, streaks, sketchbook</td><td>The app's private storage on your iPhone</td><td>Only today's habit names, done or not, if you pair the Mac</td></tr>
+  <tr><td>Daily totals read from Apple Health</td><td>The app's private storage on your iPhone</td><td>Never</td></tr>
+  <tr><td>The usage record (when the app opens, from where, how long)</td><td>A file on your iPhone</td><td>Only if you export it</td></tr>
+  <tr><td>Settings and the Mac pairing code</td><td>The app's settings on your iPhone</td><td>No</td></tr>
+  <tr><td>Today's status for the Mac</td><td>Fox Buddy's relay (Supabase, US)</td><td>Yes, only while paired; each update replaces the last</td></tr>
+</table>
+<p class="muted">Daily amounts and rest days older than 400 days are trimmed. Like any app's data, the app's storage is included in your iPhone's backups if you use them.</p>
+
+<h2>Apple Health</h2>
+<p>Fox Buddy asks to read step count, exercise minutes and sleep, after explaining why. It reads daily totals for the last 14 days, and Health can wake it about once an hour when new data arrives. It never writes to Health, never reads anything else, and never sends a Health number off your iPhone. Health data is not used for advertising or shared with anyone. To stop it: Settings &rsaquo; Privacy &amp; Security &rsaquo; Health &rsaquo; Fox Buddy.</p>
+
+<h2>Notifications</h2>
+<p>Two, both off until you allow them: at 7 pm, only on a day when one more habit would make it a good day; and at 8 am, only after a good day adds something to his room. They're scheduled on the phone, so no server knows when they come.</p>
+
+<h2>The desktop fox link (optional)</h2>
+<p>If you pair the iPhone with the Fox Buddy desktop app, the iPhone sends a small status for today: each habit's name and whether it's done, today's count for habits you tap, whether today is a rest day or a good day, how far the next part of his room is, and today's find. No Apple Health numbers, past days or usage record are sent.</p>
+<ul>
+  <li>It goes over HTTPS to a single function on Supabase, hosted on AWS in the US.</li>
+  <li>Each pairing uses a random 24-character code. The relay stores only a SHA-256 hash of it, and refuses any request without the right code.</li>
+  <li>Only the latest status is kept, and turning the link off in the app deletes it.</li>
+  <li>The status is stored as plain data rather than end-to-end encrypted, so the people who run the relay could technically read it. Supabase also keeps standard request logs.</li>
+</ul>
+
+<h2>Sharing</h2>
+<p>When you share a picture of his den, it's drawn on your iPhone and handed to the iPhone's share sheet. It goes only where you send it, and Fox Buddy keeps no copy.</p>
+
+<h2>What Fox Buddy doesn't do</h2>
+<ul>
+  <li>No account, email, phone number or sign-in.</li>
+  <li>No ads, ad networks or advertising identifier.</li>
+  <li>No analytics, crash reporting or tracking.</li>
+  <li>No AI services: nothing you log is sent to one.</li>
+  <li>No location, contacts, photos, microphone or camera access.</li>
+  <li>No selling or sharing of data.</li>
+</ul>
+
+<h2>Deleting your data</h2>
+<p>Turn off the Mac link (settings &rsaquo; The desktop fox on your Mac &rsaquo; Turn it off) to delete what's on the relay. Then delete the app: its storage, settings and widgets go with it. On a Mac, the desktop fox's iPhone Den &rsaquo; Unpair forgets the code there.</p>
+
+<h2>Children</h2>
+<p>Fox Buddy isn't directed at children under 13 and doesn't knowingly collect anything from them; it collects nothing from anyone unless the Mac link is on.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the date at the top changes with it. Questions: <a href="https://github.com/justinfuchs85/fox-buddy/issues">open an issue on GitHub</a>.</p>
+
+<footer>Fox Buddy is made by Fuchs Labs. <a href="./">The desktop fox</a></footer>
+</main>
+</body>
+</html>

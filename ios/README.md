@@ -62,3 +62,22 @@ Edit Scheme › Run › Arguments. CI does the same and keeps screenshots on the
 
 Before the App Store: a privacy policy page (the app collects nothing; Apple still asks for
 one), and screenshots.
+
+## Sharing with friends (TestFlight)
+
+Needs the paid Apple Developer Program (the team in `Config/Local.xcconfig` must be that team).
+
+1. **App Store Connect › Apps › + › New App**: iOS, a name (if "Fox Buddy" is taken, try "Fox Buddy Den"),
+   bundle ID `com.foxbuddy.den` (Xcode registers it on the first archive if it isn't listed yet), any SKU.
+2. **App Information › Privacy Policy URL**: https://justinfuchs85.github.io/fox-buddy/privacy.html
+3. **Xcode**: destination **Any iOS Device (arm64)**, then **Product › Archive**. In the Organizer:
+   **Distribute App › App Store Connect › Upload**, leaving "Manage version and build number" on (it bumps
+   the build number each time). Export compliance is already answered in the app (no non-exempt encryption).
+4. **App Store Connect › TestFlight**: the build shows up after processing (about 15–30 minutes).
+   - **Internal testing** (people on your App Store Connect team, up to 100): add them, no review needed.
+   - **External testing** (anyone, up to 10,000): make a group, add the build, fill in Test Information
+     (what to test, a feedback email), then add testers by email or turn on a **public link**. The first
+     build of a version goes through Beta App Review, usually within a day.
+5. Testers install **TestFlight** from the App Store and open the invite. Each gets their own den;
+   nothing of yours is shared. Builds last 90 days.
+
