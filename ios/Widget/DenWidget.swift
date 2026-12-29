@@ -45,6 +45,9 @@ struct DenWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: DenEntry
 
+    private var today: Day { Day(entry.date) }
+    private var tapHabits: [Habit] { entry.ledger.activeHabits.filter { $0.source == .tap } }
+
     var body: some View {
         switch family {
         case .accessoryCircular:
@@ -59,67 +62,132 @@ struct DenWidgetView: View {
         case .accessoryInline:
             Text("Narmeset: \(entry.look.line)")
         case .systemMedium:
-            HStack(spacing: 12) {
-                VStack(spacing: 6) { fox.frame(height: 92); meters }
-                    .frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(tapHabits.prefix(3)) { h in habitButton(h) }
-                    if tapHabits.isEmpty { Text(entry.look.line).font(.caption).foregroundStyle(.white.opacity(0.8)) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            medium
         default:
-            VStack(spacing: 6) { fox.frame(maxHeight: .infinity); meters }
+            VStack(alignment: .leading, spacing: 8) {
+                fox.frame(maxWidth: .infinity, maxHeight: .infinity)
+                horizon
+                meters
+            }
         }
     }
 
-    private var tapHabits: [Habit] { entry.ledger.activeHabits.filter { $0.source == .tap } }
+    /// Four icons wide, two tall: him and his vitals on the left; the day and three habits to tap on the right.
+    private var medium: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                fox.frame(maxWidth: .infinity, maxHeight: .infinity)
+                horizon
+                meters
+            }
+            .frame(width: 112)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(entry.date.formatted(.dateTime.weekday(.wide))).font(WFont.bold(15)).foregroundStyle(WColor.ink)
+                    Spacer()
+                    Text(doneLine).font(WFont.semibold(11)).foregroundStyle(WColor.muted)
+                }
+                .padding(.bottom, 6)
+                Rectangle().fill(WColor.ink).frame(height: 1.5)
+                if tapHabits.isEmpty {
+                    Text(entry.look.line).font(WFont.semibold(12)).foregroundStyle(WColor.muted).padding(.top, 8)
+                    Spacer(minLength: 0)
+                } else {
+                    ForEach(Array(tapHabits.prefix(3).enumerated()), id: \.element.id) { i, h in
+                        if i > 0 { Rectangle().fill(WColor.line).frame(height: 1) }
+                        row(h)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    private var doneLine: String {
+        let hs = entry.ledger.activeHabits
+        let n = hs.filter { entry.ledger.completion($0, on: today) >= 1 }.count
+        return n == hs.count && n > 0 ? "All done" : "\(n) of \(hs.count)"
+    }
+
+    private func row(_ h: Habit) -> some View {
+        let c = entry.ledger.completion(h, on: today), done = c >= 1
+        let a = Int(entry.ledger.amount(h.id, on: today))
+        return Button(intent: LogHabitIntent(habitID: h.id)) {
+            HStack(spacing: 8) {
+                Image(systemName: h.symbol).font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(done ? WColor.sageText : WColor.muted).frame(width: 16)
+                Text(h.name).font(WFont.bold(13)).foregroundStyle(WColor.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                if h.target > 1 { Text("\(a)/\(Int(h.target))").font(WFont.semibold(11)).monospacedDigit().foregroundStyle(WColor.muted) }
+                Image(systemName: done || h.target <= 1 ? "checkmark" : "plus")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(done ? WColor.surface : WColor.ink)
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 2).fill(done ? WColor.sage : Color.clear))
+                    .overlay { if !done { RoundedRectangle(cornerRadius: 2).stroke(WColor.lineStrong, lineWidth: 1) } }
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(h.name), \(done ? "done" : h.target > 1 ? "\(a) of \(Int(h.target))" : "not yet")")
+    }
 
     @ViewBuilder private var fox: some View {
         if let url = FoxSnapshots.url(entry.look.mood) ?? FoxSnapshots.url("awake"),
            let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
             Image(uiImage: img).resizable().scaledToFit().accessibilityLabel("Narmeset")
         } else {
-            Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(Color(red: 1, green: 0.463, blue: 0.341))
+            Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(WColor.coral)
         }
     }
 
+    /// The den's horizon, drawn the way the app draws it.
+    private var horizon: some View {
+        Rectangle().fill(WColor.ink.opacity(0.24)).frame(height: 0.8).padding(.horizontal, -4).padding(.top, -10)
+    }
+
+    /// His vitals as four tiny sage bars with their initials.
     private var meters: some View {
         HStack(spacing: 6) {
             ForEach(entry.vitals.meters, id: \.self) { m in
-                Capsule().fill(.white.opacity(0.15)).frame(width: 18, height: 5)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(WidgetColors.meter(m)).frame(width: 18 * (entry.vitals[m] ?? 0), height: 5)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(String(m.title.prefix(1))).font(WFont.bold(9)).foregroundStyle(WColor.muted)
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(WColor.sunk)
+                            Rectangle().fill(WColor.sage).frame(width: g.size.width * (entry.vitals[m] ?? 0))
+                        }
                     }
+                    .frame(height: 3).clipShape(RoundedRectangle(cornerRadius: 1.5))
+                }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.vitals.meters.map { "\($0.title) \(Int(((entry.vitals[$0] ?? 0) * 100).rounded())) percent" }.joined(separator: ", "))
-    }
-
-    private func habitButton(_ h: Habit) -> some View {
-        let done = entry.ledger.completion(h, on: Day(entry.date))
-        return Button(intent: LogHabitIntent(habitID: h.id)) {
-            HStack(spacing: 8) {
-                Image(systemName: h.symbol).foregroundStyle(WidgetColors.meter(h.meter)).frame(width: 16)
-                Text(h.name).font(.caption.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 2)
-                if h.target > 1 { Text("\(Int(entry.ledger.amount(h.id, on: Day(entry.date))))/\(Int(h.target))").font(.caption2.monospacedDigit()) }
-                Image(systemName: done >= 1 ? "checkmark.circle.fill" : "circle").foregroundStyle(done >= 1 ? WidgetColors.meter(h.meter) : .white.opacity(0.6))
-            }
-            .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
+        .accessibilityLabel(entry.vitals.meters.map { "\($0.title) \(Int(((entry.vitals[$0] ?? 0) * 100).rounded()))" }.joined(separator: ", "))
     }
 }
 
 struct WidgetBackground: View {
-    var body: some View { Color(red: 0.039, green: 0.161, blue: 0.224) }   // Foxglove's Fox blue
+    var body: some View { WColor.surface }
 }
 
-enum WidgetColors {
-    /// Foxglove's sage, for healthy progress.
-    static func meter(_ m: Meter) -> Color { Color(red: 0.498, green: 0.639, blue: 0.569) }
+/// Foxglove's dark theme, for the widget (it can't see the app's colours).
+enum WColor {
+    static let surface = Color(red: 0.039, green: 0.161, blue: 0.224)
+    static let sunk = Color(red: 0.027, green: 0.122, blue: 0.173)
+    static let ink = Color(red: 0.957, green: 0.929, blue: 0.886)
+    static let muted = Color(red: 0.702, green: 0.761, blue: 0.784)
+    static let line = Color(red: 0.122, green: 0.271, blue: 0.349)
+    static let lineStrong = Color(red: 0.416, green: 0.529, blue: 0.596)
+    static let sage = Color(red: 0.498, green: 0.639, blue: 0.569)
+    static let sageText = Color(red: 0.655, green: 0.788, blue: 0.714)
+    static let coral = Color(red: 1, green: 0.463, blue: 0.341)
+}
+
+enum WFont {
+    static func bold(_ s: CGFloat) -> Font { .custom("Manrope-Bold", size: s) }
+    static func semibold(_ s: CGFloat) -> Font { .custom("Manrope-SemiBold", size: s) }
 }
 
 /// The fox stills the app saves in the app group (FoxView.swift's FoxSnapshots, same file names).

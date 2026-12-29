@@ -59,13 +59,16 @@ targets:
   FoxBuddyWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget]
+    sources:
+      - Widget
+      - { path: App/Fonts, buildPhase: resources }
     dependencies:
       - package: FoxBuddyKit
     info:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Fox Buddy
+        UIAppFonts: [Manrope_500Medium.ttf, Manrope_600SemiBold.ttf, Manrope_700Bold.ttf, Manrope_800ExtraBold.ttf]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
     entitlements:
       path: Widget/FoxBuddyWidget.entitlements
