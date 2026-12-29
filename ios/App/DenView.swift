@@ -15,47 +15,90 @@ struct DenView: View {
     @State private var filled = 0
     @State private var picked = 0
 
+    @State private var offset: CGFloat = 0
+    @State private var headerHeight: CGFloat = 60
+
+    /// How far the den shrinks as the page scrolls under it (to 72% of its height).
+    private static let squeeze: CGFloat = 0.28
+
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        header.padding(.top, 8).id("tour-top")
-                        WeekStrip { picked += 1 }.tourStop(.week).padding(.top, 24)
-                        DenScene(bump: bump).tourStop(.den).padding(.horizontal, -20).padding(.top, 12).id("tour-den")
-                        FigureCaption(text: den.greeting ?? den.look.line).padding(.top, 2)
-                        progress.padding(.top, 14)
-                        VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
-                        habits.padding(.top, 40).id("habits")
+            GeometryReader { screen in
+                let denFull = screen.size.width * DenScene.plan.height / DenScene.plan.width
+                let shrink = min(max(offset, 0), denFull * Self.squeeze)
+                let pinnedHeight = 8 + headerHeight + 8 + denFull + 2 + 36 + 14
+                ScrollViewReader { reader in
+                    ZStack(alignment: .top) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Color.clear.frame(height: pinnedHeight).id("tour-top")
+                                    .background(GeometryReader { g in
+                                        Color.clear.preference(key: ScrollOffset.self, value: -g.frame(in: .named("scroll")).minY)
+                                    })
+                                WeekStrip { picked += 1 }.tourStop(.week).padding(.top, 10).id("tour-week")
+                                progress.padding(.top, 24)
+                                VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
+                                habits.padding(.top, 40).id("habits")
+                            }
+                            .padding(.horizontal, 20).padding(.bottom, 48)
+                        }
+                        .coordinateSpace(.named("scroll"))
+                        .onPreferenceChange(ScrollOffset.self) { offset = $0 }
+                        .scrollDisabled(den.tour != nil)
+
+                        // Him, always: the header, his den (squeezing a little as you scroll) and his line,
+                        // pinned to the top with the page sliding underneath.
+                        VStack(alignment: .leading, spacing: 0) {
+                            header.padding(.top, 8)
+                                .background(GeometryReader { g in Color.clear.preference(key: HeaderHeight.self, value: g.size.height) })
+                            DenScene(bump: bump).tourStop(.den)
+                                .frame(height: denFull - shrink)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, -20).padding(.top, 8)
+                            Text(den.greeting ?? den.look.line)
+                                .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
+                                .contentTransition(.opacity).animation(.easeInOut(duration: 0.3), value: den.greeting ?? den.look.line)
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
+                                .padding(.top, 2).padding(.bottom, 14)
+                                .accessibilityLabel("Narmeset: \(den.greeting ?? den.look.line)")
+                        }
+                        .padding(.horizontal, 20)
+                        .background(alignment: .bottom) {
+                            Color.fgSurface.ignoresSafeArea(edges: .top)
+                                .overlay(alignment: .bottom) {
+                                    Rectangle().fill(Color.fgLine).frame(height: 1).opacity(offset > 4 ? 1 : 0)
+                                        .animation(.easeOut(duration: 0.2), value: offset > 4)
+                                }
+                        }
+                        .onPreferenceChange(HeaderHeight.self) { headerHeight = $0 }
                     }
-                    .padding(.horizontal, 20).padding(.bottom, 48)
                     .coordinateSpace(.named("den"))
                     .onPreferenceChange(DenPoints.self) { points = $0 }
                     .overlay(alignment: .topLeading) { if let s = spark { SparkView(spark: s).allowsHitTesting(false) } }
-                }
-                .scrollDisabled(den.tour != nil)
-                .overlayPreferenceValue(TourAnchors.self) { anchors in
-                    GeometryReader { g in
-                        if let stop = den.tour {
-                            TourOverlay(anchors: anchors, proxy: g, stop: stop,
-                                        next: { picked += 1; withAnimation(.snappy) { den.nextTourStop() } },
-                                        skip: { withAnimation(.easeOut) { den.endTour() } })
-                                .transition(.opacity)
+                    .overlayPreferenceValue(TourAnchors.self) { anchors in
+                        GeometryReader { g in
+                            if let stop = den.tour {
+                                TourOverlay(anchors: anchors, proxy: g, stop: stop,
+                                            next: { picked += 1; withAnimation(.snappy) { den.nextTourStop() } },
+                                            skip: { withAnimation(.easeOut) { den.endTour() } })
+                                    .transition(.opacity)
+                            }
                         }
                     }
-                }
-                .onChange(of: den.tour) { _, stop in
-                    guard let stop else { withAnimation(.snappy) { reader.scrollTo("tour-top", anchor: .top) }; return }
-                    withAnimation(.snappy) { reader.scrollTo(stop.scrollID, anchor: stop == .rest ? .bottom : .center) }
-                }
-                .onAppear {
-                    #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("habits", anchor: .top) }
-                    #endif
-                    if !den.toured, den.tour == nil {
-                        Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation(.easeIn) { den.startTour() } }
-                    } else {
-                        Task { try? await Task.sleep(for: .milliseconds(600)); den.greetIfNew() }
+                    .onChange(of: den.tour) { _, stop in
+                        guard let stop else { withAnimation(.snappy) { reader.scrollTo("tour-top", anchor: .top) }; return }
+                        withAnimation(.snappy) { reader.scrollTo(stop.scrollID, anchor: stop == .rest ? .bottom : stop == .den || stop == .menu ? .top : .center) }
+                    }
+                    .onAppear {
+                        #if DEBUG
+                        if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("habits", anchor: .top) }
+                        #endif
+                        if !den.toured, den.tour == nil {
+                            Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation(.easeIn) { den.startTour() } }
+                        } else {
+                            Task { try? await Task.sleep(for: .milliseconds(600)); den.greetIfNew() }
+                        }
                     }
                 }
             }
@@ -85,7 +128,6 @@ struct DenView: View {
                     Task { try? await Task.sleep(for: .milliseconds(500)); withAnimation(.easeIn) { den.startTour() } }
                 }).environmentObject(den)
             }
-            .refreshable { await den.syncHealth() }
             .sensoryFeedback(.increase, trigger: logged)
             .sensoryFeedback(.success, trigger: filled)
             .sensoryFeedback(.selection, trigger: picked)
@@ -209,6 +251,15 @@ struct DenView: View {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { bump = nil }
         }
     }
+}
+
+struct ScrollOffset: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+struct HeaderHeight: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 // MARK: the week

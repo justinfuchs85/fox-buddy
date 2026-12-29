@@ -37,8 +37,8 @@ enum TourStop: Int, CaseIterable, Hashable {
     /// Where the den screen scrolls to show this stop.
     var scrollID: String {
         switch self {
-        case .week, .menu: return "tour-top"
-        case .den: return "tour-den"
+        case .menu, .den: return "tour-top"
+        case .week: return "tour-week"
         case .vitals: return "tour-vitals"
         case .habits: return "tour-habits"
         case .rest: return "tour-rest"

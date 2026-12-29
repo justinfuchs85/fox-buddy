@@ -18,14 +18,16 @@ food bowl (empty to heaped), Rest his bed (flat to fluffed up), Spirit his plant
 Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds Focus).
 - The first time you open the den each day he waves and says hello for the time of day, with something
   that fits (a good night's sleep, a run of good days, nothing logged yet, or "there you are" after a few
-  days away). It shows in the caption under his room for half a minute.
+  days away). It shows in the line under his room for half a minute.
 - First run: two welcome pages (meeting him, then Apple Health, asked for only after saying why), then a
   six-stop tour of the den: his den things, his vitals, the habit rows, the week, rest days and the settings
   button. Each stop dims the rest of the screen; Next moves on, "Skip the tour" ends it. To see it again:
   the settings button › Take the tour again.
+- He's always on screen: the day, his room and his line stay pinned at the top (the room shrinks a little
+  as you scroll) and everything else scrolls underneath.
 - The den screen: the day and "good days in a row" (days with at least half the habits done) at the top,
   then the last seven days as dots. Tap a past day to fill in something you forgot; "Back to today" returns.
-  His room is drawn like a pencil sketch, with a caption under it saying how he is, then his four vitals
+  His room is drawn like a pencil sketch, with a line under it saying how he is, then his four vitals
   as numbers out of 100. Below, each habit is a row: the square button on the right logs one (or ticks it
   off); habits Apple Health counts say "Health" there instead. Tap a row for its streak and calendar;
   press and hold to take one back. Tapping him plays a gag. The look follows Foxglove, Justin's design
