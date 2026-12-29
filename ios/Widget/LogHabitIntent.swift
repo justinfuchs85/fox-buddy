@@ -24,7 +24,9 @@ struct LogHabitIntent: AppIntent {
         }
         if let reaction { WidgetReaction.set(reaction) }
         UsageStore.shared().record(.init(at: Date(), kind: .widgetLog, detail: habitID))
-        DenNotifications.refresh(LedgerStore.shared().load())
+        let ledger = LedgerStore.shared().load()
+        DenNotifications.refresh(ledger)
+        await MacLink.push(ledger)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

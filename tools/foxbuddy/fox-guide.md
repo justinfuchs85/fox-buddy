@@ -69,6 +69,17 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   of it, what got drawn in, and that month's numbers (good days, miles walked, hours of exercise, full
   nights of sleep, days or amounts for the rest). Each page can be shared. Streak milestones have a Share
   button too.
+- The den and the desktop fox: in the iPhone app, the settings button › The desktop fox on your Mac › Pair
+  with my Mac shows a 24-letter code; on the Mac, my menu › iPhone Den › Pair with iPhone… takes it (paste
+  it; copying on the iPhone puts it on the Mac's clipboard). Then every 10 minutes I read the den's status
+  from Fox Buddy's relay and now and then mention it, each at most once a day and never in a meeting, a
+  share, a focus session or at night: what I found in the den that morning, a tapped habit that's under
+  halfway in the afternoon ("Water's behind, by the way. 2 of 6 glasses so far."), "One more and today
+  counts" between 5 and 7, and a good day the moment it's locked in. iPhone Den › Check Now reads it right
+  away and says whether it worked; the Den: line at the top says when I last heard. Unpair forgets the code
+  on the Mac; turning it off in the iPhone app deletes it from the relay too. What's shared: today's habits
+  by name, done or not, and how many for tapped ones; whether today's good or one away; how far the next
+  part of the room is; today's find. No Apple Health numbers, no past days, no usage record.
 - Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
   add your own tap habits (for any of the four vitals).
 - Widgets (press and hold the Home Screen › Edit › Add Widget › Fox Buddy): the small one is him and his

@@ -82,7 +82,23 @@ final class DenModel: ObservableObject {
         scheduleHeadsUp()
     }
     /// The 8 a.m. "something new in his den" heads-up, if today will draw something in (and it's turned on).
-    func scheduleHeadsUp() { if !demo { DenNotifications.refresh(ledger) } }
+    func scheduleHeadsUp() {
+        guard !demo else { return }
+        DenNotifications.refresh(ledger)
+        pushToMac()
+    }
+
+    /// Tells the desktop fox (if paired), a couple of seconds after the last change.
+    private var macPush: Task<Void, Never>?
+    func pushToMac() {
+        guard !demo, MacLink.pairing != nil else { return }
+        macPush?.cancel()
+        macPush = Task { [ledger] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            await MacLink.push(ledger)
+        }
+    }
 
     /// This month's page, with the room as it stands (written-down good days only), for sharing.
     var pageNow: SketchPage {
@@ -207,6 +223,7 @@ final class DenModel: ObservableObject {
         await syncHealth()
         greetIfNew()
         FindSeen.mark(today)
+        pushToMac()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

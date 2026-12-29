@@ -246,5 +246,26 @@ final class StreakTests: XCTestCase {
         XCTAssertTrue(log.csv().hasPrefix("time,event,detail,seconds\n"))
         XCTAssertEqual(log.csv().split(separator: "\n").count, 7)
     }
+
+    func testMacLink() throws {
+        let p = MacLink.Pairing.random()
+        XCTAssertEqual(p.pair.count, 8); XCTAssertEqual(p.secret.count, 16)
+        XCTAssertEqual(p.code.count, 29)                                   // 6 groups of 4, 5 dashes
+        XCTAssertEqual(MacLink.Pairing(code: p.code.lowercased().replacingOccurrences(of: "-", with: " ")), p)
+        XCTAssertNil(MacLink.Pairing(code: "ABCD-1234"))
+        let read = Habit(id: "read", name: "Read", meter: .spirit, source: .tap, target: 1, unit: "", symbol: "book.fill")
+        let steps = Habit(id: "steps", name: "Steps", meter: .energy, source: .steps, target: 8000, unit: "steps", symbol: "figure.walk")
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        let now = ISO8601DateFormatter().date(from: "2026-12-29T15:00:00Z")!
+        var l = Ledger(habits: [read, steps], started: Day(key: "2026-12-01")!)
+        l.set("steps", on: Day(key: "2026-12-29")!, to: 9000)
+        let s = MacLink.status(l, now: now, calendar: utc)
+        XCTAssertEqual(s["day"] as? String, "2026-12-29")
+        XCTAssertEqual(s["good"] as? Bool, true)
+        let hs = try XCTUnwrap(s["habits"] as? [[String: Any]])
+        XCTAssertNil(hs.first { $0["id"] as? String == "steps" }?["amount"])   // Health numbers stay on the phone
+        XCTAssertEqual(hs.first { $0["id"] as? String == "read" }?["target"] as? Double, 1)
+        XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: s))
+    }
 }
 

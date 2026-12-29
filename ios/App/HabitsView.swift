@@ -51,6 +51,11 @@ struct HabitsView: View {
                     Text("The first comes at 7 pm, only on a day when one more habit would make it a good day. The second comes at 8 am, only after a good day that adds something to his room. Neither comes otherwise.")
                 }
                 Section {
+                    NavigationLink("The desktop fox on your Mac") { MacLinkView() }
+                } footer: {
+                    Text("Lets Narmeset on your Mac mention the den: what's left today, a good day locked in, what he found.")
+                }
+                Section {
                     NavigationLink("When you open the app") { UsageView() }
                 } footer: {
                     Text("A record of when you open Fox Buddy and log habits, kept on this iPhone only, to see when the habit really happens.")

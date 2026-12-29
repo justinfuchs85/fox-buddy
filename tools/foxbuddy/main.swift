@@ -1428,7 +1428,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             self?.checkSequences(); self?.checkBrief(); self?.checkForUpdate(); self?.checkEmailAlerts()
             self?.checkMeetings(); self?.checkWrap(); self?.checkMovement(); self?.checkShips(); self?.checkSites(); self?.checkHousekeeping(); self?.checkFocus()
             self?.checkFriday(); self?.checkBirthdays(); self?.jam(); self?.checkWander()
-            self?.checkCountdowns(); self?.checkLantern()
+            self?.checkCountdowns(); self?.checkLantern(); self?.checkDen()
         }
         RunLoop.main.add(briefTimer, forMode: .common)
         // Whether you're at the Mac: he doesn't sleep through the night while you're using it.
@@ -1799,6 +1799,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             sub("3D Printer", printerItems()),
         ]))
         m.addItem(sub("Fox Cube", cubeItems()))
+        m.addItem(sub("iPhone Den", denItems()))
         m.addItem(.separator())
         // Play: make him do something now
         var gagItems = [item("A Random Gag", #selector(playNamed(_:)), rep: "tap"), NSMenuItem.separator()]
@@ -3013,6 +3014,143 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         guard let m = s.representedObject as? Int else { return }
         moveEvery = m; activeSince = 0
         say(m == 0 ? "No more stretch reminders." : "After \(m == 60 ? "an hour" : m == 90 ? "90 minutes" : "2 hours") at it without a break, I'll suggest a stretch.")
+    }
+
+    // MARK: the iPhone den
+
+    /// The habit den on your iPhone, paired with the code it shows (Settings › The desktop fox on your Mac).
+    /// Every 10 minutes he reads its status from Fox Buddy's relay, and now and then mentions it: what he found
+    /// in the morning, a habit that's behind in the afternoon, "one more and today counts" before dinner, and a
+    /// good day the moment it's locked in. Each at most once a day, never in a meeting, a share, a focus session
+    /// or at night. The pairing code is kept in ~/.desk-buddy/den.json, readable only by you.
+    static let denFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".desk-buddy/den.json")
+    static let denRelay = URL(string: "https://euraxlqknuisazehpsla.supabase.co/functions/v1/foxbuddy-den")!
+    static let denAlphabet = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+    var denStatus: [String: Any]?
+    var denHeard: Date?
+    var denProblem: String?
+    var denLastFetch = 0.0
+    var denWasGood: Bool?
+
+    var denCode: String? {
+        guard let d = try? Data(contentsOf: App.denFile), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return o["code"] as? String
+    }
+    /// The code's 24 letters, split into the pair name and the secret.
+    static func denParts(_ code: String) -> (pair: String, secret: String)? {
+        let s = String(code.uppercased().filter { denAlphabet.contains($0) })
+        guard s.count == 24 else { return nil }
+        return (String(s.prefix(8)), String(s.suffix(16)))
+    }
+    func saveDenCode(_ code: String?) {
+        let fm = FileManager.default
+        guard let code else { try? fm.removeItem(at: App.denFile); return }
+        try? fm.createDirectory(at: App.denFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let d = (try? JSONSerialization.data(withJSONObject: ["code": code])) ?? Data()
+        fm.createFile(atPath: App.denFile.path, contents: d, attributes: [.posixPermissions: 0o600])
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: App.denFile.path)
+    }
+    static var denToday: String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f.string(from: Date()) }
+
+    func checkDen(force: Bool = false) {
+        guard let code = denCode, let p = App.denParts(code) else { return }
+        let now = Date().timeIntervalSince1970
+        guard force || now - denLastFetch >= 600 else { denSpeak(); return }
+        denLastFetch = now
+        var r = URLRequest(url: App.denRelay, timeoutInterval: 15)
+        r.setValue(p.pair, forHTTPHeaderField: "x-den-pair"); r.setValue(p.secret, forHTTPHeaderField: "x-den-secret")
+        URLSession.shared.dataTask(with: r) { [weak self] data, resp, _ in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let o = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                switch code {
+                case 200: self.denStatus = o?["status"] as? [String: Any]; self.denHeard = Date(); self.denProblem = nil; self.denSpeak()
+                case 404: self.denProblem = "Waiting for the iPhone"
+                case 403: self.denProblem = "Code Doesn't Match"
+                case 0: self.denProblem = "Can't Reach the Relay"
+                default: self.denProblem = "Relay Error \(code)"
+                }
+                if force { self.say(code == 200 ? "Got it. The den's in sync." : code == 404 ? "Paired. I'll hear from the den once the iPhone app sends something." : "I couldn't reach the den (\(self.denProblem ?? "")).") }
+            }
+        }.resume()
+    }
+
+    /// Once per day per kind of line.
+    func denOnce(_ kind: String) -> Bool {
+        let key = "den.said.\(kind)"
+        guard prefs.string(forKey: key) != App.denToday else { return false }
+        prefs.set(App.denToday, forKey: key); return true
+    }
+
+    func denSpeak() {
+        guard let s = denStatus, s["day"] as? String == App.denToday, s["rest"] as? Bool != true else { return }
+        guard ready, bubble != nil, !hiddenByUser, !hiddenForShare, !focusing, !inMeetingNow(), !asker.busy else { return }
+        let hour = Calendar.current.component(.hour, from: Date())
+        guard hour >= 7, hour < 22, !(bubbleMode == "chat" && bubble.isVisible) else { return }
+        let good = s["good"] as? Bool ?? false
+        defer { denWasGood = good }
+        let habits = s["habits"] as? [[String: Any]] ?? []
+
+        if good, denWasGood == false, denOnce("good") {
+            var text = "Good day locked in. He says thanks."
+            if let next = s["next"] as? String, let n = s["nextIn"] as? Int, n > 1 { text += " \(next) is \(n - 1) more after today." }
+            else if let next = s["next"] as? String { text += " \(next) gets drawn in tomorrow." }
+            js("desk.play('tap_disco')"); say(text); return
+        }
+        if hour < 11, let find = s["findName"] as? String, denOnce("find") {
+            say("Back in the den, he found \(find) this morning. Have a look on your phone."); return
+        }
+        if (13..<17).contains(hour), !good, denOnce("behind") {
+            let behind = habits.first { h in
+                guard let a = h["amount"] as? Double, let t = h["target"] as? Double, t > 1 else { return false }
+                return a / t < 0.5
+            }
+            if let h = behind, let name = h["name"] as? String, let a = h["amount"] as? Double, let t = h["target"] as? Double {
+                let unit = (h["unit"] as? String).map { $0.isEmpty ? "" : " \($0)" } ?? ""
+                say("\(name)'s behind, by the way. \(Int(a)) of \(Int(t))\(unit) so far."); return
+            }
+        }
+        if (17..<19).contains(hour), s["oneAway"] as? Bool == true, denOnce("oneAway") {
+            let left = habits.filter { $0["done"] as? Bool != true }.compactMap { $0["name"] as? String }
+            let which = left.isEmpty ? "" : " " + (left.count == 1 ? "\(left[0]) would do it." : "Any of \(left.prefix(3).joined(separator: ", ")) would do it.")
+            js("desk.play('tap_peekaboo')"); say("One more and today counts in the den.\(which)"); return
+        }
+    }
+
+    func denItems() -> [NSMenuItem] {
+        let paired = denCode != nil
+        var status = "Not Paired"
+        if paired {
+            if let h = denHeard { let f = DateFormatter(); f.timeStyle = .short; status = "Paired, Last Heard \(f.string(from: h))" }
+            else { status = denProblem.map { "Paired, \($0)" } ?? "Paired" }
+        }
+        var items = [item("Den: \(status)", nil), NSMenuItem.separator()]
+        if paired {
+            items += [item("Check Now", #selector(checkDenNow)), item("Unpair", #selector(unpairDen))]
+        } else {
+            items.append(item("Pair with iPhone…", #selector(pairDen)))
+        }
+        return items
+    }
+    @objc func checkDenNow() { checkDen(force: true) }
+    @objc func pairDen() {
+        let a = NSAlert()
+        a.messageText = "Pair with the den on your iPhone"
+        a.informativeText = "In the Fox Buddy iPhone app: the settings button › The desktop fox on your Mac › Pair with my Mac. Copy the code it shows and paste it here."
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24)); f.placeholderString = "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+        a.accessoryView = f; a.addButton(withTitle: "Pair"); a.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        a.window.initialFirstResponder = f
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard App.denParts(f.stringValue) != nil else { say("That isn't a den code: it's 24 letters and numbers, like ABCD-EFGH-…"); return }
+        saveDenCode(f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+        denStatus = nil; denHeard = nil; denWasGood = nil
+        checkDen(force: true)
+    }
+    @objc func unpairDen() {
+        saveDenCode(nil); denStatus = nil; denHeard = nil; denProblem = nil
+        say("Unpaired from the den. (To delete what's on the relay too, turn it off in the iPhone app.)")
     }
 
     // MARK: 3D printer
