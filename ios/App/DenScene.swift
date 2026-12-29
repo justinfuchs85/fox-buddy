@@ -38,10 +38,12 @@ struct DenScene: View {
                     .frame(width: 176 * k, height: 176 * k)
                     .position(x: 196 * k, y: (266 - 88) * k)
                     .contentShape(Circle())
-                    .onTapGesture { den.poke() }
+                    .onTapGesture(coordinateSpace: .local) { at in den.poke(at: at, in: CGSize(width: 176 * k, height: 176 * k)) }
+                    .onLongPressGesture(minimumDuration: 0.45) { den.scratch() }
                     .accessibilityLabel("Narmeset")
-                    .accessibilityHint("Tap to play")
+                    .accessibilityHint("Tap to play. Touch and hold to scratch him.")
                     .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(named: "Scratch him") { den.scratch() }
                 ForEach([Meter.energy, .spirit], id: \.self) { thing($0, k) }
                 if den.findShown { FindDrawing(find: den.find, k: k).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottom))) }
             }

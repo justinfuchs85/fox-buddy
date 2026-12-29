@@ -288,11 +288,17 @@ final class DenModel: ObservableObject {
             greeting = Self.greeting(ledger: ledger, today: today, hour: Calendar.current.component(.hour, from: now),
                                      away: lastOpen.map { Calendar.current.dateComponents([.day], from: $0.date(), to: today.date()).day ?? 0 } ?? 0)
         }
-        play("hello")
+        // before 11 he's still waking up: a yawn and a stretch first; later it's straight to the wave
+        let morning = Calendar.current.component(.hour, from: now) < 11
+        play(morning ? "den_morning" : "den_hello")
+        let find = find
         Task {
             try? await Task.sleep(for: .seconds(1.6))
             withAnimation(.easeOut(duration: 0.9)) { findShown = true }
-            try? await Task.sleep(for: .seconds(6.4))
+            // once he's done waving, he goes and sniffs today's find
+            try? await Task.sleep(for: .seconds(morning ? 4.6 : 2.4))
+            play("den_sniff_\(find.spot.rawValue)")
+            try? await Task.sleep(for: .seconds(morning ? 1.8 : 4.0))
             withAnimation { greeting = nil; findLine = true }
         }
     }
@@ -328,10 +334,30 @@ final class DenModel: ObservableObject {
         }
     }
 
-    /// Tapping him: a random gag.
-    func poke() {
-        play(["tap_sneeze_idle", "tap_boop_idle", "tap_yawn_idle", "tap_hiccup_idle", "tap_leaf_idle", "tap_peekaboo_idle", "tap_pounce_idle"].randomElement()!)
+    /// Tapping him: what he does depends on where. His head: he ducks and flicks his ears. His tail: he looks
+    /// round at it. His tummy: he giggles. Anywhere else: one of his gags at random.
+    /// `at` is where in his square the tap landed (his drawing is 240 across).
+    func poke(at: CGPoint? = nil, in size: CGSize = CGSize(width: 1, height: 1)) {
+        if let at, size.width > 0, size.height > 0 {
+            let x = at.x / size.width * 240, y = at.y / size.height * 240
+            switch Self.spot(x: x, y: y) {
+            case "head": play("den_tap_head"); return
+            case "tail": play("den_tap_tail"); return
+            case "tummy": play("den_tap_tummy"); return
+            default: break
+            }
+        }
+        play(["den_pounce", "den_boop", "tap_sneeze_idle", "tap_yawn_idle", "tap_hiccup_idle", "tap_leaf_idle", "tap_peekaboo_idle"].randomElement()!)
     }
+    /// Which part of him is at a point in his 240-across drawing (sitting, facing you; his tail is on his right).
+    static func spot(x: Double, y: Double) -> String {
+        if x > 165, y > 110 { return "tail" }
+        if y < 136, x > 66, x < 192 { return "head" }
+        if y >= 146, x > 100, x < 158 { return "tummy" }
+        return "body"
+    }
+    /// Touching and holding him: he leans into a scratch.
+    func scratch() { play("den_scratch") }
 
     /// A habit filled up: his move for it, or a dance and the banner for a milestone.
     private func react(to habit: Habit, streakBefore: Streak, filled: Bool) {
@@ -347,17 +373,22 @@ final class DenModel: ObservableObject {
     /// Each habit's move when it fills up, from his existing animations.
     static func move(for habit: Habit) -> String {
         switch habit.id {
-        case "steps": return "tap_zoomies_idle"           // a walk: he zooms around
-        case "exercise": return "tap_tailchase_idle"      // exercise: chases his tail
-        case "sleep": return "stretch_idle"               // a good night: a big stretch
+        case "steps": return "den_zoomies"           // a walk: he zooms around
+        case "exercise": return "den_tailchase"      // exercise: chases his tail
+        case "sleep": return "den_stretch"               // a good night: a big stretch
         case "read": return "tap_peekaboo_idle"           // peeking over the pages
         case "water": return "tap_hiccup_idle"            // all that water
-        case "family": return "tap_boop_idle"             // a boop
+        case "family": return "den_boop"             // a boop
         default: return ["tap_disco_idle", "tap_floss_idle", "tap_dab_idle"].randomElement()!
         }
     }
 
     private func play(_ clip: String) {
+        if celebrate == clip {                    // the same one again (two taps on his head): clear it first so it replays
+            celebrate = nil
+            Task { @MainActor in await Task.yield(); self.play(clip) }
+            return
+        }
         celebrate = clip
         Task { try? await Task.sleep(for: .seconds(5)); if celebrate == clip { celebrate = nil } }   // so the same one can play again
     }

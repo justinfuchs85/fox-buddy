@@ -87,6 +87,13 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   breathing, glances, blinks (sometimes two, sometimes a slow contented one), ear flicks, a sway of the tail and
   shifting his weight, each on its own timing; dozing, he fidgets now and then. With Reduce Motion on he holds
   still. The desktop fox and the cube still use the short loops.
+- Playing with him in the iPhone app: tap his head (he ducks and flicks his ears up), his tail (he looks round
+  at it, gives it a look, then looks back at you all innocent) or his tummy (he giggles), or anywhere else for
+  one of his gags (a pounce with a wiggle first, a boop, a sneeze...). Touch and hold him and he leans into a
+  scratch, back leg thumping. The first open of the day before 11 he yawns and stretches before he waves; later
+  it's just the wave. Then he goes and sniffs today's find (on the floor, the desk or the window) and approves
+  of it. Habits filled get their own moves: zoomies for steps, chasing his tail for exercise, a big stretch
+  for sleep, a boop for family.
 - Take a minute (under the habits in the den): five tiny offline games for a breather instead of a scroll.
   Breathe with him: a ring grows for 4 seconds, holds for 2, shrinks for 6, five times (one minute), with a
   light tap at each change. Catch the leaves: tap leaves as they drift down for 60 seconds; missing one

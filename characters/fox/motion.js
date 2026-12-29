@@ -39,6 +39,57 @@
       return s.x;
     }
 
+    // ---------- den gags: timed key poses, each move with its own easing ----------
+    // A den gag (den-gags.js) is a list of [seconds, changes, easing?]. Changes add up from one key to the next
+    // (a key lists only what moves); null means "back to how he is anyway". It plays over his awake idle (so he
+    // keeps breathing and blinking where the gag leaves those alone), and finishes by easing every part it
+    // touched back into that idle.
+    const EASE = {
+      linear: u => u,
+      in: u => u * u * u,
+      out: u => 1 - Math.pow(1 - u, 3),
+      inOut: u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2,
+      back: u => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); },
+      hold: u => (u < 1 ? 0 : 1),
+    };
+    const PAIRS = new Set(['armL', 'armR', 'look']);
+    const STEPS = new Set(['eyes', 'mouth', 'brows', 'blush', 'fx', 'tailFront', 'prop']);
+    const TUCKED = { armL: [114, 186], armR: [142, 186], look: [0, 0] };
+    function compile(g) {
+      const keys = [], touched = new Set();
+      let state = {};
+      for (const [t, ch, e] of g.keys) {
+        state = Object.assign({}, state, ch);
+        Object.keys(ch).forEach(k => touched.add(k));
+        keys.push({ t, s: state, e: e || 'inOut' });
+      }
+      const end = {}; touched.forEach(k => { end[k] = null; });
+      keys.push({ t: keys[keys.length - 1].t + (g.settle ?? 0.55), s: end, e: 'inOut' });
+      return { keys, touched: [...touched], dur: keys[keys.length - 1].t };
+    }
+    function gagPose(G, u, base) {
+      const K = G.keys;
+      let k = 0; while (k < K.length - 2 && K[k + 1].t <= u) k++;
+      const a = K[k], b = K[k + 1], f = EASE[b.e]((Math.min(Math.max(u, a.t), b.t) - a.t) / Math.max(1e-6, b.t - a.t));
+      const out = Object.assign({}, base);
+      for (const p of G.touched) {
+        const va = a.s[p] ?? null, vb = b.s[p] ?? null;
+        if (STEPS.has(p)) { const v = f < 1 ? va : vb; out[p] = v ?? base[p]; continue; }
+        if (PAIRS.has(p)) {
+          const pa = va ?? base[p], pb = vb ?? base[p];
+          if (!pa && !pb) { out[p] = null; continue; }
+          const A = pa || TUCKED[p], B = pb || TUCKED[p];
+          // a paw going away is tucked at the very end; one coming out appears at the very start
+          out[p] = (!pb && f > 0.92) || (!pa && f < 0.04) ? null : [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+          continue;
+        }
+        const na = va ?? (base[p] ?? (p === 'perk' || p === 'tailK' ? 1 : 0)), nb = vb ?? (base[p] ?? (p === 'perk' || p === 'tailK' ? 1 : 0));
+        out[p] = na + (nb - na) * f;
+      }
+      return out;
+    }
+    let gag = null;                                  // { G, start }
+
     // ---------- what he's doing ----------
     const IDLE = new Set(['awake', 'idle', 'night']);      // these are made up as they go, not looped
     let mood = 'awake', clip = null, clipStart = 0, clipFrames = [];
@@ -61,8 +112,13 @@
       if (t && !clip) startClip(expand(t), now);              // the drawn move between the two, then the mood
       else handOff(now);
     }
-    function startClip(frames, now) { clip = true; clipFrames = frames; clipStart = now; handOff(now); }
+    function startClip(frames, now) { gag = null; clip = true; clipFrames = frames; clipStart = now; handOff(now); }
     function play(name, now) {
+      const DG = window.__denGags || {};
+      if (DG[name]) {                                // a den gag: over his awake idle, from wherever he is
+        gag = { G: compile(DG[name]), start: now }; clip = null; handOff(now);
+        return true;
+      }
       // a gag comes in a version for each mood (tap_zoomies_idle, tap_zoomies_awake...): play the one for the
       // mood he's in, so it starts and ends where he already is instead of snapping back afterwards
       const base = name.replace(/_(idle|working|alert|done|waiting|longhaul|night|meeting|awake|letter|flag|boombox|hop|printdone|printfail)$/, '');
@@ -135,7 +191,12 @@
       lastT = now;
       const t = now - started;
       let src, tick;
-      if (clip) {
+      if (gag) {
+        const u = now - gag.start;
+        if (u >= gag.G.dur) { gag = null; handOff(now); }
+        else { src = gagPose(gag.G, u, idle('awake', t)); tick = Math.floor(u * 24); }
+      }
+      if (!src && clip) {
         const a = along(clipFrames, now - clipStart, false);
         if (a.end) { clip = null; handOff(now); }
         else { src = a.pose; tick = a.tick; }
@@ -159,7 +220,7 @@
       last = src;
 
       // the body leads, eased; its bounces and sways kick the loose parts, which follow a beat behind
-      const stiff = clip ? 1.6 : 1;            // gags keep their snap, but ease in and settle
+      const stiff = clip ? 1.6 : gag ? 1.35 : 1;   // gags keep their snap, but ease in and settle
       const x = follow('x', src.x || 0, dt, stiff), y = follow('y', src.y || 0, dt, stiff);
       const lean = follow('lean', src.lean || 0, dt, stiff), squash = follow('squash', src.squash || 0, dt, stiff);
       if (y0 === null) { y0 = y; lean0 = lean; }
@@ -191,7 +252,7 @@
     return {
       setMood: (m, now) => setMood(m, now),
       play: (n, now) => play(n, now),
-      busy: () => !!clip,
+      busy: () => !!clip || !!gag,
       mood: () => mood,
       frame,
     };
