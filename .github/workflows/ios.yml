@@ -23,14 +23,15 @@ jobs:
       - name: Den relay works (a throwaway pair, deleted afterwards)
         if: startsWith(github.ref, 'refs/heads/ci/')
         continue-on-error: true
+        timeout-minutes: 3
         run: |
           U=https://euraxlqknuisazehpsla.supabase.co/functions/v1/foxbuddy-den
-          P=$(LC_ALL=C tr -dc 'A-Z2-7' </dev/urandom | head -c 8); S=$(LC_ALL=C tr -dc 'A-Z2-7' </dev/urandom | head -c 16)
-          curl -sf -X POST $U -H "x-den-pair: $P" -H "x-den-secret: $S" -d '{"v":1,"day":"test"}'
-          curl -sf $U -H "x-den-pair: $P" -H "x-den-secret: $S" | grep -q '"day":"test"'
-          code=$(curl -s -o /dev/null -w '%{http_code}' $U -H "x-den-pair: $P" -H "x-den-secret: AAAAAAAAAAAAAAAA"); test "$code" = 403
-          curl -sf -X DELETE $U -H "x-den-pair: $P" -H "x-den-secret: $S"
-          code=$(curl -s -o /dev/null -w '%{http_code}' $U -H "x-den-pair: $P" -H "x-den-secret: $S"); test "$code" = 404
+          P=$(python3 -c "import secrets;print(''.join(secrets.choice('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567') for _ in range(8)))"); S=$(python3 -c "import secrets;print(''.join(secrets.choice('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567') for _ in range(16)))")
+          curl -sf -m 20 -X POST $U -H "x-den-pair: $P" -H "x-den-secret: $S" -d '{"v":1,"day":"test"}'
+          curl -sf -m 20 $U -H "x-den-pair: $P" -H "x-den-secret: $S" | grep -q '"day":"test"'
+          code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' $U -H "x-den-pair: $P" -H "x-den-secret: AAAAAAAAAAAAAAAA"); test "$code" = 403
+          curl -sf -m 20 -X DELETE $U -H "x-den-pair: $P" -H "x-den-secret: $S"
+          code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' $U -H "x-den-pair: $P" -H "x-den-secret: $S"); test "$code" = 404
           echo "relay: ok"
       - name: Screenshots of the den (simulator, made-up data)
         if: startsWith(github.ref, 'refs/heads/ci/')
