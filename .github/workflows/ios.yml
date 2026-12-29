@@ -19,5 +19,4 @@ jobs:
         run: |
           cd ios
           xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddy -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
-          test ${PIPESTATUS[0]} -eq 0
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 && st=0 || st=$?; grep -E 'error:|: error|warning: .*xcassets' build.log | sort -u | head -40; tail -15 build.log; exit $st
