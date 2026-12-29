@@ -17,13 +17,15 @@ habit feeds one of four vitals, and each vital is a thing in his den drawn at fo
 food bowl (empty to heaped), Rest his bed (flat to fluffed up), Spirit his plant (wilting to in bloom),
 Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds Focus).
 - The den screen: the day and "good days in a row" (days with at least half the habits done) at the top,
-  then the last seven days as rings. Tap a past day to fill in something you forgot; "Back to today" returns.
-  Below his room, each habit is a tile that fills with colour as you go. Tap a tile to log one (or tick it
-  off); a tile from Apple Health opens its page instead. Press and hold a tile for its streak and calendar,
-  or to take one back. Tapping him plays a gag; what he says is in his speech bubble.
+  then the last seven days as dots. Tap a past day to fill in something you forgot; "Back to today" returns.
+  His room is drawn like a pencil sketch, with a caption under it saying how he is, then his four vitals
+  as numbers out of 100. Below, each habit is a row: the square button on the right logs one (or ticks it
+  off); habits Apple Health counts say "Health" there instead. Tap a row for its streak and calendar;
+  press and hold to take one back. Tapping him plays a gag. The look follows Foxglove, Justin's design
+  system (Fox blue, Manrope, sage for progress, coral only for him).
 - When a habit fills up he does its move (steps: zooms around; exercise: chases his tail; sleep: a big
-  stretch; reading: peekaboo; water: hiccups; family time: a boop; your own: a dance), and a spark flies
-  into the thing it feeds. One more glass of water gets a little twitch.
+  stretch; reading: peekaboo; water: hiccups; family time: a boop; your own: a dance), and a small dot flies
+  up into the thing it feeds. One more glass of water gets a little twitch.
 - Streaks: each habit's page has days in a row, its best run, freezes, milestones (7, 30, 100, 365 days,
   with a banner and a dubstep dance when reached) and a 16-week calendar. Every 7 days in a row earns a
   freeze (up to 2); a missed day uses one instead of ending the streak. Rest days and an unfinished today
