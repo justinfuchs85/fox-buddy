@@ -140,3 +140,40 @@ final class BackupHealthTests: XCTestCase {
         XCTAssertFalse(restored.refillHealthTotals(today: today))
     }
 }
+
+final class LatheTests: XCTestCase {
+    func testShapesFitTheWood() {
+        for s in Lathe.Shape.allCases {
+            let p = s.profile
+            XCTAssertEqual(p.count, Lathe.columns)
+            XCTAssertTrue(p.allSatisfy { $0 > Lathe.minRadius && $0 < 1 }, s.rawValue)
+            XCTAssertGreaterThan((p.max() ?? 0) - (p.min() ?? 0), 0.3, "\(s.rawValue) has a shape")
+        }
+    }
+
+    func testCarvingOnlyTakesWoodAway() {
+        var l = Lathe()
+        XCTAssertEqual(l.match(Lathe.Shape.spindle.profile), 0)          // a log is nothing like it
+        XCTAssertGreaterThan(l.carve(at: 0.5, depth: 0.4), 0)
+        let after = l.radii
+        XCTAssertEqual(l.carve(at: 0.5, depth: 0.7), 0)                  // can't put wood back
+        XCTAssertEqual(l.radii, after)
+        XCTAssertEqual(l.radii[Lathe.columns / 2], 0.4, accuracy: 0.05)
+        XCTAssertEqual(l.radii[0], 1)                                     // the far end untouched
+        l.carve(at: 0.1, depth: 0)
+        XCTAssertGreaterThanOrEqual(l.radii.min()!, Lathe.minRadius)      // never parts in two
+        l.carve(at: -1, depth: 0); l.carve(at: 2, depth: 0)               // off the ends: nothing
+    }
+
+    func testFollowingTheLineMatches() {
+        for s in Lathe.Shape.allCases {
+            var l = Lathe(), target = s.profile
+            for i in 0..<Lathe.columns { l.carve(at: (Double(i) + 0.5) / Double(Lathe.columns), depth: target[i], width: 0.6) }
+            XCTAssertGreaterThanOrEqual(l.match(target), 90, s.rawValue)
+            var over = l
+            for x in stride(from: 0.0, through: 1, by: 0.01) { over.carve(at: x, depth: 0) }
+            XCTAssertLessThan(over.match(target), l.match(target))       // cutting past the line costs
+        }
+        XCTAssertTrue(Lathe.verdict(97, shape: .vase).contains("a vase"))
+    }
+}

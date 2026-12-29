@@ -58,6 +58,10 @@ jobs:
           xcrun simctl terminate "$dev" com.foxbuddy.den || true
           xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoScroll
           sleep 8; xcrun simctl io "$dev" screenshot shots/den-scrolled.png
+          xcrun simctl terminate "$dev" com.foxbuddy.den || true
+          xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoLathe
+          sleep 8; xcrun simctl io "$dev" screenshot shots/lathe.png
+          sips -Z 420 -s format jpeg shots/lathe.png --out /tmp/l.jpg >/dev/null && echo "LATHESHOT:$(base64 -i /tmp/l.jpg | tr -d '\n')"
       - name: Screenshot of the Watch app (simulator, made-up data)
         if: startsWith(github.ref, 'refs/heads/ci/')
         continue-on-error: true

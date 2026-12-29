@@ -95,6 +95,7 @@ struct DenView: View {
                     .onAppear {
                         #if DEBUG
                         if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("habits", anchor: .top) }
+                        if ProcessInfo.processInfo.arguments.contains("-demoLathe") { game = .lathe }
                         #endif
                         if !den.toured, den.tour == nil {
                             Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation(.easeIn) { den.startTour() } }
