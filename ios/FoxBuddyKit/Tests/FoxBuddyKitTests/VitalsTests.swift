@@ -267,5 +267,23 @@ final class StreakTests: XCTestCase {
         XCTAssertEqual(hs.first { $0["id"] as? String == "read" }?["target"] as? Double, 1)
         XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: s))
     }
+
+    func testSudoku() {
+        let day = Day(key: "2026-12-29")!
+        for level in Sudoku.Level.allCases {
+            let p = Sudoku.daily(day, level: level)
+            XCTAssertEqual(p, Sudoku.daily(day, level: level))                 // the same every time for a date
+            XCTAssertEqual(Sudoku.solutions(p.givens), 1)                     // exactly one answer
+            XCTAssertTrue(Sudoku.conflicts(p.solution).isEmpty)
+            XCTAssertFalse(p.solution.contains(0))
+            for i in 0..<81 where p.givens[i] != 0 { XCTAssertEqual(p.givens[i], p.solution[i]) }
+            let clues = p.givens.filter { $0 != 0 }.count
+            XCTAssertGreaterThanOrEqual(clues, level.clues); XCTAssertLessThan(clues, level.clues + 12)
+            XCTAssertTrue(p.solved(p.solution)); XCTAssertFalse(p.solved(p.givens))
+        }
+        XCTAssertNotEqual(Sudoku.daily(day, level: .gentle).solution, Sudoku.daily(day.adding(1), level: .gentle).solution)
+        var g = Array(repeating: 0, count: 81); g[0] = 5; g[8] = 5
+        XCTAssertEqual(Sudoku.conflicts(g), [0, 8])
+    }
 }
 

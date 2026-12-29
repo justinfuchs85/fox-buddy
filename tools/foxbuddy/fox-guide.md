@@ -84,7 +84,9 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   Breathe with him: a ring grows for 4 seconds, holds for 2, shrinks for 6, five times (one minute), with a
   light tap at each change. Catch the leaves: tap leaves as they drift down for 60 seconds; missing one
   costs nothing. Stack the books: tap to drop each book onto the stack; whatever hangs over falls off, and
-  it ends when one misses. No ads, levels or unlocks; it remembers your best. Each game played goes in the
+  it ends when one misses. Sudoku: today's puzzle at Gentle, Steady or Tricky (the same puzzle for
+  everyone that day, always one answer), with notes, erase and undo; no timer and no mistake count, though
+  clashing numbers turn pink; it keeps your place if you leave. No ads, levels or unlocks; it remembers your best. Each game played goes in the
   usage record.
 - Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
   add your own tap habits (for any of the four vitals).

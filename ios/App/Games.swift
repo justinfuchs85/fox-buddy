@@ -5,16 +5,16 @@ import FoxBuddyKit
 // ads, no levels, nothing to unlock, a minute or so each. Drawn the den's way: chalk lines on Fox blue.
 
 enum MinuteGame: String, CaseIterable, Identifiable {
-    case breathe, leaves, stack
+    case breathe, leaves, stack, sudoku
     var id: String { rawValue }
     var title: String {
-        switch self { case .breathe: return "Breathe with him"; case .leaves: return "Catch the leaves"; case .stack: return "Stack the books" }
+        switch self { case .breathe: return "Breathe with him"; case .leaves: return "Catch the leaves"; case .stack: return "Stack the books"; case .sudoku: return "Sudoku" }
     }
     var line: String {
-        switch self { case .breathe: return "One minute, in and out"; case .leaves: return "Sixty seconds, no rush"; case .stack: return "Until it falls" }
+        switch self { case .breathe: return "One minute, in and out"; case .leaves: return "Sixty seconds, no rush"; case .stack: return "Until it falls"; case .sudoku: return "Today's puzzle, no timer" }
     }
     var symbol: String {
-        switch self { case .breathe: return "wind"; case .leaves: return "leaf"; case .stack: return "books.vertical" }
+        switch self { case .breathe: return "wind"; case .leaves: return "leaf"; case .stack: return "books.vertical"; case .sudoku: return "square.grid.3x3" }
     }
 }
 
@@ -72,6 +72,7 @@ struct GameScreen: View {
                     case .breathe: BreatheGame { result = $0 }
                     case .leaves: LeavesGame { result = $0 }
                     case .stack: StackGame { result = $0 }
+                    case .sudoku: SudokuGame { result = $0 }
                     }
                 }
                 .id(round)
