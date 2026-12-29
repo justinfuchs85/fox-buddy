@@ -16,6 +16,10 @@ Health by themselves, and reading, water and family time with a tap, in the app 
 habit feeds one of four vitals, and each vital is a thing in his den drawn at four levels: Energy is his
 food bowl (empty to heaped), Rest his bed (flat to fluffed up), Spirit his plant (wilting to in bloom),
 Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds Focus).
+- First run: two welcome pages (meeting him, then Apple Health, asked for only after saying why), then a
+  six-stop tour of the den: his den things, his vitals, the habit rows, the week, rest days and the settings
+  button. Each stop dims the rest of the screen; Next moves on, "Skip the tour" ends it. To see it again:
+  the settings button › Take the tour again.
 - The den screen: the day and "good days in a row" (days with at least half the habits done) at the top,
   then the last seven days as dots. Tap a past day to fill in something you forgot; "Back to today" returns.
   His room is drawn like a pencil sketch, with a caption under it saying how he is, then his four vitals
