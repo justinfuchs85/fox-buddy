@@ -18,6 +18,8 @@ final class DenModel: ObservableObject {
     @Published var toured: Bool { didSet { UserDefaults.standard.set(toured, forKey: "toured") } }
     /// A clip for the fox to play once (a habit filling up, a milestone, a poke).
     @Published var celebrate: String? = nil
+    /// His hello the first time you open the den each day; shown in place of his usual line for a bit.
+    @Published var greeting: String? = nil
     /// A streak milestone just reached (7, 30, 100, 365 days), for the banner.
     @Published var milestone: (habit: Habit, days: Int)? = nil
     /// Room pieces drawn in since you last looked (the morning after the good day that earned them).
@@ -117,6 +119,7 @@ final class DenModel: ObservableObject {
         ledger = store.load()
         recordProgress()
         recompute()
+        greetIfNew()
         Task { await syncHealth() }
     }
 
@@ -147,6 +150,7 @@ final class DenModel: ObservableObject {
     /// Log one (or tick it off) on the selected day. True when that filled the habit up.
     @discardableResult
     func tap(_ habit: Habit) -> Bool {
+        greeting = nil
         let day = selectedDay
         let before = ledger.completion(habit, on: day), streak = Streak.of(habit, in: ledger, today: today)
         change { $0.tapCycle(habit, on: day) }
@@ -166,6 +170,52 @@ final class DenModel: ObservableObject {
     func completion(_ habit: Habit) -> Double { ledger.completion(habit, on: selectedDay) }
     var doneCount: Int { ledger.activeHabits.filter { completion($0) >= 1 }.count }
     var goodDays: Int { ledger.goodDayStreak(today: today) }
+
+    // MARK: saying hello
+
+    /// The first time the den is opened each day (after the welcome pages, and not mid-tour): he waves and
+    /// says something for the time of day and how things stand.
+    func greetIfNew(now: Date = Date()) {
+        let d = UserDefaults.standard, key = today.key
+        guard onboarded, tour == nil, d.string(forKey: "greetedDay") != key else { return }
+        let lastOpen = d.string(forKey: "greetedDay").flatMap { Day(key: $0) }
+        d.set(key, forKey: "greetedDay")
+        greeting = Self.greeting(ledger: ledger, today: today, hour: Calendar.current.component(.hour, from: now),
+                                 away: lastOpen.map { Calendar.current.dateComponents([.day], from: $0.date(), to: today.date()).day ?? 0 } ?? 0)
+        play("hello")
+        Task { try? await Task.sleep(for: .seconds(30)); greeting = nil }
+    }
+
+    /// What he says. Picks from a few per situation, by day, so it isn't the same line every morning.
+    static func greeting(ledger: Ledger, today: Day, hour: Int, away: Int) -> String {
+        let n = Int(today.key.suffix(2)) ?? 0
+        func pick(_ a: [String]) -> String { a[n % a.count] }
+        let hs = ledger.activeHabits
+        let done = hs.filter { ledger.completion($0, on: today) >= 1 }.count
+        let yesterdayGood = ledger.goodDays.contains(today.adding(-1).key)
+        let slept = hs.first { $0.source == .sleepHours }.map { ledger.amount($0.id, on: today) } ?? 0
+        let run = ledger.goodDayStreak(today: today)
+
+        if away >= 3 { return pick(["There you are. He kept the bed warm.", "Oh, hello. He was starting to wonder.", "Welcome back. Nothing's gone anywhere."]) }
+        switch hour {
+        case 5..<11:
+            let hi = pick(["Good morning.", "Morning.", "Morning. Coffee first, then habits."])
+            if slept >= 7 { return "\(hi) \(slept.formatted(.number.precision(.fractionLength(1)))) hours of sleep. He's impressed." }
+            if run >= 3 { return "\(hi) That's \(run) good days in a row. No pressure." }
+            if yesterdayGood { return "\(hi) Yesterday counted." }
+            return "\(hi) " + pick(["New day, clean slate.", "He saved you a spot.", "Whatever yesterday was, it's over."])
+        case 11..<17:
+            let hi = pick(["Afternoon.", "Good afternoon.", "Oh, it's you. Afternoon."])
+            if done == 0, !hs.isEmpty { return "\(hi) Nothing logged yet. He's not judging. Much." }
+            return "\(hi) \(done) of \(hs.count) done so far."
+        case 17..<22:
+            let hi = pick(["Evening.", "Good evening.", "Evening. He's been waiting."])
+            if !hs.isEmpty, done == hs.count { return "\(hi) Everything's done. Feet up." }
+            return "\(hi) \(done) of \(hs.count) done. Still time."
+        default:
+            return pick(["It's late. He was asleep.", "Up late? He was asleep, for the record.", "Shh. He's sleeping. Mostly."])
+        }
+    }
 
     /// Tapping him: a random gag.
     func poke() {

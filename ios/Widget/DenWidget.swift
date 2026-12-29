@@ -12,20 +12,44 @@ struct DenEntry: TimelineEntry {
     let ledger: Ledger
     let vitals: Vitals
     let look: FoxLook
+    /// Which still of him to show: his mood, a pose for the time of day, or a reaction to a habit just logged.
+    let still: String
 }
 
 struct DenProvider: TimelineProvider {
-    func entry(at date: Date) -> DenEntry {
+    func entry(at date: Date, still: String? = nil) -> DenEntry {
         let l = LedgerStore.shared().load()
         let v = VitalsEngine.vitals(l, on: Day(date))
-        return DenEntry(date: date, ledger: l, vitals: v, look: FoxLook.from(v, hour: Calendar.current.component(.hour, from: date)))
+        let look = FoxLook.from(v, hour: Calendar.current.component(.hour, from: date))
+        return DenEntry(date: date, ledger: l, vitals: v, look: look, still: still ?? Self.pose(look.mood, at: date))
+    }
+
+    /// So he isn't frozen in one pose all afternoon: when he's awake or idle, each half hour picks one of a
+    /// few stills for the time of day (waking up and yawning in the morning; looking at a leaf, waving, or
+    /// once in a while sunglasses later on). Tired, waiting and asleep stay as they are.
+    static func pose(_ mood: String, at date: Date) -> String {
+        guard mood == "awake" || mood == "idle" else { return mood }
+        let c = Calendar.current, hour = c.component(.hour, from: date)
+        let slot = (c.ordinality(of: .minute, in: .day, for: date) ?? 0) / 30
+        let set = hour < 10 ? [mood, "pose-wake", mood, "pose-yawn"] : [mood, "pose-leaf", mood, "pose-wave", mood, "pose-shades"]
+        let pick = set[(slot + c.component(.day, from: date)) % set.count]
+        return pick == "pose-shades" && slot % 3 != 0 ? mood : pick
     }
     func placeholder(in context: Context) -> DenEntry { entry(at: Date()) }
     func getSnapshot(in context: Context, completion: @escaping (DenEntry) -> Void) { completion(entry(at: Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DenEntry>) -> Void) {
         // Every half hour (he falls asleep at 10 PM and wakes at 6 AM); the app and the buttons refresh it sooner.
         let now = Date()
-        let entries = (0..<6).map { entry(at: now.addingTimeInterval(Double($0) * 1800)) }
+        var entries: [DenEntry] = []
+        var from = now
+        if let r = WidgetReaction.current(at: now) {          // a habit was just logged here: react, then settle
+            entries.append(entry(at: now, still: r.still))
+            from = r.until
+        }
+        // then on the half hour, so the poses change with the slots
+        let half = Date(timeIntervalSince1970: (from.timeIntervalSince1970 / 1800).rounded(.down) * 1800)
+        entries.append(entry(at: from))
+        entries += (1..<7).map { entry(at: half.addingTimeInterval(Double($0) * 1800)) }
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3 * 3600))))
     }
 }
@@ -134,9 +158,11 @@ struct DenWidgetView: View {
     }
 
     @ViewBuilder private var fox: some View {
-        if let url = FoxSnapshots.url(entry.look.mood) ?? FoxSnapshots.url("awake"),
-           let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
+        if let img = [entry.still, entry.look.mood, "awake"].lazy.compactMap({ FoxSnapshots.url($0) })
+            .compactMap({ try? Data(contentsOf: $0) }).compactMap({ UIImage(data: $0) }).first {
             Image(uiImage: img).resizable().scaledToFit().accessibilityLabel("Narmeset")
+                .id(entry.still)
+                .transition(.asymmetric(insertion: .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity), removal: .opacity))
         } else {
             Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(WColor.coral)
         }

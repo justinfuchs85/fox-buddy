@@ -59,6 +59,16 @@ struct FoxView: UIViewRepresentable {
 /// Stills of each mood, saved in the app group for the widget (widgets can't run the animation).
 enum FoxSnapshots {
     static let moods = ["awake", "idle", "longhaul", "waiting", "night"]
+    /// Stills from partway through his clips, for the widget: how he reacts when a habit is logged there
+    /// (react-<habit>), and the poses he cycles through during the day (pose-...). Name, clip, how far in.
+    static let clipStills: [(String, String, Double)] = [
+        ("react-steps", "tap_zoomies_idle", 0.35), ("react-exercise", "tap_tailchase_idle", 0.35),
+        ("react-sleep", "stretch_idle", 0.2), ("react-read", "tap_peekaboo_idle", 0.65),
+        ("react-water", "tap_hiccup_idle", 0.5), ("react-family", "tap_boop_idle", 0.65),
+        ("react-done", "tap_disco_idle", 0.5), ("react-one", "tap_boop_idle", 0.8),
+        ("pose-wake", "wake_idle", 0.2), ("pose-yawn", "tap_yawn_idle", 0.35), ("pose-leaf", "tap_leaf_idle", 0.8),
+        ("pose-wave", "hello", 0.65), ("pose-shades", "tap_disco_idle", 0.85),
+    ]
 
     static func url(_ mood: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: FoxBuddy.appGroup)?
@@ -75,6 +85,12 @@ enum FoxSnapshots {
                 guard let s = try? await web.evaluateJavaScript("snapshot('\(m)', 360)") as? String,
                       let comma = s.firstIndex(of: ","), let data = Data(base64Encoded: String(s[s.index(after: comma)...])),
                       let url = url(m) else { continue }
+                try? data.write(to: url, options: .atomic)
+            }
+            for (name, clip, frac) in clipStills {
+                guard let s = try? await web.evaluateJavaScript("snapClip('\(clip)', \(frac), 360)") as? String,
+                      let comma = s.firstIndex(of: ","), let data = Data(base64Encoded: String(s[s.index(after: comma)...])),
+                      let url = url(name) else { continue }
                 try? data.write(to: url, options: .atomic)
             }
             UserDefaults.standard.set(version, forKey: "snapshotsFor")

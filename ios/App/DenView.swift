@@ -23,7 +23,7 @@ struct DenView: View {
                         header.padding(.top, 8).id("tour-top")
                         WeekStrip { picked += 1 }.tourStop(.week).padding(.top, 24)
                         DenScene(bump: bump).tourStop(.den).padding(.horizontal, -20).padding(.top, 12).id("tour-den")
-                        FigureCaption(text: den.look.line).padding(.top, 2)
+                        FigureCaption(text: den.greeting ?? den.look.line).padding(.top, 2)
                         progress.padding(.top, 14)
                         VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
                         habits.padding(.top, 40).id("habits")
@@ -54,6 +54,8 @@ struct DenView: View {
                     #endif
                     if !den.toured, den.tour == nil {
                         Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation(.easeIn) { den.startTour() } }
+                    } else {
+                        Task { try? await Task.sleep(for: .milliseconds(600)); den.greetIfNew() }
                     }
                 }
             }

@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <!-- The habit den's fox: the same drawings as the desktop fox (characters/fox), animated at 24 frames a second
-     on a transparent canvas. The app calls setMood('awake'), play('tap_disco') and snapshot(mood). -->
+     on a transparent canvas. The app calls setMood('awake'), play('tap_disco'), snapshot(mood) and snapClip(clip, frac). -->
 <style>html, body { margin: 0; background: transparent; overflow: hidden; } #desk { display: block; width: 100vw; height: 100vh; }</style>
 <body><canvas id="desk"></canvas>
 <script src="start.js"></script>
@@ -54,6 +54,15 @@
     const keep = [c.width, c.height]; c.width = c.height = px || 360;
     const ids = expand(L.LOOPS[m] || L.LOOPS.awake);
     draw(L.LOOPS[m] ? m : 'awake', ids[0], 0);
+    const url = c.toDataURL('image/png');
+    [c.width, c.height] = keep; return url;
+  };
+  // A still from partway through a clip (frac 0..1), for the widget's reactions and poses.
+  window.snapClip = (n, frac, px) => {
+    const s = expand((L.CLIPS[n] || {}).seq); if (!s.length) return null;
+    const keep = [c.width, c.height]; c.width = c.height = px || 360;
+    const i = Math.min(s.length - 1, Math.max(0, Math.round(frac * (s.length - 1))));
+    draw(L.fxFor(s[i]), s[i], i);
     const url = c.toDataURL('image/png');
     [c.width, c.height] = keep; return url;
   };
