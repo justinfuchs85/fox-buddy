@@ -19,7 +19,23 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
 - The first time you open the den each day he waves and says hello for the time of day, with something
   that fits (a good night's sleep, a run of good days, nothing logged yet, or "there you are" after a few
   days away). It shows in the line under his room for half a minute.
-- First run: two welcome pages (meeting him, then Apple Health, asked for only after saying why), then a
+- Every day he finds something: a sock, an acorn, a note that just says "water", snow in the window some
+  winter days. It's drawn into his den (on the desk, on the floor or in the window) only that day, and it's
+  his line until you log something. Until you've opened the app that day, the widget hints at it
+  ("Something's on his desk"). The sketchbook lists what he found on the days you looked.
+- The first open of the day runs in order: he waves and says hello (with how you slept and whether
+  yesterday counted, once Apple Health has caught up), then the find draws itself in, then any new part of
+  his room is announced.
+- Two notifications, both off until you allow them, and both rare: at 7 pm, only on a day when one more
+  habit would make it a good day ("One more and today counts", with how far the next part of his room is);
+  at 8 am, only after a good day that adds something to his room. They're worked out again every time
+  something is logged, in the app or from the widget, so one that stops being true is never sent.
+  Settings › Notifications turns each on or off.
+- Settings › When you open the app: an on-device record of each time the app opens (from the icon, the
+  widget, or which notification), how long it stays open, and logging in the app versus the widget, with
+  the last 30 days, the time of day you usually open it, and an export as a spreadsheet. Nothing in it is
+  sent anywhere; Clear the record wipes it.
+- First run: three welcome pages (meeting him; Apple Health, asked for only after saying why; and the two notifications), then a
   six-stop tour of the den: his den things, his vitals, the habit rows, the week, rest days and the settings
   button. Each stop dims the rest of the screen; Next moves on, "Skip the tour" ends it. To see it again:
   the settings button › Take the tour again.
