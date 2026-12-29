@@ -12,8 +12,10 @@ final class DenModel: ObservableObject {
     @Published private(set) var look = FoxLook(mood: "awake", line: "", low: nil)
     @Published var healthState: HealthSync.State = .unknown
     @Published var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
-    /// A clip for the fox to play once (a little celebration when a habit fills up).
+    /// A clip for the fox to play once (a habit filling up, a milestone, a poke).
     @Published var celebrate: String? = nil
+    /// A streak milestone just reached (7, 30, 100, 365 days), for the banner.
+    @Published var milestone: (habit: Habit, days: Int)? = nil
 
     let store = LedgerStore.shared()
     let health = HealthSync()
@@ -48,7 +50,14 @@ final class DenModel: ObservableObject {
         guard health.state == .allowed else { return }
         let found = await health.lastDays(14, habits: ledger.activeHabits.filter(\.fromHealth))
         guard !found.isEmpty else { return }
+        let healthHabits = ledger.activeHabits.filter(\.fromHealth)
+        let before = Dictionary(uniqueKeysWithValues: healthHabits.map { ($0.id, (ledger.completion($0, on: today), Streak.of($0, in: ledger, today: today))) })
         change { l in for (day, values) in found { for (id, v) in values { l.set(id, on: day, to: v) } } ; l.trim() }
+        for h in healthHabits {
+            guard let pair = before[h.id] else { continue }
+            let (was, streak) = pair
+            if was < 1, ledger.completion(h, on: today) >= 1 { react(to: h, streakBefore: streak, filled: true); break }
+        }
     }
 
     func connectHealth() async {
@@ -61,12 +70,45 @@ final class DenModel: ObservableObject {
     // MARK: habits
 
     func tap(_ habit: Habit) {
-        let before = ledger.completion(habit, on: today)
+        let before = ledger.completion(habit, on: today), streak = Streak.of(habit, in: ledger, today: today)
         change { $0.tapCycle(habit, on: today) }
-        if before < 1, ledger.completion(habit, on: today) >= 1 {
-            celebrate = ["tap_disco_idle", "tap_floss_idle", "tap_dab_idle", "tap_zoomies_idle"].randomElement()
-            Task { try? await Task.sleep(for: .seconds(4)); celebrate = nil }       // so the next one plays too
+        let after = ledger.completion(habit, on: today)
+        if before < 1, after >= 1 { react(to: habit, streakBefore: streak, filled: true) }
+        else if after > before { play("fidget_twitch") }                    // one more glass: a little twitch
+    }
+
+    /// Tapping him: a random gag.
+    func poke() {
+        play(["tap_sneeze_idle", "tap_boop_idle", "tap_yawn_idle", "tap_hiccup_idle", "tap_leaf_idle", "tap_peekaboo_idle", "tap_pounce_idle"].randomElement()!)
+    }
+
+    /// A habit filled up: his move for it, or a dance and the banner for a milestone.
+    private func react(to habit: Habit, streakBefore: Streak, filled: Bool) {
+        let now = Streak.of(habit, in: ledger, today: today)
+        if let m = Streak.newMilestone(before: streakBefore, after: now) {
+            milestone = (habit, m)
+            play("tap_dubstep_idle")
+        } else {
+            play(Self.move(for: habit))
         }
+    }
+
+    /// Each habit's move when it fills up, from his existing animations.
+    static func move(for habit: Habit) -> String {
+        switch habit.id {
+        case "steps": return "tap_zoomies_idle"           // a walk: he zooms around
+        case "exercise": return "tap_tailchase_idle"      // exercise: chases his tail
+        case "sleep": return "stretch_idle"               // a good night: a big stretch
+        case "read": return "tap_peekaboo_idle"           // peeking over the pages
+        case "water": return "tap_hiccup_idle"            // all that water
+        case "family": return "tap_boop_idle"             // a boop
+        default: return ["tap_disco_idle", "tap_floss_idle", "tap_dab_idle"].randomElement()!
+        }
+    }
+
+    private func play(_ clip: String) {
+        celebrate = clip
+        Task { try? await Task.sleep(for: .seconds(5)); if celebrate == clip { celebrate = nil } }   // so the same one can play again
     }
     func setRestDay(_ on: Bool) { change { $0.setRestDay(today, on) } }
     var isRestDay: Bool { ledger.isRestDay(today) }

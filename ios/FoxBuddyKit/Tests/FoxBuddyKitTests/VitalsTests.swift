@@ -87,3 +87,61 @@ final class LedgerTests: XCTestCase {
         XCTAssertNil(l.amounts["2024-01-02"]); XCTAssertNotNil(l.amounts["2026-12-01"])
     }
 }
+
+final class StreakTests: XCTestCase {
+    func day(_ k: String) -> Day { Day(key: k)! }
+    var read: Habit { Habit.starters.first { $0.id == "read" }! }
+
+    func ledger(done: [Int], rest: [Int] = [], from start: String = "2026-11-01") -> Ledger {
+        var l = Ledger(started: day(start))
+        for n in done { l.set("read", on: day(start).adding(n), to: 1) }
+        for n in rest { l.setRestDay(day(start).adding(n), true) }
+        return l
+    }
+
+    func testCurrentAndBest() {
+        let l = ledger(done: [0, 1, 2, 4, 5])           // day 3 missed, no freeze yet (need 7)
+        let s = Streak.of(read, in: l, today: day("2026-11-06"))
+        XCTAssertEqual(s.current, 2); XCTAssertEqual(s.best, 3)
+    }
+    func testTodayDoesntBreakItUntilItsOver() {
+        let s = Streak.of(read, in: ledger(done: [0, 1, 2]), today: day("2026-11-04"))
+        XCTAssertEqual(s.current, 3)
+    }
+    func testAFreezeCoversAMissedDay() {
+        let l = ledger(done: Array(0..<7) + [8, 9])       // 7 in a row earns a freeze; day 7 missed
+        let s = Streak.of(read, in: l, today: day("2026-11-10"))
+        XCTAssertEqual(s.current, 9)
+        XCTAssertEqual(s.frozen, [day("2026-11-08")])
+        XCTAssertEqual(s.freezes, 0)
+    }
+    func testWithNoFreezesLeftItStartsAgain() {
+        let l = ledger(done: Array(0..<7) + [9])         // days 7 and 8 missed: one freeze, then broken
+        let s = Streak.of(read, in: l, today: day("2026-11-11"))
+        XCTAssertEqual(s.current, 1); XCTAssertEqual(s.best, 7)
+    }
+    func testRestDaysDontBreakIt() {
+        let s = Streak.of(read, in: ledger(done: [0, 1, 3], rest: [2]), today: day("2026-11-05"))
+        XCTAssertEqual(s.current, 3)
+    }
+    func testFreezesTopOutAtTwoAndMilestones() {
+        let s = Streak.of(read, in: ledger(done: Array(0..<30)), today: day("2026-11-30"))
+        XCTAssertEqual(s.freezes, 2); XCTAssertEqual(s.milestones, [7, 30])
+        let before = Streak.of(read, in: ledger(done: Array(0..<6)), today: day("2026-11-07"))
+        let after = Streak.of(read, in: ledger(done: Array(0..<7)), today: day("2026-11-07"))
+        XCTAssertEqual(Streak.newMilestone(before: before, after: after), 7)
+    }
+    func testCalendarEndsThisWeekAndMarksDays() {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        let l = ledger(done: [0, 2], from: "2026-12-01")
+        let cal = l.calendar(read, weeks: 2, today: day("2026-12-03"), calendar: utc)    // a Thursday
+        XCTAssertEqual(cal.count, 14)
+        XCTAssertEqual(cal.first?.day.key, "2026-11-22")
+        XCTAssertEqual(cal.first { $0.day.key == "2026-12-02" }?.kind, .missed)
+        XCTAssertEqual(cal.first { $0.day.key == "2026-12-03" }?.kind, .done)
+        XCTAssertEqual(cal.last?.kind, .before)
+    }
+    func testDenLevels() {
+        XCTAssertEqual([0.1, 0.4, 0.7, 0.9].map(DenLevel.of), [0, 1, 2, 3])
+    }
+}

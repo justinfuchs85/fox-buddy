@@ -72,19 +72,6 @@ public struct Ledger: Codable, Equatable, Sendable {
         if started < cutoff { started = cutoff }
     }
 
-    /// Days in a row (ending today, or yesterday if today isn't done yet) that this habit was met in full.
-    /// A rest day doesn't break a streak.
-    public func streak(_ habit: Habit, today: Day = Day(Date())) -> Int {
-        var day = today, n = 0
-        if completion(habit, on: today) < 1 { day = today.adding(-1) }
-        while day >= started {
-            if completion(habit, on: day) >= 1 { n += 1 }
-            else if !isRestDay(day) { break }
-            day = day.adding(-1)
-        }
-        return n
-    }
-
     /// 0 to 1: how much of a full day this habit got. Capped at 1, so doing more doesn't count extra.
     public func completion(_ habit: Habit, on day: Day) -> Double {
         min(1, amount(habit.id, on: day) / habit.target)

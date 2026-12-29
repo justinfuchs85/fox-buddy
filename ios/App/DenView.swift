@@ -18,6 +18,15 @@ struct DenView: View {
                 .padding(.horizontal, 20).padding(.bottom, 32)
             }
             .background(DenBackground().ignoresSafeArea())
+            .overlay(alignment: .top) {
+                if let m = den.milestone {
+                    MilestoneBanner(habit: m.habit, days: m.days) { withAnimation { den.milestone = nil } }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .task { try? await Task.sleep(for: .seconds(8)); withAnimation { den.milestone = nil } }
+                }
+            }
+            .animation(.spring(duration: 0.4), value: den.milestone?.days)
+            .navigationDestination(for: String.self) { HabitDetailView(habitID: $0) }
             .navigationTitle("Den")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -31,9 +40,8 @@ struct DenView: View {
     }
 
     private var stage: some View {
-        VStack(spacing: 6) {
-            FoxView(mood: den.look.mood, clip: den.celebrate) { web in FoxSnapshots.saveIfNeeded(from: web) }
-                .frame(height: 250)
+        VStack(spacing: 10) {
+            DenScene()
             Text(den.look.line)
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
@@ -109,6 +117,8 @@ struct HabitRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
+          NavigationLink(value: habit.id) {
+           HStack(spacing: 14) {
             ZStack {
                 Circle().fill(Color.meter(habit.meter).opacity(completion >= 1 ? 0.95 : 0.18))
                 Image(systemName: habit.symbol)
@@ -126,6 +136,10 @@ struct HabitRow: View {
                 Label("\(streak)", systemImage: "flame.fill").font(.caption.weight(.semibold))
                     .foregroundStyle(Color.foxOrange).accessibilityLabel("\(streak) days in a row")
             }
+           }
+           .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
             if habit.source == .tap {
                 Button(action: onTap) {
                     Image(systemName: habit.target <= 1 ? (completion >= 1 ? "checkmark.circle.fill" : "circle") : "plus.circle.fill")
@@ -141,7 +155,6 @@ struct HabitRow: View {
         }
         .padding(14)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }
 
