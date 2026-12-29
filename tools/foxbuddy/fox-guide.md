@@ -16,6 +16,9 @@ Health by themselves, and reading, water and family time with a tap, in the app 
 habit feeds one of four vitals, and each vital is a thing in his den drawn at four levels: Energy is his
 food bowl (empty to heaped), Rest his bed (flat to fluffed up), Spirit his plant (wilting to in bloom),
 Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds Focus).
+- The first time you open the den each day he waves and says hello for the time of day, with something
+  that fits (a good night's sleep, a run of good days, nothing logged yet, or "there you are" after a few
+  days away). It shows in the caption under his room for half a minute.
 - First run: two welcome pages (meeting him, then Apple Health, asked for only after saying why), then a
   six-stop tour of the den: his den things, his vitals, the habit rows, the week, rest days and the settings
   button. Each stop dims the rest of the screen; Next moves on, "Skip the tour" ends it. To see it again:
@@ -52,7 +55,10 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   add your own tap habits (for any of the four vitals).
 - Widgets (press and hold the Home Screen › Edit › Add Widget › Fox Buddy): the small one is him and his
   vitals; the medium one (4 icons wide, 2 tall) adds the day, how many habits are done, and his first three
-  tap habits with buttons that log them without opening the app. Lock Screen versions show his overall
+  tap habits with buttons that log them without opening the app. Widgets can't animate, so instead he
+  reacts: log a habit there and for about a minute he shows a still from its move (zooming for steps, a
+  hiccup for water, sunglasses for your own), then goes back. During the day he changes pose every half
+  hour (waking up and yawning in the morning; a leaf, a wave, now and then sunglasses later). Lock Screen versions show his overall
   vitals and what he's saying.
 - Apple Health is only read, on the iPhone, and never sent anywhere.
 - Not yet: alerts and a Live Activity from the desktop fox, work habits from the Mac, his vitals on the
