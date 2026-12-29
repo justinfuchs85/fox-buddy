@@ -37,6 +37,17 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
 - He never gets sick or guilt-trips: each vital fades a little each day, never reaches zero, and one good
   day brings him most of the way back. A full day counts once, however far past the goal. "Take today off"
   at the bottom of the den makes it a rest day, which doesn't count against him or any streak.
+- His room grows over about six months. Every finished good day (half his habits or more; rest days don't
+  count either way) is kept for good, and good days in all (not in a row) draw in a new part of the room:
+  floorboards at 3, a frame at 7, a rug at 14, curtains at 21, a shelf of books at 30, a lamp at 45, a plant
+  on the sill at 60, a tree outside at 90, a picture for the frame at 120, a hook and scarf at 150, and at
+  180 the drawing is finished and gets a title block. Nothing is ever taken away. New parts appear the
+  morning after (with a note, a "tell someone" nudge and a Share his den button); under the drawing it says
+  what's next and how many good days away it is. Settings can turn on an 8 a.m. heads-up for those mornings.
+- The sketchbook (Open the sketchbook, under the drawing): a page a month with the den as it was at the end
+  of it, what got drawn in, and that month's numbers (good days, miles walked, hours of exercise, full
+  nights of sleep, days or amounts for the rest). Each page can be shared. Streak milestones have a Share
+  button too.
 - Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
   add your own tap habits (for any of the four vitals).
 - Apple Health is only read, on the iPhone, and never sent anywhere.

@@ -73,7 +73,18 @@ final class DenModel: ObservableObject {
         var added: [RoomPiece] = []
         ledger = store.update { added = $0.recordProgress(today: today) }
         if !added.isEmpty { newPieces = added }
+        scheduleHeadsUp()
     }
+    /// The 8 a.m. "something new in his den" heads-up, if today will draw something in (and it's turned on).
+    func scheduleHeadsUp() { if !demo { PieceNotifications.update(ledger, today: today) } }
+
+    /// This month's page, with the room as it stands (written-down good days only), for sharing.
+    var pageNow: SketchPage {
+        var p = ledger.page(for: today.monthKey, today: today)
+        p.goodDaysSoFar = goodDaysKept
+        return p
+    }
+
     /// Good days written down (finished days only: the room only changes overnight, and never goes back).
     var goodDaysKept: Int { ledger.goodDays.count }
     var built: [RoomPiece] { RoomPiece.built(by: goodDaysKept) }
@@ -95,6 +106,7 @@ final class DenModel: ObservableObject {
     private func change(_ edit: (inout Ledger) -> Void) {
         ledger = store.update(edit)
         recompute()
+        scheduleHeadsUp()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

@@ -6,6 +6,7 @@ struct HabitsView: View {
     @EnvironmentObject var den: DenModel
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    @State private var notify = PieceNotifications.on
     /// Close settings and run the tour of the den again.
     var onTour: () -> Void = {}
 
@@ -29,6 +30,16 @@ struct HabitsView: View {
                     if den.healthState == .notAsked {
                         Button("Connect Apple Health") { Task { await den.connectHealth() } }
                     }
+                }
+                Section {
+                    Toggle("Tell me when something new is drawn in", isOn: Binding(
+                        get: { notify },
+                        set: { on in
+                            if on { Task { notify = await PieceNotifications.turnOn(); den.scheduleHeadsUp() } }
+                            else { notify = false; PieceNotifications.on = false; den.scheduleHeadsUp() }
+                        }))
+                } footer: {
+                    Text("A notification at 8 in the morning after a good day adds something to his room. Nothing else.")
                 }
                 Section {
                     Button("Take the tour again") { onTour() }

@@ -126,16 +126,22 @@ struct HabitCalendar: View {
 
 /// Shown when a streak reaches 7, 30, 100 or 365 days: a raised panel with a square tag and one sentence.
 struct MilestoneBanner: View {
+    @EnvironmentObject var den: DenModel
     let habit: Habit
     let days: Int
     var dismiss: () -> Void
     var body: some View {
+        let page = den.pageNow
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 SquareTag(text: "Milestone", tone: .coral)
                 Text("\(days) days of \(habit.name.lowercased()) in a row.").font(.fgHeading2).tracking(-0.3).foregroundStyle(Color.fgInk)
                 Text(days >= 30 ? "At this point it's a habit, not a streak." : "A full week. He noticed.")
                     .font(.fgBodySmall).foregroundStyle(Color.fgMuted)
+                TellSomeone(prompt: Milestones.tellSomeone(days: days),
+                            card: ShareCard(page: page, title: "\(days) days of \(habit.name.lowercased())", subtitle: "In a row, in Narmeset's den."),
+                            message: "\(days) days of \(habit.name.lowercased()) in a row.")
+                    .padding(.top, 4)
             }
             Spacer()
             Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)) }

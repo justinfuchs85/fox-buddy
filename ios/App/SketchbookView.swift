@@ -42,6 +42,12 @@ struct SketchPageView: View {
                 .padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color.fgSunk))
             FigureCaption(number: figure, text: "\(monthName)\(current ? ", so far" : "")")
+            ShareLink(item: ShareCard(page: page, title: monthName, subtitle: "\(page.goodDays) good days in Narmeset's den").image(),
+                      message: Text("\(monthName) in Narmeset's den: \(page.goodDays) good days."),
+                      preview: SharePreview(monthName, image: ShareCard(page: page, title: monthName, subtitle: "").image())) {
+                Text("Share this page")
+            }
+            .buttonStyle(DraftedButtonStyle(kind: .link))
             if !newPieces.isEmpty {
                 Text("Drawn in: \(newPieces.map { $0.name.lowercased() }.joined(separator: ", ")).")
                     .font(.fgBodySmall).foregroundStyle(Color.fgSageText)
@@ -93,16 +99,27 @@ struct SketchPageView: View {
 
 /// Shown the morning a new part of his room appears.
 struct PieceBanner: View {
+    @EnvironmentObject var den: DenModel
     var pieces: [RoomPiece]
     var dismiss: () -> Void
+    @State private var notify = PieceNotifications.on
     var body: some View {
         let p = pieces.last ?? .floorboards
+        let page = den.pageNow
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 SquareTag(text: "New in his den", tone: .sage)
                 Text(pieces.count > 1 ? "\(p.name), and \(pieces.count - 1) more" : p.name)
                     .font(.fgHeading2).tracking(-0.3).foregroundStyle(Color.fgInk)
                 Text(p.line).font(.fgBodySmall).foregroundStyle(Color.fgMuted).fixedSize(horizontal: false, vertical: true)
+                TellSomeone(prompt: p.tellSomeone,
+                            card: ShareCard(page: page, title: p.name, subtitle: "Drawn into Narmeset's den after \(den.goodDaysKept) good days."),
+                            message: "\(p.name) in Narmeset's den, after \(den.goodDaysKept) good days.")
+                    .padding(.top, 4)
+                if !notify {
+                    Button("Tell me next time") { Task { notify = await PieceNotifications.turnOn(); den.scheduleHeadsUp() } }
+                        .buttonStyle(DraftedButtonStyle(kind: .link))
+                }
             }
             Spacer()
             Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)) }

@@ -63,14 +63,12 @@ struct DenView: View {
                 if let m = den.milestone {
                     MilestoneBanner(habit: m.habit, days: m.days) { withAnimation { den.milestone = nil } }
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .task { try? await Task.sleep(for: .seconds(8)); withAnimation { den.milestone = nil } }
                 }
             }
             .overlay(alignment: .top) {
                 if den.milestone == nil, den.tour == nil, !den.newPieces.isEmpty {
                     PieceBanner(pieces: den.newPieces) { withAnimation { den.newPieces = [] } }
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .task { try? await Task.sleep(for: .seconds(10)); withAnimation { den.newPieces = [] } }
                 }
             }
             .animation(.spring(duration: 0.4), value: den.milestone?.days)
