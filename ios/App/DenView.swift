@@ -11,7 +11,9 @@ struct DenView: View {
     @State private var points: [Meter: CGPoint] = [:]
     @State private var spark: Spark?
     @State private var bump: Meter?
-    @State private var logged = 0, filled = 0, picked = 0
+    @State private var logged = 0
+    @State private var filled = 0
+    @State private var picked = 0
 
     var body: some View {
         NavigationStack(path: $path) {
