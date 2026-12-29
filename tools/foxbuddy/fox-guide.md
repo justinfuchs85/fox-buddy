@@ -50,6 +50,10 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   button too.
 - Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
   add your own tap habits (for any of the four vitals).
+- Widgets (press and hold the Home Screen › Edit › Add Widget › Fox Buddy): the small one is him and his
+  vitals; the medium one (4 icons wide, 2 tall) adds the day, how many habits are done, and his first three
+  tap habits with buttons that log them without opening the app. Lock Screen versions show his overall
+  vitals and what he's saying.
 - Apple Health is only read, on the iPhone, and never sent anywhere.
 - Not yet: alerts and a Live Activity from the desktop fox, work habits from the Mac, his vitals on the
   desktop fox or the Fox Cube, and acorns and outfits.
