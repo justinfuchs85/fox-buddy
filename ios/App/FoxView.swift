@@ -16,6 +16,7 @@ struct FoxView: UIViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false; web.backgroundColor = .clear; web.scrollView.backgroundColor = .clear
         web.scrollView.isScrollEnabled = false
+        web.isUserInteractionEnabled = false      // he's a picture: touches go to the SwiftUI layer over him (taps, scratches)
         web.isAccessibilityElement = true
         web.accessibilityLabel = "Narmeset the fox"
         if let url = Bundle.main.url(forResource: "den-fox", withExtension: "html") {
