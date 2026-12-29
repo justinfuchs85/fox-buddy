@@ -6,6 +6,8 @@ struct HabitsView: View {
     @EnvironmentObject var den: DenModel
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    /// Close settings and run the tour of the den again.
+    var onTour: () -> Void = {}
 
     var body: some View {
         NavigationStack {
@@ -27,6 +29,9 @@ struct HabitsView: View {
                     if den.healthState == .notAsked {
                         Button("Connect Apple Health") { Task { await den.connectHealth() } }
                     }
+                }
+                Section {
+                    Button("Take the tour again") { onTour() }
                 }
                 Section("How his vitals work") {
                     Text("Each vital fades a little every day and rises with what you do, and never reaches zero. A full day counts once, however far past the goal you go. One good day brings him most of the way back, and rest days don't count against him.")

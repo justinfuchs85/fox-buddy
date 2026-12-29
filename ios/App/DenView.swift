@@ -20,11 +20,11 @@ struct DenView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        header.padding(.top, 8)
-                        WeekStrip { picked += 1 }.padding(.top, 24)
-                        DenScene(bump: bump).padding(.horizontal, -20).padding(.top, 12)
+                        header.padding(.top, 8).id("tour-top")
+                        WeekStrip { picked += 1 }.tourStop(.week).padding(.top, 24)
+                        DenScene(bump: bump).tourStop(.den).padding(.horizontal, -20).padding(.top, 12).id("tour-den")
                         FigureCaption(text: den.look.line).padding(.top, 2)
-                        VitalsGrid(vitals: den.vitals).padding(.top, 26)
+                        VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
                         habits.padding(.top, 40).id("habits")
                     }
                     .padding(.horizontal, 20).padding(.bottom, 48)
@@ -32,10 +32,28 @@ struct DenView: View {
                     .onPreferenceChange(DenPoints.self) { points = $0 }
                     .overlay(alignment: .topLeading) { if let s = spark { SparkView(spark: s).allowsHitTesting(false) } }
                 }
+                .scrollDisabled(den.tour != nil)
+                .overlayPreferenceValue(TourAnchors.self) { anchors in
+                    GeometryReader { g in
+                        if let stop = den.tour {
+                            TourOverlay(anchors: anchors, proxy: g, stop: stop,
+                                        next: { picked += 1; withAnimation(.snappy) { den.nextTourStop() } },
+                                        skip: { withAnimation(.easeOut) { den.endTour() } })
+                                .transition(.opacity)
+                        }
+                    }
+                }
+                .onChange(of: den.tour) { _, stop in
+                    guard let stop else { withAnimation(.snappy) { reader.scrollTo("tour-top", anchor: .top) }; return }
+                    withAnimation(.snappy) { reader.scrollTo(stop.scrollID, anchor: stop == .rest ? .bottom : .center) }
+                }
                 .onAppear {
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("-demoScroll") { reader.scrollTo("habits", anchor: .top) }
                     #endif
+                    if !den.toured, den.tour == nil {
+                        Task { try? await Task.sleep(for: .milliseconds(700)); withAnimation(.easeIn) { den.startTour() } }
+                    }
                 }
             }
             .scrollIndicators(.hidden)
@@ -50,7 +68,12 @@ struct DenView: View {
             .animation(.spring(duration: 0.4), value: den.milestone?.days)
             .navigationDestination(for: String.self) { HabitDetailView(habitID: $0) }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $editing) { HabitsView().environmentObject(den) }
+            .sheet(isPresented: $editing) {
+                HabitsView(onTour: {
+                    editing = false
+                    Task { try? await Task.sleep(for: .milliseconds(500)); withAnimation(.easeIn) { den.startTour() } }
+                }).environmentObject(den)
+            }
             .refreshable { await den.syncHealth() }
             .sensoryFeedback(.increase, trigger: logged)
             .sensoryFeedback(.success, trigger: filled)
@@ -76,6 +99,7 @@ struct DenView: View {
             Spacer()
             Button { editing = true } label: { Image(systemName: "line.3.horizontal") }
                 .buttonStyle(SquareButtonStyle())
+                .tourStop(.menu)
                 .accessibilityLabel("Habits and settings")
         }
     }
@@ -107,11 +131,14 @@ struct DenView: View {
             }
 
             ForEach(den.ledger.activeHabits) { h in
+                let first = h.id == den.ledger.activeHabits.first?.id
                 HabitRow(habit: h, completion: den.completion(h), progress: den.progressText(h),
                          streak: den.ledger.streak(h, today: den.today),
                          onLog: { from in log(h, from: from) },
                          onOpen: { path.append(h.id) },
                          onUndo: { den.untap(h); logged += 1 })
+                    .tourStop(first ? .habits : nil)
+                    .id(first ? "tour-habits" : h.id)
                 Rectangle().fill(Color.fgLine).frame(height: 1)
             }
 
@@ -124,6 +151,8 @@ struct DenView: View {
                 withAnimation(.snappy) { den.setRestDay(!den.isRestDay) }; picked += 1
             }
             .buttonStyle(DraftedButtonStyle(kind: .link))
+            .tourStop(.rest)
+            .id("tour-rest")
             .padding(.top, 24)
             .accessibilityHint("A rest day doesn't count against him or any streak")
             if den.isRestDay {

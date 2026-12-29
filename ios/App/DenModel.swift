@@ -12,6 +12,10 @@ final class DenModel: ObservableObject {
     @Published private(set) var look = FoxLook(mood: "awake", line: "", low: nil)
     @Published var healthState: HealthSync.State = .unknown
     @Published var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
+    /// The tour stop showing now, or nil when the tour isn't running.
+    @Published var tour: TourStop? = nil
+    /// Set once the tour has been seen through or skipped, so it doesn't start again by itself.
+    @Published var toured: Bool { didSet { UserDefaults.standard.set(toured, forKey: "toured") } }
     /// A clip for the fox to play once (a habit filling up, a milestone, a poke).
     @Published var celebrate: String? = nil
     /// A streak milestone just reached (7, 30, 100, 365 days), for the banner.
@@ -30,8 +34,10 @@ final class DenModel: ObservableObject {
     init() {
         ledger = store.load()
         onboarded = UserDefaults.standard.bool(forKey: "onboarded")
+        toured = UserDefaults.standard.bool(forKey: "toured")
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-demoDen") { ledger = Self.demo(); onboarded = true; demo = true }
+        if ProcessInfo.processInfo.arguments.contains("-demoDen") { ledger = Self.demo(); onboarded = true; demo = true; toured = true }
+        if ProcessInfo.processInfo.arguments.contains("-demoTour") { toured = false }
         #endif
         recompute()
         health.onChange = { [weak self] in Task { await self?.syncHealth() } }
@@ -54,6 +60,15 @@ final class DenModel: ObservableObject {
         return l
     }
     #endif
+
+    // MARK: the tour
+
+    func startTour() { selectedDay = today; tour = TourStop.allCases.first }
+    func nextTourStop() {
+        guard let t = tour else { return }
+        if let n = TourStop(rawValue: t.rawValue + 1) { tour = n } else { endTour() }
+    }
+    func endTour() { tour = nil; toured = true }
 
     func recompute() {
         vitals = VitalsEngine.vitals(ledger, on: today)
