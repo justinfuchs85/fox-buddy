@@ -21,18 +21,18 @@ struct BackupView: View {
                 }
                 Button("Delete the iCloud Copy", role: .destructive) { confirmDelete = true }
             } footer: {
-                Text("A sealed copy of the den goes to your own iCloud: your habits, what you logged, his room and the sketchbook. The key that opens it is kept in iCloud Keychain, so only your own devices can open it. Apple can't. On a new iPhone signed in to the same Apple Account, the den comes back by itself.")
+                Text("A sealed copy of the den goes to your own iCloud: your habits, what you logged, his room and the sketchbook. The key that opens it is kept in iCloud Keychain, so only your own devices can open it. Apple can't. It's kept out of sight, so it won't show up in Files or iCloud Drive; on a new iPhone signed in to the same Apple Account, the den comes back by itself.")
             }
             Section {
                 ShareLink(item: DenFile(ledger: den.ledger), preview: SharePreview("Narmeset's den", image: Image(systemName: "doc"))) {
                     Label("Save a Copy", systemImage: "square.and.arrow.up")
                 }
-                Button { importing = true } label: { Label("Bring Back a Copy", systemImage: "square.and.arrow.down") }
+                Button { importing = true } label: { Label("Open a Saved Copy…", systemImage: "square.and.arrow.down") }
                 if let note { Text(note).foregroundStyle(.secondary) }
             } header: {
                 Text("A file of your own")
             } footer: {
-                Text("A readable file of everything in the den, for Files or anywhere you keep things. Bringing one back adds it to this den; nothing here is lost.")
+                Text("Save a Copy makes a readable file of everything in the den, for Files or anywhere you keep things. Open a Saved Copy picks one of those files and adds it to this den; nothing here is lost.")
             }
         }
         .scrollContentBackground(.hidden)

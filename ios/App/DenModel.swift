@@ -125,7 +125,7 @@ final class DenModel: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// Your own file (Settings › Den file › Bring Back a Copy): put together the same way.
+    /// Your own file (Settings › Backup › Open a Saved Copy): put together the same way.
     func importCopy(_ copy: Ledger) { mergeFromCloud(copy) }
 
     /// Tells the desktop fox (if paired), a couple of seconds after the last change.

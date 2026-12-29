@@ -109,8 +109,8 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   says "You're back. He kept everything"; nothing is ever lost when two copies meet (each day keeps the
   most logged, good days and pages are joined, the most recently edited habit list wins). If the line
   says the key hasn't arrived, iCloud Keychain (Passwords) needs to be on; Start a New Backup replaces a
-  copy nobody can open. Save a Copy makes a readable .json file of the whole den; Bring Back a Copy adds
-  one to the den.
+  copy nobody can open. Save a Copy makes a readable .json file of the whole den; Open a Saved Copy adds
+  one of those files to the den. The iCloud copy itself isn't a file: it never shows in Files or iCloud Drive.
 - Apple Watch (installs with the iPhone app; on the Watch, find Fox Buddy in the app list, or in the
   Watch app on the iPhone › Available Apps): him, his line, today's habits and how many are done. Tap a
   tapped habit to log it (a tap on the wrist when it fills up, and his still from its move for a minute);
