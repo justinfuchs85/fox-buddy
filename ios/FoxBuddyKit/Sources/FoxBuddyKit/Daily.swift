@@ -52,12 +52,17 @@ public struct Find: Equatable, Sendable {
     /// The find for a day: picked from the list by the date (so it's the same however often you open the
     /// app), with snow some winter days and never the same thing two days running.
     public static func of(_ day: Day) -> Find {
+        let today = base(day), yesterday = base(day.adding(-1))
+        guard today.find == yesterday.find else { return today.find }
+        return all[(today.index + 1) % all.count]                     // never the same thing two days running
+    }
+
+    private static func base(_ day: Day) -> (find: Find, index: Int) {
         let n = day.key.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
-        let month = Int(day.key.dropFirst(5).prefix(2)) ?? 1
-        if [12, 1, 2].contains(month), n % 5 == 0 { return snow }
         let i = Int(n % UInt64(all.count))
-        let y = day.adding(-1).key.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
-        return Int(y % UInt64(all.count)) == i ? all[(i + 1) % all.count] : all[i]
+        let month = Int(day.key.dropFirst(5).prefix(2)) ?? 1
+        if [12, 1, 2].contains(month), n % 5 == 0 { return (snow, i) }
+        return (all[i], i)
     }
 }
 
