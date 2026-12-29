@@ -30,6 +30,9 @@ final class DenModel: ObservableObject {
     @Published var newPieces: [RoomPiece] = []
 
     let store = LedgerStore.shared()
+    let backup = CloudBackup()
+    /// Set when this phone's den came back from iCloud, so his first hello is a welcome back.
+    private var restored = false
     private var demo = false
     let health = HealthSync()
     var today: Day { Day(Date()) }
@@ -50,6 +53,10 @@ final class DenModel: ObservableObject {
         if !demo { recordProgress() }
         recompute()
         health.onChange = { [weak self] in Task { await self?.syncHealth() } }
+        if !demo {
+            backup.onRemote = { [weak self] remote in self?.mergeFromCloud(remote) }
+            backup.start()
+        }
     }
 
     #if DEBUG
@@ -86,7 +93,30 @@ final class DenModel: ObservableObject {
         guard !demo else { return }
         DenNotifications.refresh(ledger)
         pushToMac()
+        backup.push(ledger)
     }
+
+    // MARK: the iCloud copy
+
+    /// A copy from iCloud (another device, or the backup on a new phone): put together with this den,
+    /// keeping the most of everything. A new phone still goes through the welcome pages (Apple Health and
+    /// notifications are asked for per phone), but skips the tour.
+    func mergeFromCloud(_ remote: Ledger) {
+        let merged = ledger.merged(with: remote)
+        guard merged != ledger else { return }
+        let wasEmpty = !ledger.hasHistory
+        ledger = store.update { $0 = $0.merged(with: remote) }
+        if wasEmpty, remote.hasHistory {
+            restored = true
+            toured = true
+        }
+        recordProgress()
+        recompute()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Your own file (Settings › Den file › Bring Back a Copy): put together the same way.
+    func importCopy(_ copy: Ledger) { mergeFromCloud(copy) }
 
     /// Tells the desktop fox (if paired), a couple of seconds after the last change.
     private var macPush: Task<Void, Never>?
@@ -235,8 +265,13 @@ final class DenModel: ObservableObject {
         findShown = false; findLine = false
         let lastOpen = d.string(forKey: "greetedDay").flatMap { Day(key: $0) }
         d.set(key, forKey: "greetedDay")
-        greeting = Self.greeting(ledger: ledger, today: today, hour: Calendar.current.component(.hour, from: now),
-                                 away: lastOpen.map { Calendar.current.dateComponents([.day], from: $0.date(), to: today.date()).day ?? 0 } ?? 0)
+        if restored {
+            restored = false
+            greeting = "You're back. He kept everything: \(ledger.goodDays.count) good \(ledger.goodDays.count == 1 ? "day" : "days") and every drawing."
+        } else {
+            greeting = Self.greeting(ledger: ledger, today: today, hour: Calendar.current.component(.hour, from: now),
+                                     away: lastOpen.map { Calendar.current.dateComponents([.day], from: $0.date(), to: today.date()).day ?? 0 } ?? 0)
+        }
         play("hello")
         Task {
             try? await Task.sleep(for: .seconds(1.6))
@@ -316,10 +351,11 @@ final class DenModel: ObservableObject {
     func save(_ habit: Habit) {
         change { l in
             if let i = l.habits.firstIndex(where: { $0.id == habit.id }) { l.habits[i] = habit } else { l.habits.append(habit) }
+            l.habitsChanged = Date()
         }
         if habit.fromHealth { Task { await syncHealth() } }
     }
-    func delete(_ habit: Habit) { change { $0.habits.removeAll { $0.id == habit.id } } }
+    func delete(_ habit: Habit) { change { $0.habits.removeAll { $0.id == habit.id }; $0.habitsChanged = Date() } }
 
     func progressText(_ habit: Habit) -> String {
         let a = ledger.amount(habit.id, on: selectedDay)

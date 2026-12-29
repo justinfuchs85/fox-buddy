@@ -53,6 +53,8 @@ targets:
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
         com.apple.security.application-groups: [group.com.foxbuddy.den]
+        # iCloud key-value storage, for the sealed backup (its key is in iCloud Keychain, which needs nothing here)
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.foxbuddy.den
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.foxbuddy.den
