@@ -6,6 +6,8 @@ on:
     paths: ["ios/**", "characters/**", "tools/foxbuddy/web/start.js", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+
 jobs:
   build:
     runs-on: macos-15
@@ -71,6 +73,7 @@ jobs:
           mkdir -p shots
           timeout 60 xcrun simctl launch "$w" com.foxbuddy.den.watchkitapp -demoDen || true
           sleep 12; timeout 30 xcrun simctl io "$w" screenshot shots/watch.png
+          sips -Z 220 -s format jpeg shots/watch.png --out /tmp/w.jpg >/dev/null && echo "WATCHSHOT:$(base64 -i /tmp/w.jpg | tr -d '\n')"
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/ci/')
         with: { name: den-screenshots, path: ios/shots, if-no-files-found: ignore }
