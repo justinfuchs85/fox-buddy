@@ -66,6 +66,11 @@ run's page (den-screenshots).
 
 ## Coming next
 
+- Better fox animation for the app (before charging for it): the same intentionally imperfect drawings,
+  with smoother, more natural motion (easing, overlap and follow-through instead of short snapped loops),
+  longer idles that don't visibly repeat, and gags that fit what just happened in the den (a habit, a
+  find, the time of day, a piece of his room).
+
 - Alerts and a Live Activity from the desktop fox (Claude needs you, Claude's done, a long job running).
 - The Mac connection: Focus habits from launch and closing sequences and focus sessions, and his vitals on
   the desktop fox and the Fox Cube.
