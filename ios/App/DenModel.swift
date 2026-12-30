@@ -364,7 +364,9 @@ final class DenModel: ObservableObject {
         d.set(today.key, forKey: "analyticsStateDay")
         let l = ledger
         Task { @MainActor in
-            let widgets = (try? await WidgetCenter.shared.currentConfigurations()) ?? []
+            let widgets: [WidgetInfo] = await withCheckedContinuation { c in
+                WidgetCenter.shared.getCurrentConfigurations { c.resume(returning: (try? $0.get()) ?? []) }
+            }
             let kinds = Set(widgets.map { "\($0.family)" }).sorted().joined(separator: ",")
             Analytics.shared.log("daily_state", [
                 "habits_active": String(l.activeHabits.count),
