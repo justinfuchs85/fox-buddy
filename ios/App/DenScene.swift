@@ -69,10 +69,14 @@ struct DenScene: View {
                 .id(level)
                 .transition(.opacity)
                 .scaleEffect(bump == m ? 1.08 : 1, anchor: .bottom)
+                // tap it for what it means and the weeks behind it (read in its own frame, before it's placed)
+                .contentShape(Rectangle())
+                .onTapGesture { den.object = m }
+                .accessibilityLabel(Self.describe(m, level))
+                .accessibilityHint("Shows the habits behind it")
+                .accessibilityAddTraits(.isButton)
                 .position(x: s.x * k, y: (s.bottom - s.width * 0.4) * k)
                 .animation(.easeInOut(duration: 0.6), value: level)
-                .allowsHitTesting(false)                // drawings only: a tap on the bowl in front of him still reaches him
-                .accessibilityLabel(Self.describe(m, level))
         }
     }
 

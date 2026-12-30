@@ -15,6 +15,24 @@ struct SketchbookView: View {
                     .font(.fgBodySmall).lineSpacing(3).foregroundStyle(Color.fgMuted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 28)
+                if !den.allLetters.isEmpty {
+                    RuledHeader(title: "His letters", note: "\(den.allLetters.count)")
+                    ForEach(den.allLetters) { l in
+                        NavigationLink { LetterView(letter: l) } label: {
+                            HStack {
+                                Image(systemName: "envelope").foregroundStyle(Color.fgMuted)
+                                Text("The week of \((Day(key: l.week) ?? den.today).date().formatted(.dateTime.month(.wide).day()))")
+                                    .font(.fg(15, .semibold, relativeTo: .body)).foregroundStyle(Color.fgInk)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.fgMuted)
+                            }
+                            .padding(.vertical, 12)
+                            .overlay(alignment: .bottom) { Rectangle().fill(Color.fgLine).frame(height: 1) }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Color.clear.frame(height: 36)
+                }
                 ForEach(Array(pages.enumerated()), id: \.element.id) { i, page in
                     let previous = i + 1 < pages.count ? pages[i + 1] : nil
                     SketchPageView(page: page, figure: (oldestFirst.firstIndex(of: page.month) ?? 0) + 1,

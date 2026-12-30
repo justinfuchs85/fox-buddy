@@ -9,7 +9,7 @@ enum TourStop: Int, CaseIterable, Hashable {
     var title: String {
         switch self {
         case .den: return "This is his den"
-        case .vitals: return "His four vitals"
+        case .vitals: return "His journal"
         case .habits: return "Your habits"
         case .week: return "The week"
         case .rest: return "Days off"
@@ -20,13 +20,13 @@ enum TourStop: Int, CaseIterable, Hashable {
     var body: String {
         switch self {
         case .den:
-            return "Each thing stands for one of his vitals: the bowl is Energy, the bed Rest, the plant Spirit, the desk Focus. They fill up, plump up, bloom or tidy up as you keep your habits, and the room itself gets drawn in, piece by piece, as good days add up. Tap him and he'll do something."
+            return "His bowl, bed, plant and desk fill up, plump up, bloom or tidy up as you keep your habits. Tap one to see the weeks behind it. The room itself gets drawn in, piece by piece, as good days add up. Tap him and he'll do something."
         case .vitals:
-            return "Each one fades a little every day and rises with what you do. It never reaches zero, and one good day brings it most of the way back."
+            return "He writes a line or two every day about what you did. Once a week he asks for something for his room, and doing it draws it in early. On Sundays he writes you a letter."
         case .habits:
             return "Tap the square to log one. Steps, exercise and sleep come from Apple Health by themselves. Tap a row for its streak and calendar, or hold it to take one back."
         case .week:
-            return "A dot for each of the last seven days. Tap a past day to fill in something you forgot."
+            return "A dot for each of the last seven days: filled for a good day, a ring with a dot for one habit short. Tap a past day to fill in something you forgot."
         case .rest:
             return "Sick, travelling, or just not today: a rest day doesn't count against him or any streak."
         case .menu:

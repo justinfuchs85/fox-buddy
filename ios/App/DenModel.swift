@@ -82,6 +82,7 @@ final class DenModel: ObservableObject {
         l.set("steps", on: t, to: 9412); l.set("exercise", on: t, to: 17); l.set("sleep", on: t, to: 7.4)
         l.set("water", on: t, to: 4); l.set("family", on: t, to: 1)
         l.recordProgress(today: t)
+        l.letter(today: t, hour: 18)
         return l
     }
     #endif
@@ -91,7 +92,8 @@ final class DenModel: ObservableObject {
     /// Writes down finished good days and finished months; anything newly drawn into his room gets announced.
     func recordProgress() {
         var added: [RoomPiece] = []
-        ledger = store.update { added = $0.recordProgress(today: today) }
+        let hour = Calendar.current.component(.hour, from: Date())
+        ledger = store.update { added = $0.recordProgress(today: today); $0.letter(today: today, hour: hour) }
         if !added.isEmpty { newPieces = added }
         scheduleHeadsUp()
     }
@@ -144,12 +146,38 @@ final class DenModel: ObservableObject {
     var pageNow: SketchPage {
         var p = ledger.page(for: today.monthKey, today: today)
         p.goodDaysSoFar = goodDaysKept
+        p.asksSoFar = ledger.asksDone()
         return p
     }
 
     /// Good days written down (finished days only: the room only changes overnight, and never goes back).
     var goodDaysKept: Int { ledger.goodDays.count }
-    var built: [RoomPiece] { RoomPiece.built(by: goodDaysKept) }
+    var built: [RoomPiece] { ledger.builtPieces }
+
+    // MARK: his journal, his ask, his letter
+
+    /// Today's entry (the find goes in once he's shown it).
+    var journal: JournalEntry {
+        Journal.entry(ledger, on: today, hour: Calendar.current.component(.hour, from: Date()), find: findShown ? find : nil)
+    }
+    /// This week's ask, and how far along it is.
+    var ask: Ask? { ledger.asks[today.weekStart().key] }
+    var askProgress: Int { ask.map { ledger.progress($0, today: today) } ?? 0 }
+    var askHabit: Habit? { ask.flatMap { a in ledger.habits.first { $0.id == a.habitID } } }
+
+    /// The newest letter, and whether it's been opened.
+    var letter: Letter? {
+        ledger.letterWeek(today: today, hour: Calendar.current.component(.hour, from: Date())).flatMap { ledger.letters[$0.key] }
+    }
+    @Published private(set) var lettersRead: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "lettersRead") ?? [])
+    func markRead(_ l: Letter) {
+        lettersRead.insert(l.week)
+        UserDefaults.standard.set(Array(lettersRead), forKey: "lettersRead")
+    }
+    var allLetters: [Letter] { ledger.letters.values.sorted { $0.week > $1.week } }
+
+    /// Which thing in his room is open (tapped), for its sheet.
+    @Published var object: Meter? = nil
 
     // MARK: the tour
 
@@ -166,7 +194,14 @@ final class DenModel: ObservableObject {
     }
 
     private func change(_ edit: (inout Ledger) -> Void) {
-        ledger = store.update(edit)
+        var reached = false
+        let before = ledger.builtCount()
+        let today = today
+        ledger = store.update { l in edit(&l); reached = l.updateAsk(today: today) }
+        // the week's ask, reached just now: the next piece of his room, straight away
+        if reached, ledger.builtCount() > before {
+            newPieces = Array(RoomPiece.allCases[before..<ledger.builtCount()])
+        }
         recompute()
         scheduleHeadsUp()
         WidgetCenter.shared.reloadAllTimelines()

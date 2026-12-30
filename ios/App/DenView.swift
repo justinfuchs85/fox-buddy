@@ -8,6 +8,7 @@ struct DenView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing = false
     @State private var game: MinuteGame?
+    @State private var reading: Letter?
     @State private var path: [String] = []
     @State private var points: [Meter: CGPoint] = [:]
     @State private var spark: Spark?
@@ -37,10 +38,14 @@ struct DenView: View {
                                         Color.clear.preference(key: ScrollOffset.self, value: -g.frame(in: .named("scroll")).minY)
                                     })
                                 WeekStrip { picked += 1 }.tourStop(.week).padding(.top, 10).id("tour-week")
-                                progress.padding(.top, 24)
-                                VitalsGrid(vitals: den.vitals).tourStop(.vitals).padding(.top, 26).id("tour-vitals")
-                                habits.padding(.top, 40).id("habits")
+                                if let l = den.letter, !den.lettersRead.contains(l.week) {
+                                    LetterPrompt(letter: l) { picked += 1; reading = l }.padding(.top, 20)
+                                }
+                                JournalCard { path.append("journal") }.tourStop(.vitals).padding(.top, 20).id("tour-vitals")
+                                AskCard().padding(.top, 14)
+                                habits.padding(.top, 36).id("habits")
                                 TakeAMinute { picked += 1; game = $0 }.padding(.top, 40)
+                                progress.padding(.top, 32)
                             }
                             .padding(.horizontal, 20).padding(.bottom, 48)
                         }
@@ -122,10 +127,14 @@ struct DenView: View {
             .animation(.spring(duration: 0.4), value: den.milestone?.days)
             .animation(.spring(duration: 0.4), value: den.newPieces)
             .navigationDestination(for: String.self) { id in
-                if id == "sketchbook" { SketchbookView() } else { HabitDetailView(habitID: id) }
+                if id == "sketchbook" { SketchbookView() }
+                else if id == "journal" { EarlierEntries() }
+                else { HabitDetailView(habitID: id) }
             }
             .toolbar(.hidden, for: .navigationBar)
             .fullScreenCover(item: $game) { g in GameScreen(game: g) { game = nil } }
+            .sheet(item: $den.object) { m in ObjectSheet(meter: m).environmentObject(den) }
+            .sheet(item: $reading) { l in LetterView(letter: l).environmentObject(den) }
             .sheet(isPresented: $editing) {
                 HabitsView(onTour: {
                     editing = false
@@ -177,15 +186,15 @@ struct DenView: View {
 
     /// How much of his room is drawn, what's next, the sketchbook, and the title block once it's finished.
     @ViewBuilder private var progress: some View {
-        let kept = den.goodDaysKept, total = RoomPiece.allCases.count
+        let total = RoomPiece.allCases.count
         VStack(alignment: .leading, spacing: 12) {
-            if let next = RoomPiece.next(after: kept) {
-                let left = next.goodDays - kept
-                Text("\(den.built.count) of \(total) parts of his room drawn. \(next.name) comes after \(left) more good \(left == 1 ? "day" : "days").")
+            if let next = den.ledger.nextPiece {
+                let left = den.ledger.goodDaysToNextPiece
+                Text("\(den.built.count) of \(total) parts of his room drawn. \(next.name) comes with this week's ask\(left.map { ", or after \($0) more good \($0 == 1 ? "day" : "days")" } ?? "").")
                     .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let first = den.ledger.goodDays.min().flatMap({ Day(key: $0) }) {
-                TitleBlock(since: first, goodDays: kept)
+                TitleBlock(since: first, goodDays: den.goodDaysKept)
             }
             Button("Open the sketchbook") { path.append("sketchbook") }
                 .buttonStyle(DraftedButtonStyle(kind: .link))
@@ -278,6 +287,7 @@ struct WeekStrip: View {
         HStack(spacing: 0) {
             ForEach(den.week, id: \.self) { d in
                 let c = den.ledger.dayCompletion(on: d) ?? 0, on = d == den.selectedDay, rest = den.ledger.isRestDay(d)
+                let good = den.ledger.goodDays.contains(d.key) || c >= 0.5, almost = !good && den.ledger.oneAway(on: d)
                 Button { withAnimation(.snappy) { den.selectedDay = d }; onPick() } label: {
                     VStack(spacing: 10) {
                         Text(d.date().formatted(.dateTime.weekday(.narrow)))
@@ -286,9 +296,13 @@ struct WeekStrip: View {
                         ZStack {
                             if rest {
                                 Image(systemName: "moon.zzz").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.fgMuted)
+                            } else if good {
+                                Circle().fill(Color.fgSage)                              // a good day
+                            } else if almost {
+                                Circle().strokeBorder(Color.fgSage, lineWidth: 2)       // one habit short
+                                Circle().fill(Color.fgSage).frame(width: 5, height: 5)
                             } else {
-                                Circle().stroke(c > 0 ? Color.fgSage : Color.fgLineStrong, lineWidth: 1.5)
-                                Pie(fraction: c).fill(Color.fgSage)
+                                Circle().strokeBorder(d == den.today ? Color.fgInk : Color.fgLineStrong, lineWidth: 1.5)
                             }
                         }
                         .frame(width: 14, height: 14)
@@ -299,7 +313,7 @@ struct WeekStrip: View {
                     .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(d.date().formatted(.dateTime.weekday(.wide).month().day())), \(rest ? "rest day" : "\(Int((c * 100).rounded())) percent done")")
+                .accessibilityLabel("\(d.date().formatted(.dateTime.weekday(.wide).month().day())), \(rest ? "rest day" : good ? "a good day" : almost ? "one habit short" : d == den.today ? "still open" : "not a good day")")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
