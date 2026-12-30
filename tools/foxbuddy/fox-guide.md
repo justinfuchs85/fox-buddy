@@ -150,8 +150,8 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   the room dims and the moon is out. The next of the floor or rug is pencilled in a bit more with each log.
   On a Clear or Tinted Home Screen the widget turns to glass in the tint and he stays in colour. Lock Screen:
   his head with the dots and how many more make a good day; the line above the clock is his latest line.
-- The den wallpaper (settings › Home Screen › Save the den wallpaper, then Save Image): his room with him
-  out of it, to set behind the widget. For the widget to blend in: Edit › Customize › Dark, and turn off
+- The den wallpaper (settings › Home Screen › Save the den wallpaper to Photos; the first time, iOS asks to let
+  it add a photo, and it can't see any): his room with him out of it, to set behind the widget. For the widget to blend in: Edit › Customize › Dark, and turn off
   dimming the wallpaper in Dark Mode (Settings › Wallpaper). Or Tinted, Dark, with a soft sage colour: icons
   and widgets turn to glass over his room and he's the only thing in colour.
 - Backup (settings button › Backup, on by default): a sealed copy of the den in the user's own iCloud

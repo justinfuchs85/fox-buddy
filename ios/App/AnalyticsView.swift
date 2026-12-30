@@ -1,4 +1,6 @@
 import SwiftUI
+import Photos
+import UIKit
 import FoxBuddyKit
 
 extension View {
@@ -28,17 +30,43 @@ struct AnalyticsSettings: View {
 }
 
 /// Settings › The den wallpaper: his room, to set behind the widget, and how to make the Home Screen match it.
+/// Saved straight to Photos (add-only: the app can't see what's there), where Settings › Wallpaper can find it.
 struct WallpaperSettings: View {
+    enum Phase { case ready, saving, saved, denied, failed }
+    @State private var state: Phase = .ready
+
     var body: some View {
         Section {
-            ShareLink(item: Image("den-wallpaper"), preview: SharePreview("His den", image: Image("den-wallpaper"))) {
-                Label("Save the den wallpaper", systemImage: "photo")
+            Button { save() } label: {
+                Label(state == .saved ? "Saved to Photos" : state == .saving ? "Saving…" : "Save the den wallpaper to Photos",
+                      systemImage: state == .saved ? "checkmark" : "photo")
             }
-            .simultaneousGesture(TapGesture().onEnded { Analytics.shared.log("setting", ["name": "wallpaper_saved"]) })
+            .disabled(state == .saving)
+            if state == .denied {
+                Button("Allow Fox Buddy to add photos") {
+                    if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                }
+            }
         } header: {
             Text("Home Screen")
         } footer: {
-            Text("His room, with him out of it: he's in the widget. Choose Save Image, then set it in Settings › Wallpaper. For the widget to blend in, touch and hold the Home Screen, choose Edit › Customize › Dark, and turn off dimming the wallpaper in Dark Mode. Or choose Tinted, Dark, with a soft sage colour: everything turns to glass over his room, and he stays in colour.")
+            Text(state == .denied ? "Fox Buddy needs permission to add a photo. It can only add, never see your photos."
+                 : state == .failed ? "That didn't save. Try again in a moment."
+                 : "His room, with him out of it: he's in the widget. Then Settings › Wallpaper › Add New Wallpaper › Photos. For the widget to sit well on it, touch and hold the Home Screen, choose Edit › Customize › Dark, and turn off dimming the wallpaper in Dark Mode. Or choose Clear or Tinted: the widget turns to glass over his room and he stays in colour.")
+        }
+    }
+
+    private func save() {
+        guard let image = UIImage(named: "den-wallpaper") else { state = .failed; return }
+        state = .saving
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else { DispatchQueue.main.async { state = .denied }; return }
+            PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.creationRequestForAsset(from: image) }) { ok, _ in
+                DispatchQueue.main.async {
+                    state = ok ? .saved : .failed
+                    if ok { Analytics.shared.log("setting", ["name": "wallpaper_saved"]) }
+                }
+            }
         }
     }
 }
