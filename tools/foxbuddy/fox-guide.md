@@ -42,10 +42,15 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
 - He's always on screen: the day, his room and his line stay pinned at the top (the room shrinks a little
   as you scroll) and everything else scrolls underneath.
 - The den screen: the day and "good days in a row" (days with at least half the habits done) at the top,
-  then the last seven days as dots. Tap a past day to fill in something you forgot; "Back to today" returns.
-  His room is drawn like a pencil sketch, with a line under it saying how he is, then his four vitals
-  as numbers out of 100. Below, each habit is a row: the square button on the right logs one (or ticks it
-  off); habits Apple Health counts say "Health" there instead. Tap a row for its streak and calendar;
+  then the last seven days as dots (filled: a good day; a ring with a dot: one habit short). Tap a past day
+  to fill in something you forgot; "Back to today" returns. His room is drawn like a pencil sketch, with a
+  line under it saying how he is. There are no scores: tap his bowl, bed, plant or desk for what it means in
+  words ("His bed's a bit lumpy"), the habits behind it with their runs, the last four weeks as dots, and a
+  remark from him. Under the week: his journal (a few sentences a day in his own voice about what you did,
+  and now and then a notable line such as "Best week of walking since October" or "Third Tuesday in a row
+  without water"; Earlier entries has the last two weeks and his letters), then this week's ask. Below,
+  each habit is a row: the square button on the right logs one (or ticks it off); habits Apple Health
+  counts say "Health" there instead. Tap a row for its streak and calendar;
   press and hold to take one back. Tapping him plays a gag. The look follows Foxglove, Justin's design
   system (Fox blue, Manrope, sage for progress, coral only for him).
 - When a habit fills up he does its move (steps: zooms around; exercise: chases his tail; sleep: a big
@@ -58,7 +63,14 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
 - He never gets sick or guilt-trips: each vital fades a little each day, never reaches zero, and one good
   day brings him most of the way back. A full day counts once, however far past the goal. "Take today off"
   at the bottom of the den makes it a rest day, which doesn't count against him or any streak.
-- His room grows over about six months. Every finished good day (half his habits or more; rest days don't
+- His weekly ask (Monday to Sunday): one thing he'd like for his room and one habit that would get it, a bit
+  more often than you've been doing it ("He'd like a rug. Spend time with family on 2 days this week"). The
+  habit is the one you've done least lately, but not never. Reaching it draws that piece in straight away,
+  ahead of the good days it would take; missing it costs nothing, and next week he asks again.
+- His Sunday letter: from 5 pm on Sunday (or the first open after) a short letter about the week: what went
+  well, how the ask went, the weak spot, good days against last week, and what he'd like next week (which
+  becomes next week's ask). It's kept in the sketchbook under His letters.
+- His room grows over about six months, sooner with his asks. Every finished good day (half his habits or more; rest days don't
   count either way) is kept for good, and good days in all (not in a row) draw in a new part of the room:
   floorboards at 3, a frame at 7, a rug at 14, curtains at 21, a shelf of books at 30, a lamp at 45, a plant
   on the sill at 60, a tree outside at 90, a picture for the frame at 120, a hook and scarf at 150, and at
