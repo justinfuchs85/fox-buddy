@@ -294,6 +294,8 @@ struct SceneLayout {
     var fox: CGRect
     var things: [(meter: Meter, name: String, frame: CGRect)]
     var status: CGPoint
+    /// Which parts of the room fit in this size (the small one's rug would run under his line).
+    var pieces: [RoomPiece] = [.floorboards, .rug]
 
     static let medium = SceneLayout(plan: CGSize(width: 168, height: 170), horizon: 105, vanish: CGPoint(x: 84, y: 84),
         window: CGRect(x: 118, y: 10, width: 35, height: 36), roomScale: 0.88, roomOrigin: CGPoint(x: -92, y: -64),
@@ -304,7 +306,7 @@ struct SceneLayout {
         window: CGRect(x: 120, y: 10, width: 35, height: 34), roomScale: 0.8, roomOrigin: CGPoint(x: -80, y: -51),
         fox: CGRect(x: 24, y: 20, width: 106, height: 106),
         things: [(.spirit, "plant", CGRect(x: 106, y: 66, width: 72, height: 58))],
-        status: CGPoint(x: 12, y: 12))
+        status: CGPoint(x: 12, y: 12), pieces: [.floorboards])
     static let large = SceneLayout(plan: CGSize(width: 364, height: 178), horizon: 121, vanish: CGPoint(x: 182, y: 92),
         window: CGRect(x: 282, y: 14, width: 48, height: 50), roomScale: 1, roomOrigin: CGPoint(x: -10, y: -71),
         fox: CGRect(x: 106, y: 20, width: 160, height: 160),
@@ -394,7 +396,7 @@ struct RoomScene: View {
     @ViewBuilder private func room(_ L: SceneLayout) -> some View {
         let built = Set(entry.ledger.builtPieces), sketch = entry.ledger.sketch(today: entry.day)
         ZStack(alignment: .topLeading) {
-            ForEach([RoomPiece.floorboards, .rug], id: \.self) { p in
+            ForEach(L.pieces, id: \.self) { p in
                 if built.contains(p) {
                     Image("room-\(p.rawValue)").resizable().frame(width: 393, height: 290)
                 } else if let s = sketch, s.piece == p, s.drawn > 0, let b = Self.bounds[p] {
