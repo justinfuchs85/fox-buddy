@@ -2,8 +2,8 @@
 #
 #   (Homebrew needs this file in a public tap repository; see RELEASING.md.)
 cask "fox-buddy" do
-  version "1.1.24"
-  sha256 "61d44595982691f12eb1e4e3da454823e938e7fd487a50fcdef65900527cb86f"
+  version "1.1.25"
+  sha256 "dd2921fd04194fd65b9599b5eab75d7e30adc69ee3ff182e32a253ba172b8cd0"
 
   url "https://downloads.foxbuddy.app/Fox-Buddy-#{version}.dmg"
   name "Fox Buddy"
