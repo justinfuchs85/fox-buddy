@@ -276,9 +276,8 @@ struct FoxStill: View {
 
 extension FoxStill {
     /// Full colour on a Clear or Tinted Home Screen (iOS 18 and later; iOS 17 has no tinting to keep him out of).
-    static func fullColor(_ i: Image) -> Image {
-        if #available(iOS 18.0, *) { return i.widgetAccentedRenderingMode(.fullColor) }
-        return i
+    @ViewBuilder static func fullColor(_ i: Image) -> some View {
+        if #available(iOS 18.0, *) { i.widgetAccentedRenderingMode(.fullColor) } else { i }
     }
 }
 
