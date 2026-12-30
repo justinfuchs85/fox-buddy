@@ -14,6 +14,9 @@ final class AnalyticsTests: XCTestCase {
         a.log("habit_logged", ["where": "den", "habit": "water"])
         XCTAssertEqual(a.queue.count, 1)
         XCTAssertEqual(a.queue[0].params["habit"], "water")
+        #if DEBUG
+        XCTAssertEqual(a.queue[0].params["debug_mode"], "1")
+        #endif
     }
 
     func testOnlyKnownEventsAndPlainParams() {

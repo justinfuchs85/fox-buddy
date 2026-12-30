@@ -69,6 +69,9 @@ public final class Analytics: @unchecked Sendable {
         guard enabled, Self.names.contains(name) else { return }
         var p = Self.clean(params)
         if let s = store?.string(forKey: "analyticsSession") { p["session_id"] = s }
+        #if DEBUG
+        p["debug_mode"] = "1"            // your own Xcode builds show up in GA's DebugView, and nobody else's do
+        #endif
         lock.withLock {
             var q = queue
             q.append(Event(name: name, params: p, at: date.timeIntervalSince1970))
