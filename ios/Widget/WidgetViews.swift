@@ -58,6 +58,7 @@ struct MediumView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(entry.line)
                     .font(WFont.bold(14)).foregroundStyle(WColor.ink).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 Spacer(minLength: 0)
                 VStack(spacing: 0) {
@@ -178,14 +179,21 @@ struct WidgetHabitRow: View {
 
 /// The square button: an outline with a plus, or sage with a tick once it's done.
 struct TickBox: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let done: Bool
     var body: some View {
+        let tinted = mode != .fullColor
         Image(systemName: done ? "checkmark" : "plus")
             .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(done ? WColor.surface : WColor.ink)
+            .foregroundStyle(done && !tinted ? WColor.surface : WColor.ink)
+            .widgetAccentable(done && tinted)
             .frame(width: 26, height: 24)
-            .background { if done { RoundedRectangle(cornerRadius: 2).fill(WColor.sage).widgetAccentable() } }
-            .overlay { if !done { RoundedRectangle(cornerRadius: 2).stroke(WColor.lineStrong, lineWidth: 1) } }
+            .background { if done && !tinted { RoundedRectangle(cornerRadius: 2).fill(WColor.sage) } }
+            .overlay {
+                if !done || tinted {
+                    RoundedRectangle(cornerRadius: 2).stroke(tinted ? WColor.ink.opacity(done ? 0.9 : 0.45) : WColor.lineStrong, lineWidth: done && tinted ? 1.5 : 1)
+                }
+            }
             .contentShape(Rectangle())
     }
 }
@@ -312,17 +320,19 @@ struct SceneLayout {
 /// the dots in its corner. Framed, it reads as a picture of his corner on the Home Screen rather than a second room
 /// competing with the wallpaper.
 struct RoomPanel: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let entry: DenEntry
     let layout: SceneLayout
     var words = true
     var body: some View {
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(WColor.sunk)
+            if mode == .fullColor { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(WColor.sunk) }
             RoomScene(entry: entry, layout: layout)
             StatusMark(entry: entry, compact: !words, words: words).padding(.leading, layout.status.x).padding(.top, layout.status.y)
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(WColor.line, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(mode == .fullColor ? WColor.line : WColor.ink.opacity(0.35), lineWidth: 1))
     }
 }
 
