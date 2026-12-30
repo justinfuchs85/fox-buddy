@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
     // GA4 reads these two as numbers: a visit's ID and how long the app was in front
     if (params.session_id !== undefined) params.session_id = Number(params.session_id) || 0;
     params.engagement_time_msec = Number(params.engagement_time_msec ?? 1) || 1;
+    if (params.debug_mode !== undefined) params.debug_mode = 1;    // a developer's own build: shows in GA's DebugView
     params.app_version = version;
     // each screen also goes as a page view, so it shows in GA4's Pages and screens report
     const out = [{ name, params, at }];
