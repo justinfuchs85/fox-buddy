@@ -84,6 +84,11 @@ enum FoxSnapshots {
         ("w-sleep", #"{"build":"loaf","eyes":"closed","mouth":"w","tailFront":true,"squash":0.04,"perk":0.92}"#),
     ]
 
+    /// Which set of stills is saved: the app's build, plus a mark that changes when the list of stills does.
+    static var stamp: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0") + "-w1" }
+    /// Every still saved, by name (the Watch gets them all).
+    static var allNames: [String] { moods + clipStills.map(\.0) + poseStills.map(\.0) }
+
     static func url(_ mood: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: FoxBuddy.appGroup)?
             .appendingPathComponent("fox-\(mood).png")
@@ -92,7 +97,7 @@ enum FoxSnapshots {
     /// Once per app version (the drawings only change with an update).
     @MainActor
     static func saveIfNeeded(from web: WKWebView) {
-        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0") + "-w1"   // -w1: the widget stills
+        let version = stamp
         guard UserDefaults.standard.string(forKey: "snapshotsFor") != version else { return }
         Task { @MainActor in
             for m in moods {

@@ -16,12 +16,17 @@ public struct WatchDen: Codable, Equatable, Sendable {
     public var goodDaysKept: Int
     /// Each habit's current streak, in days.
     public var streaks: [String: Int]
+    /// The last seven days, oldest first (good, almost, rest, open or none), and how many more habits make today
+    /// a good day. Optional, so a den sent by an older iPhone app still opens.
+    public var week: [String]?
+    public var need: Int?
 
     public init(day: Day, habits: [Habit], amounts: [String: Double], vitals: [String: Double], overall: Double,
-                mood: String, line: String, goodDayStreak: Int, goodDaysKept: Int, streaks: [String: Int]) {
+                mood: String, line: String, goodDayStreak: Int, goodDaysKept: Int, streaks: [String: Int],
+                week: [String]? = nil, need: Int? = nil) {
         self.day = day; self.habits = habits; self.amounts = amounts; self.vitals = vitals; self.overall = overall
         self.mood = mood; self.line = line; self.goodDayStreak = goodDayStreak; self.goodDaysKept = goodDaysKept
-        self.streaks = streaks
+        self.streaks = streaks; self.week = week; self.need = need
     }
 
     public static func from(_ l: Ledger, today: Day = Day(Date()), hour: Int = Calendar.current.component(.hour, from: Date())) -> WatchDen {
@@ -33,13 +38,21 @@ public struct WatchDen: Codable, Equatable, Sendable {
                         vitals: Dictionary(uniqueKeysWithValues: v.meters.map { ($0.rawValue, v[$0] ?? 0) }),
                         overall: v.overall, mood: look.mood, line: look.line,
                         goodDayStreak: l.goodDayStreak(today: today), goodDaysKept: l.goodDays.count,
-                        streaks: Dictionary(uniqueKeysWithValues: hs.map { ($0.id, Streak.of($0, in: l, today: today).current) }))
+                        streaks: Dictionary(uniqueKeysWithValues: hs.map { ($0.id, Streak.of($0, in: l, today: today).current) }),
+                        week: (0..<7).map { l.weekMark(today.adding($0 - 6), today: today) }, need: l.goodDayNeed(on: today))
     }
 
     /// Today's amount (0 if the den shown is from an earlier day: it's a new day and the phone hasn't said yet).
     public func amount(_ id: String, today: Day = Day(Date())) -> Double { day == today ? amounts[id] ?? 0 : 0 }
     public func completion(_ h: Habit, today: Day = Day(Date())) -> Double { min(1, amount(h.id, today: today) / h.target) }
     public func doneCount(today: Day = Day(Date())) -> Int { habits.filter { completion($0, today: today) >= 1 }.count }
+    /// How many more make today a good day, as the Watch shows it now (worked out here after a tap on the Watch,
+    /// before the phone answers; the same sum as the phone's).
+    public func goodDayNeed(today: Day = Day(Date())) -> Int {
+        guard !habits.isEmpty else { return 0 }
+        let have = habits.map { completion($0, today: today) }.reduce(0, +)
+        return max(0, Int((Double(habits.count) * 0.5 - have - 1e-9).rounded(.up)))
+    }
 
     /// A tap on the Watch: shown straight away, and returned to send to the phone (which applies it to the
     /// real ledger and answers with a fresh den).

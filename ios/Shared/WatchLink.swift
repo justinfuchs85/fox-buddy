@@ -61,11 +61,11 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// His stills (rendered on the phone from his drawings), so the Watch shows the same fox.
     func sendStillsIfNeeded() {
         guard ready, let s = session else { return }
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        let version = FoxSnapshots.stamp
         let d = UserDefaults.standard
         guard d.string(forKey: "watchStillsFor") != version,
               d.string(forKey: "snapshotsFor") == version else { return }   // not until the phone has made them
-        let names = FoxSnapshots.moods + FoxSnapshots.clipStills.map(\.0)
+        let names = FoxSnapshots.allNames
         for n in names { if let u = FoxSnapshots.url(n), FileManager.default.fileExists(atPath: u.path) { s.transferFile(u, metadata: ["still": n]) } }
         d.set(version, forKey: "watchStillsFor")
     }

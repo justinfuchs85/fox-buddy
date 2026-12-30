@@ -103,4 +103,21 @@ final class MomentsTests: XCTestCase {
         for h in m.activeHabits where h.source == .tap { m.set(h.id, on: t, to: h.target) }
         XCTAssertNil(m.nextUp(today: t))
     }
+
+    func testWatchGetsTheWeekAndTheCount() throws {
+        var l = Ledger(started: day("2026-12-01"))
+        let t = day("2026-12-29")
+        makeGood(&l, t.adding(-1))
+        let w = WatchDen.from(l, today: t, hour: 12)
+        XCTAssertEqual(w.week?.count, 7)
+        XCTAssertEqual(w.week?[5], "good")
+        XCTAssertEqual(w.need, l.goodDayNeed(on: t))
+        XCTAssertEqual(w.goodDayNeed(today: t), l.goodDayNeed(on: t))
+        // a den from an older iPhone app (no week, no count) still opens
+        var old = try JSONSerialization.jsonObject(with: w.encoded()!) as! [String: Any]
+        old["week"] = nil; old["need"] = nil
+        let d = WatchDen.decode(try JSONSerialization.data(withJSONObject: old))
+        XCTAssertNotNil(d)
+        XCTAssertNil(d?.week)
+    }
 }
