@@ -63,7 +63,7 @@ struct MediumView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, h in
                         if i > 0 { Rectangle().fill(WColor.line).frame(height: 1) }
-                        HabitRow(habit: h, entry: entry, compact: false).frame(height: 28)
+                        WidgetHabitRow(habit: h, entry: entry, compact: false).frame(height: 28)
                     }
                 }
                 Spacer(minLength: 0)
@@ -95,7 +95,7 @@ struct LargeView: View {
                         HStack(spacing: 14) {
                             ForEach([row * 2, row * 2 + 1], id: \.self) { i in
                                 VStack(spacing: 0) {
-                                    if i < hs.count { HabitRow(habit: hs[i], entry: entry, compact: true).frame(height: 33) } else { Color.clear.frame(height: 33) }
+                                    if i < hs.count { WidgetHabitRow(habit: hs[i], entry: entry, compact: true).frame(height: 33) } else { Color.clear.frame(height: 33) }
                                     Rectangle().fill(WColor.line).frame(height: 1)
                                 }
                                 .frame(maxWidth: .infinity)
@@ -152,7 +152,7 @@ struct NextUpView: View {
 
 /// One habit: its icon and name, a count for ones with more than one a day, and the square that logs it (or, for
 /// Apple Health habits, a tick or a ring).
-struct HabitRow: View {
+struct WidgetHabitRow: View {
     let habit: Habit
     let entry: DenEntry
     var compact: Bool
