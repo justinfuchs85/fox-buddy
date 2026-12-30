@@ -73,8 +73,9 @@ public enum Journal {
     }
     static func pick(_ lines: [String], _ day: Day, _ salt: String) -> String { lines[dice(day, salt, lines.count)] }
 
-    /// The entry for a day. Before 11 with nothing logged yet today, it's about yesterday.
-    public static func entry(_ l: Ledger, on day: Day, hour: Int, find: Find? = nil) -> JournalEntry {
+    /// The entry for a day. Before 11 with nothing logged yet today, it's about yesterday. `latest` is the habit
+    /// you logged most recently today, if any: he writes about that first, so the page changes as you log.
+    public static func entry(_ l: Ledger, on day: Day, hour: Int, find: Find? = nil, latest: String? = nil) -> JournalEntry {
         let notable = Self.notable(l, on: day, hour: hour)
         if l.isRestDay(day) {
             return JournalEntry(day: day, text: "Rest day. I'm resting too. In solidarity, and also because I like it.", notable: notable)
@@ -85,6 +86,13 @@ public enum Journal {
         }
         let about = (!loggedToday && hour < 11 && day > l.started) ? day.adding(-1) : day
         var parts: [String] = []
+        // just now: whatever you logged last, then whether that made it a good day
+        if about == day, let id = latest, let h = l.activeHabits.first(where: { $0.id == id }), l.amount(id, on: day) > 0 {
+            parts.append(justNow(h, in: l, on: day))
+            if l.isGood(day) { parts.append(goodDayLine(day)) }
+            if let find { parts.append(found(find)) }
+            return JournalEntry(day: day, text: parts.joined(separator: " "), notable: notable)
+        }
         // the best thing about the day: the fullest habit (Health ones only once they're really done)
         let full = l.activeHabits.filter { l.completion($0, on: about) >= 1 }
         if let best = full.max(by: { (l.amount($0.id, on: about) / $0.target, Self.dice(about, $0.id, 97)) < (l.amount($1.id, on: about) / $1.target, Self.dice(about, $1.id, 97)) }) {

@@ -31,8 +31,9 @@ struct DenScene: View {
             let k = g.size.width / Self.plan.width
             let origin = g.frame(in: .named("den")).origin
             ZStack(alignment: .topLeading) {
-                Construction(k: k, horizon: Self.horizon * k, night: den.look.mood == "night")
+                Construction(k: k, horizon: Self.horizon * k, night: den.look.mood == "night", good: den.ledger.isGood(den.today))
                 RoomLayers(pieces: den.built, size: g.size)
+                if let s = den.ledger.sketch(today: den.today) { SketchInProgress(piece: s.piece, drawn: s.drawn, size: g.size) }
                 ForEach([Meter.rest, .focus], id: \.self) { thing($0, k) }
                 FoxView(mood: den.look.mood, clip: den.celebrate) { web in FoxSnapshots.saveIfNeeded(from: web) }
                     .frame(width: 176 * k, height: 176 * k)
@@ -136,6 +137,62 @@ struct RoomLayers: View {
     }
 }
 
+/// The next piece of his room, part-drawn: paler than the finished ones, pencilled in a column at a time from
+/// the left, a little more with every log. It's finished properly (and goes full strength) once it's earned.
+struct SketchInProgress: View {
+    var piece: RoomPiece
+    var drawn: Double
+    var size: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Where each piece sits on the 393 x 290 plan (measured from its drawing, with a little room around it).
+    static let bounds: [RoomPiece: CGRect] = [
+        .floorboards: CGRect(x: 0, y: 180, width: 393, height: 74),
+        .frame: CGRect(x: 29, y: 13, width: 77, height: 66),
+        .rug: CGRect(x: 106, y: 237, width: 185, height: 34),
+        .curtains: CGRect(x: 268, y: 8, width: 109, height: 101),
+        .shelf: CGRect(x: 134, y: 28, width: 107, height: 54),
+        .lamp: CGRect(x: 240, y: 0, width: 44, height: 67),
+        .sillPlant: CGRect(x: 328, y: 67, width: 27, height: 34),
+        .tree: CGRect(x: 292, y: 42, width: 29, height: 52),
+        .picture: CGRect(x: 42, y: 35, width: 51, height: 30),
+        .scarf: CGRect(x: 101, y: 23, width: 30, height: 72),
+    ]
+
+    var body: some View {
+        if let r = Self.bounds[piece], drawn > 0 {
+            let k = size.width / DenScene.plan.width
+            Image("room-\(piece.rawValue)").resizable().frame(width: size.width, height: size.height)
+                .opacity(0.5)
+                .mask {
+                    Hatch(rect: CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k), step: 7 * k, drawn: drawn)
+                        .stroke(style: StrokeStyle(lineWidth: 11 * k, lineCap: .round, lineJoin: .round))
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.4), value: drawn)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A pencil's path over a rectangle: up and down in narrow columns, left to right, cut off at `drawn` (0...1).
+struct Hatch: Shape {
+    var rect: CGRect
+    var step: CGFloat
+    var drawn: Double
+    var animatableData: Double { get { drawn } set { drawn = newValue } }
+
+    func path(in _: CGRect) -> Path {
+        var p = Path()
+        // a zigzag, top to bottom and back, half a step along each time: with a wide pen it fills the rectangle
+        let m = max(2, Int((rect.width / max(step * 0.5, 0.5)).rounded(.up)))
+        for i in 0...m {
+            let pt = CGPoint(x: min(rect.maxX, rect.minX + CGFloat(i) * step * 0.5), y: i % 2 == 0 ? rect.minY : rect.maxY)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p.trimmedPath(from: 0, to: max(0, min(1, drawn)))
+    }
+}
+
 /// A month's den, still, for the sketchbook: the room as built by then, his things at their month-end
 /// levels, and him in the middle (the saved still, if there is one yet).
 struct SketchRoom: View {
@@ -174,6 +231,8 @@ struct Construction: View {
     var k: CGFloat
     var horizon: CGFloat
     var night: Bool
+    /// Today's already a good day: a few pencil rays round the sun (or a star by the moon).
+    var good = false
 
     var body: some View {
         GeometryReader { g in
@@ -193,6 +252,7 @@ struct Construction: View {
             }
         }
         .accessibilityHidden(true)
+        .animation(.easeOut(duration: 1.2), value: good)
     }
 
     private var window: some View {
@@ -211,9 +271,22 @@ struct Construction: View {
                 if night {
                     Image(systemName: "moon").font(.system(size: w * 0.24, weight: .light)).foregroundStyle(Color.fgInk.opacity(0.8))
                         .position(x: w * 0.75, y: h * 0.26)
+                    Image(systemName: "sparkle").font(.system(size: w * 0.11, weight: .light)).foregroundStyle(Color.fgInk.opacity(0.75))
+                        .position(x: w * 0.3, y: h * 0.18)
+                        .opacity(good ? 1 : 0).scaleEffect(good ? 1 : 0.4)
                 } else {
                     Circle().stroke(Color.fgInk.opacity(0.8), lineWidth: 1.1).frame(width: w * 0.28)
                         .position(x: w * 0.75, y: h * 0.26)
+                    Path { p in
+                        let c = CGPoint(x: w * 0.75, y: h * 0.26), r0 = w * 0.19, r1 = w * 0.26
+                        for i in 0..<8 {
+                            let a = Double(i) * .pi / 4 + 0.2
+                            p.move(to: CGPoint(x: c.x + cos(a) * r0, y: c.y + sin(a) * r0))
+                            p.addLine(to: CGPoint(x: c.x + cos(a) * r1, y: c.y + sin(a) * r1))
+                        }
+                    }
+                    .trim(from: 0, to: good ? 1 : 0)
+                    .stroke(Color.fgInk.opacity(0.7), style: StrokeStyle(lineWidth: 1, lineCap: .round))
                 }
             }
         }

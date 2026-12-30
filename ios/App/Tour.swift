@@ -24,7 +24,7 @@ enum TourStop: Int, CaseIterable, Hashable {
         case .vitals:
             return "He writes a line or two every day about what you did. Once a week he asks for something for his room, and doing it draws it in early. On Sundays he writes you a letter."
         case .habits:
-            return "Tap the square to log one. Steps, exercise and sleep come from Apple Health by themselves. Tap a row for its streak and calendar, or hold it to take one back."
+            return "Tap the square to log one, and watch him: he reacts to each one. Steps, exercise and sleep come from Apple Health by themselves. Tap a row for its streak and calendar, or hold it to take one back."
         case .week:
             return "A dot for each of the last seven days: filled for a good day, a ring with a dot for one habit short. Tap a past day to fill in something you forgot."
         case .rest:

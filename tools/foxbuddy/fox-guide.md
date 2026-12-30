@@ -53,9 +53,19 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   counts say "Health" there instead. Tap a row for its streak and calendar;
   press and hold to take one back. Tapping him plays a gag. The look follows Foxglove, Justin's design
   system (Fox blue, Manrope, sage for progress, coral only for him).
-- When a habit fills up he does its move (steps: zooms around; exercise: chases his tail; sleep: a big
-  stretch; reading: peekaboo; water: hiccups; family time: a boop; your own: a dance), and a small dot flies
-  up into the thing it feeds. One more glass of water gets a little twitch.
+- Every log gets a reaction straight away, so it feels like he's paying attention now, not only on Sunday:
+  he looks over at the thing in his room it feeds and does that habit's small move (water: a few drops land
+  on the plant; reading: his own book comes out and a page turns; a walk: a trot on the spot; exercise: two
+  squats; sleep: a look at the bed and a yawn; family time: a blush and a wiggle; your own habits: a glance
+  and a nod), that thing gives a little bounce, the phone ticks, and his line under the den says something
+  about it for a few seconds (a different one for each glass). His journal changes too: what you logged
+  last is what he writes about first. A habit logged from Apple Health while the den is open gets the same.
+- When a habit fills up he does its bigger move (steps: zooms around; exercise: chases his tail; sleep: a
+  big stretch; water: hiccups; reading and family time: their own moves; your own: a dance), and a small dot
+  flies up into the thing it feeds.
+- The moment today becomes a good day (half his habits done), he sits up, takes it in and settles, content;
+  today's dot inks in with a ring going out from it, the phone gives a success buzz, and pencil rays appear
+  round the sun in his window (a star by the moon at night) for the rest of the day. His journal says so.
 - Streaks: each habit's page has days in a row, its best run, freezes, milestones (7, 30, 100, 365 days,
   with a banner and a dubstep dance when reached) and a 16-week calendar. Every 7 days in a row earns a
   freeze (up to 2); a missed day uses one instead of ending the streak. Rest days and an unfinished today
@@ -77,6 +87,8 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   180 the drawing is finished and gets a title block. Nothing is ever taken away. New parts appear the
   morning after (with a note, a "tell someone" nudge and a Share his den button); under the drawing it says
   what's next and how many good days away it is. Settings can turn on an 8 a.m. heads-up for those mornings.
+  The next part is already being drawn: it's pencilled in faintly, a column at a time, a little more with
+  every log (each good day kept toward it, plus today's share), and goes full strength once it's earned.
 - The sketchbook (Open the sketchbook, under the drawing): a page a month with the den as it was at the end
   of it, what got drawn in, and that month's numbers (good days, miles walked, hours of exercise, full
   nights of sleep, days or amounts for the rest). Each page can be shared. Streak milestones have a Share

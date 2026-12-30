@@ -497,6 +497,14 @@
       stroke(c, [[x, y], [x, y - 10]], seed + 631, 2.8); stroke(c, [[x, y], [x + 7, y + 3]], seed + 632, 2.8); dot(c, x, y, 2.4);
       if (P.ring) for (const s of [-1, 1]) { stroke(c, [[x + s * 28, y - 24], [x + s * 36, y - 30]], seed + 640 + s, 3, ink()); stroke(c, [[x + s * 31, y - 10], [x + s * 40, y - 10]], seed + 642 + s, 3, ink()); }
     },
+    book(c, P, a, seed) {                                // a hardback held open in both paws; page > 0.5 turns one
+      const x = 128 + (P.x || 0), y = (P.armL ? P.armL[1] - 6 : 166) + (P.y || 0), PW = { width: 3.4, wobble: 0.5 };
+      part(c, [[x - 34, y - 16, 1], [x, y - 20], [x + 34, y - 16, 1], [x + 34, y + 21, 1], [x, y + 18], [x - 34, y + 21, 1]], '#3F7F6E', seed + 660, PW);
+      part(c, [[x - 30, y - 15, 1], [x - 1, y - 18], [x - 1, y + 14], [x - 30, y + 17, 1]], CREAM, seed + 661, PW);
+      part(c, [[x + 1, y - 18], [x + 30, y - 15, 1], [x + 30, y + 17, 1], [x + 1, y + 14]], CREAM, seed + 662, PW);
+      for (let k = 0; k < 3; k++) for (const s of [-1, 1]) stroke(c, [[x + s * 6, y - 8 + k * 8], [x + s * 24, y - 7 + k * 8]], seed + 663 + k * 2 + (s > 0), 1.6, '#B8AC98');
+      if ((P.page || 0) > 0.5) part(c, [[x + 1, y - 18], [x + 14, y - 26], [x + 20, y - 4], [x + 1, y + 14]], CREAM, seed + 670, { width: 3, wobble: 0.6 });
+    },
     letter(c, P, a, seed) {
       const x = 128 + (P.x || 0), y = (P.armL ? P.armL[1] - 2 : 172) + (P.y || 0);      // held out in front of him
       part(c, [[x - 30, y - 18, 1], [x + 30, y - 18, 1], [x + 30, y + 18, 1], [x - 30, y + 18, 1]], CREAM, seed + 650, { width: 3.6, wobble: 0.5 });
@@ -625,6 +633,10 @@
     if (fx === 'sneeze') { for (let k = 0; k < 5; k++) dot(c, x + 24 + k * 9, 132 + (k % 2) * 6 - k * 2, 2.4, CREAM); }
     if (fx === 'awoo' || fx === 'awoo2') text(c, fx === 'awoo' ? 'awoo~' : 'oo~', x + 56, 56, 18, -0.2);
     if (fx === 'hic') text(c, 'hic!', x + 56, 72, 16, 0.2);
+    if (fx === 'drops') for (let k = 0; k < 3; k++) {       // a few drops falling off to his right, onto the plant
+      const d = (t * 1.4 + k / 3) % 1, dx = x + 74 + k * 9 - d * 4, dy = 132 + d * 52;
+      c.save(); c.globalAlpha = 1 - d * 0.7; part(c, [[dx, dy - 7], [dx + 4, dy], [dx, dy + 4], [dx - 4, dy]], '#7CC4FF', seed + 730 + k, { width: 2.2 }); c.restore();
+    }
     if (fx === 'thud') for (const s of [-1, 1]) stroke(c, [[x + s * 50, 196], [x + s * 64, 186]], seed + 710 + s, 3, ink());
     if (fx === 'speedR' || fx === 'speedL') { const s = fx === 'speedR' ? -1 : 1; for (let k = 0; k < 3; k++) stroke(c, [[x + s * 60, 130 + k * 24], [x + s * 96, 130 + k * 24]], seed + 720 + k, 3, ink()); }
     if (fx === 'pant') { const o = Math.floor(tick / 3) % 2; text(c, 'hah', x + 54, 104 + o * 3, 14, 0.15); }

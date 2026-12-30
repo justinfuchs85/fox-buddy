@@ -28,6 +28,13 @@ final class DenModel: ObservableObject {
     @Published var milestone: (habit: Habit, days: Int)? = nil
     /// Room pieces drawn in since you last looked (the morning after the good day that earned them).
     @Published var newPieces: [RoomPiece] = []
+    /// What he says the moment you log something, in place of his usual line for a few seconds.
+    @Published var aside: String? = nil
+    private var asideTask: Task<Void, Never>?
+    /// Goes up each time today becomes a good day while you're watching (for the week strip and the haptic).
+    @Published var goodDayNow = 0
+    /// His line under the den: what he just said about a log, his hello, today's find, or his usual line.
+    var line: String { aside ?? greeting ?? (findLine ? find.line : look.line) }
 
     let store = LedgerStore.shared()
     let backup = CloudBackup()
@@ -158,7 +165,22 @@ final class DenModel: ObservableObject {
 
     /// Today's entry (the find goes in once he's shown it).
     var journal: JournalEntry {
-        Journal.entry(ledger, on: today, hour: Calendar.current.component(.hour, from: Date()), find: findShown ? find : nil)
+        Journal.entry(ledger, on: today, hour: Calendar.current.component(.hour, from: Date()), find: findShown ? find : nil, latest: latestLog)
+    }
+    /// The habit logged most recently today (kept on this phone only), so his journal can mention it first.
+    @Published private(set) var latestLog: String? = {
+        guard let v = UserDefaults.standard.string(forKey: "latestLog"), v.hasPrefix(Day(Date()).key + "|") else { return nil }
+        return String(v.dropFirst(11))
+    }()
+    private func noteLog(_ h: Habit) {
+        latestLog = h.id
+        UserDefaults.standard.set(today.key + "|" + h.id, forKey: "latestLog")
+    }
+    /// Say something for a few seconds, then go back to his usual line.
+    private func say(_ text: String) {
+        withAnimation { aside = text }
+        asideTask?.cancel()
+        asideTask = Task { try? await Task.sleep(for: .seconds(6)); guard !Task.isCancelled else { return }; withAnimation { aside = nil } }
     }
     /// This week's ask, and how far along it is.
     var ask: Ask? { ledger.asks[today.weekStart().key] }
@@ -230,11 +252,15 @@ final class DenModel: ObservableObject {
         }
         let healthHabits = ledger.activeHabits.filter(\.fromHealth)
         let before = Dictionary(uniqueKeysWithValues: healthHabits.map { ($0.id, (ledger.completion($0, on: today), Streak.of($0, in: ledger, today: today))) })
+        let wasGood = ledger.isGood(today)
         change { l in for (day, values) in found { for (id, v) in values { l.set(id, on: day, to: v) } } ; l.trim() }
+        // the first of them that went up today gets the same reaction as a tap (one, so he isn't busy for a minute)
         for h in healthHabits {
-            guard let pair = before[h.id] else { continue }
-            let (was, streak) = pair
-            if was < 1, ledger.completion(h, on: today) >= 1 { react(to: h, streakBefore: streak, filled: true); break }
+            guard let pair = before[h.id], ledger.completion(h, on: today) > pair.0 + 0.001 else { continue }
+            // before his hello (the first open of the day), his hello covers it: just note it for the journal
+            if UserDefaults.standard.string(forKey: "greetedDay") != today.key { noteLog(h); break }
+            logged(h, on: today, wasGood: wasGood, filled: pair.0 < 1 && ledger.completion(h, on: today) >= 1, streakBefore: pair.1)
+            break
         }
     }
 
@@ -254,11 +280,33 @@ final class DenModel: ObservableObject {
         if !demo { UsageStore.shared().record(.init(at: Date(), kind: .log, detail: habit.id)) }
         let day = selectedDay
         let before = ledger.completion(habit, on: day), streak = Streak.of(habit, in: ledger, today: today)
+        let wasGood = ledger.isGood(day)
         change { $0.tapCycle(habit, on: day) }
         let after = ledger.completion(habit, on: day)
-        if before < 1, after >= 1 { react(to: habit, streakBefore: streak, filled: true); return true }
-        if after > before { play("fidget_twitch") }                          // one more glass: a little twitch
-        return false
+        let filled = before < 1 && after >= 1
+        if after > before { logged(habit, on: day, wasGood: wasGood, filled: filled, streakBefore: streak) }
+        return filled
+    }
+
+    /// Something logged just now: he reacts to that habit (looking over at the thing in his room it feeds), says
+    /// something about it, and his journal mentions it. If it made today a good day, that's the bigger moment.
+    private func logged(_ habit: Habit, on day: Day, wasGood: Bool, filled: Bool, streakBefore: Streak) {
+        guard day == today else { if filled { react(to: habit, streakBefore: streakBefore, filled: true) }; return }
+        noteLog(habit)
+        if !wasGood, ledger.isGood(day) {
+            goodDayNow += 1
+            say(Journal.goodDayAside(day))
+            let milestone = Streak.newMilestone(before: streakBefore, after: Streak.of(habit, in: ledger, today: today))
+            if let m = milestone { self.milestone = (habit, m); play("tap_dubstep_idle") } else { play("den_goodday") }
+            return
+        }
+        say(Journal.aside(habit, in: ledger, on: day))
+        if filled { react(to: habit, streakBefore: streakBefore, filled: true) } else { play(Self.logClip(for: habit)) }
+    }
+
+    /// Each habit's small reaction when you log some of it (the bigger move is for filling it up).
+    static func logClip(for habit: Habit) -> String {
+        ["water", "steps", "exercise", "sleep", "read", "family"].contains(habit.id) ? "den_log_\(habit.id)" : "den_log_\(habit.meter.rawValue)"
     }
 
     /// Take one back (a glass logged by mistake), or untick it.
@@ -313,6 +361,7 @@ final class DenModel: ObservableObject {
     func greetIfNew(now: Date = Date()) {
         let d = UserDefaults.standard, key = today.key
         guard onboarded, tour == nil, d.string(forKey: "greetedDay") != key else { return }
+        if latestLog != nil, !(d.string(forKey: "latestLog") ?? "").hasPrefix(key) { latestLog = nil }   // yesterday's
         findShown = false; findLine = false
         let lastOpen = d.string(forKey: "greetedDay").flatMap { Day(key: $0) }
         d.set(key, forKey: "greetedDay")
@@ -411,9 +460,9 @@ final class DenModel: ObservableObject {
         case "steps": return "den_zoomies"           // a walk: he zooms around
         case "exercise": return "den_tailchase"      // exercise: chases his tail
         case "sleep": return "den_stretch"               // a good night: a big stretch
-        case "read": return "tap_peekaboo_idle"           // peeking over the pages
+        case "read": return "den_log_read"           // his own book comes out
         case "water": return "tap_hiccup_idle"            // all that water
-        case "family": return "den_boop"             // a boop
+        case "family": return "den_log_family"       // a blush and a wiggle
         default: return ["tap_disco_idle", "tap_floss_idle", "tap_dab_idle"].randomElement()!
         }
     }

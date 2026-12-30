@@ -166,5 +166,98 @@
   G.den_sniff_desk = sniff({ look: [3, 0], lean: 0.12, x: 10, hx: 4, hy: 0, tilt: 0.06 });
   G.den_sniff_window = sniff({ look: [3, -3], lean: 0.08, x: 8, hx: 3, hy: -3, tilt: 0.1 });
 
+  // Logging a habit: about two seconds, and pointed at the thing in his room it feeds, so you see the tap land.
+  // In his drawing the bowl (Energy) is low on his left, the bed (Rest) up on his left, the plant (Spirit) low on
+  // his right and the desk (Focus) up on his right. A habit filling up gets one of the bigger moves instead.
+  const toward = {
+    energy: { look: [-3, 3], lean: -0.08, x: -6, hx: -3, tilt: -0.06 },
+    rest: { look: [-3, -2], lean: -0.06, x: -4, hx: -2, tilt: -0.09 },
+    spirit: { look: [3, 3], lean: 0.08, x: 6, hx: 3, tilt: 0.06 },
+    focus: { look: [3, -1], lean: 0.08, x: 6, hx: 3, tilt: 0.07 },
+  };
+  // A glance at the thing, a nod, a pleased look back at you and a flick of the tail.
+  const nod = m => ({ keys: [
+    [0, {}],
+    [0.28, { eyes: 'look', look: toward[m].look, tilt: toward[m].tilt, perk: 1.08 }, 'out'],
+    [0.55, { lean: toward[m].lean, x: toward[m].x, hx: toward[m].hx }],
+    [0.75, { hy: 3, squash: 0.04 }, 'in'], [0.92, { hy: -1, squash: -0.02 }, 'out'], [1.08, { hy: 2, squash: 0.02 }],
+    [1.4, { eyes: 'happy', mouth: 'smile', lean: 0, x: 0, hx: 0, hy: 0, tilt: 0.04, tail: 0.3 }, 'back'],
+    [1.65, { tail: 0.08 }], [1.9, { tail: 0.24 }],
+  ], settle: 0.6 });
+  for (const m of Object.keys(toward)) G[`den_log_${m}`] = nod(m);
+
+  // Water feeds the plant: he looks over at it, a few drops land on it, he smacks his lips.
+  G.den_log_water = { keys: [
+    [0, {}],
+    [0.25, { eyes: 'look', look: [3, 3], tilt: 0.07, perk: 1.08 }, 'out'],
+    [0.5, { lean: 0.09, x: 7, hx: 3, fx: 'drops', mouth: 'o' }],
+    [0.75, { hy: 2 }], [0.9, { hy: 0 }], [1.05, { hy: 2 }], [1.2, { hy: 0 }],
+    [1.45, { fx: null, eyes: 'happy', mouth: 'w', lean: 0, x: 0, hx: 0, tilt: 0.03, tail: 0.3 }, 'back'],
+    [1.75, { tail: 0.1 }], [2.0, { tail: 0.25 }],
+  ], settle: 0.6 };
+
+  // A walk: a little trot on the spot, four steps, ears bouncing, then a happy look.
+  G.den_log_steps = { keys: [
+    [0, {}],
+    [0.2, { eyes: 'dot', perk: 1.1, tail: 0.3, mouth: 'smile' }, 'out'],
+    [0.36, { y: -5, lean: 0.05, x: 2, squash: -0.04, earL: -0.08, earR: 0.08 }, 'out'], [0.52, { y: 0, squash: 0.05 }, 'in'],
+    [0.68, { y: -5, lean: -0.05, x: -2, squash: -0.04, earL: 0.08, earR: -0.08 }, 'out'], [0.84, { y: 0, squash: 0.05 }, 'in'],
+    [1.0, { y: -5, lean: 0.05, x: 2, squash: -0.04, earL: -0.08, earR: 0.08 }, 'out'], [1.16, { y: 0, squash: 0.05 }, 'in'],
+    [1.32, { y: -5, lean: -0.05, x: -2, squash: -0.04, earL: 0.08, earR: -0.08 }, 'out'], [1.48, { y: 0, squash: 0.06, lean: 0, x: 0 }, 'in'],
+    [1.8, { eyes: 'happy', squash: 0, earL: 0, earR: 0, tail: 0.12 }, 'back'], [2.05, { tail: 0.3 }],
+  ], settle: 0.6 };
+
+  // Exercise: two little squats, paws out for balance, and a puff of breath at the end.
+  G.den_log_exercise = { keys: [
+    [0, {}],
+    [0.25, { eyes: 'dot', mouth: 'flat', perk: 1.05, armL: [92, 150], armR: [164, 150] }, 'out'],
+    [0.55, { squash: 0.15, hy: 3, y: 2 }, 'inOut'], [0.85, { squash: -0.08, y: -4, hy: -1 }, 'out'],
+    [1.15, { squash: 0.15, hy: 3, y: 2 }, 'inOut'], [1.45, { squash: -0.08, y: -4, hy: -1 }, 'out'],
+    [1.75, { squash: 0, y: 0, hy: 0, armL: null, armR: null, eyes: 'happy', mouth: 'open', fx: 'puff', tail: 0.3 }, 'back'],
+    [2.2, { fx: null, mouth: 'smile' }],
+  ], settle: 0.6 };
+
+  // Sleep: a look up at the bed, a long yawn, eyes shut for a moment, a contented little sigh.
+  G.den_log_sleep = { keys: [
+    [0, {}],
+    [0.3, { eyes: 'look', look: [-3, -2], tilt: -0.09, perk: 1.04 }, 'out'],
+    [0.65, { eyes: 'squint', mouth: 'o', squash: -0.05, y: -2, earL: 0.18, earR: 0.18, tilt: -0.04 }],
+    [1.1, { eyes: 'closed', mouth: 'open', squash: -0.08, y: -3, perk: 0.92 }],
+    [1.5, { mouth: 'w', squash: 0.06, y: 0, tilt: 0.05, earL: 0.1, earR: 0.1 }, 'in'],
+    [1.95, { eyes: 'happy', mouth: 'smile', squash: 0.02, tail: 0.25, perk: 1, earL: 0, earR: 0 }, 'back'],
+  ], settle: 0.7 };
+
+  // Reading: a book comes up in both paws, his eyes go down the page, a page turns, and he looks up, pleased.
+  G.den_log_read = { keys: [
+    [0, {}],
+    [0.3, { prop: 'book', armL: [106, 170], armR: [150, 170], eyes: 'look', look: [0, 3], tilt: 0.04, hy: 2 }, 'out'],
+    [0.7, { look: [-2, 3] }], [1.05, { look: [2, 3] }],
+    [1.25, { page: 1, earR: 0.16, look: [0, 3] }, 'out'],
+    [1.55, { page: 0, earR: 0, look: [-2, 3], tilt: 0.07 }],
+    [1.95, { eyes: 'happy', mouth: 'smile', hy: 0, tilt: 0, tail: 0.28 }, 'back'],
+    [2.35, { prop: null, armL: null, armR: null }],
+  ], settle: 0.6 };
+
+  // Family time: a blush, a wiggle, a happy wag.
+  G.den_log_family = { keys: [
+    [0, {}],
+    [0.25, { eyes: 'happy', mouth: 'smile', blush: true, perk: 1.06, tail: 0.3 }, 'out'],
+    [0.5, { lean: 0.06, x: 2, tilt: 0.06 }], [0.75, { lean: -0.06, x: -2, tilt: -0.06, tail: 0.1 }],
+    [1.0, { lean: 0.06, x: 2, tilt: 0.06, tail: 0.32 }], [1.25, { lean: -0.04, x: -1, tilt: -0.03, tail: 0.12 }],
+    [1.55, { lean: 0, x: 0, tilt: 0.03, squash: 0.04, hy: 2, tail: 0.3 }, 'back'],
+    [2.0, { blush: null, squash: 0, hy: 0 }],
+  ], settle: 0.7 };
+
+  // A good day, just now: he sits up, takes it in, lets out a breath and settles in, content.
+  G.den_goodday = { keys: [
+    [0, {}],
+    [0.3, { eyes: 'wide', perk: 1.12, squash: -0.05, y: -2, tail: 0.3 }, 'out'],
+    [0.7, { eyes: 'happy', mouth: 'smile', squash: -0.07, y: -3, armL: [98, 150], armR: [158, 150] }, 'back'],
+    [1.2, { eyes: 'closed', mouth: 'w', squash: -0.04, fx: 'puff', tilt: 0.04 }],
+    [1.8, { squash: 0.08, y: 0, hy: 2, armL: null, armR: null, fx: null, tail: 0.18, earL: 0.08, earR: 0.08 }, 'in'],
+    [2.3, { eyes: 'happy', mouth: 'smile', blush: true, squash: 0.04, hy: 1 }, 'back'],
+    [2.7, { tail: 0.32 }], [3.0, { tail: 0.14 }], [3.3, { tail: 0.3 }],
+  ], settle: 0.9 };
+
   window.__denGags = G;
 })();

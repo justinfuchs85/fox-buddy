@@ -62,13 +62,13 @@ struct DenView: View {
                                 .frame(height: denFull - shrink)
                                 .frame(maxWidth: .infinity)
                                 .padding(.horizontal, -20).padding(.top, 8)
-                            Text(den.greeting ?? (den.findLine ? den.find.line : den.look.line))
+                            Text(den.line)
                                 .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
-                                .contentTransition(.opacity).animation(.easeInOut(duration: 0.3), value: den.greeting ?? (den.findLine ? den.find.line : den.look.line))
+                                .contentTransition(.opacity).animation(.easeInOut(duration: 0.3), value: den.line)
                                 .lineLimit(2)
                                 .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
                                 .padding(.top, 2).padding(.bottom, 14)
-                                .accessibilityLabel("Narmeset: \(den.greeting ?? (den.findLine ? den.find.line : den.look.line))")
+                                .accessibilityLabel("Narmeset: \(den.line)")
                         }
                         .padding(.horizontal, 20)
                         .background(alignment: .bottom) {
@@ -190,7 +190,7 @@ struct DenView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let next = den.ledger.nextPiece {
                 let left = den.ledger.goodDaysToNextPiece
-                Text("\(den.built.count) of \(total) parts of his room drawn. \(next.name) comes with this week's ask\(left.map { ", or after \($0) more good \($0 == 1 ? "day" : "days")" } ?? "").")
+                Text("\(den.built.count) of \(total) parts of his room drawn. \(next.name) is sketched in a bit more with each thing you log, and comes with this week's ask\(left.map { ", or after \($0) more good \($0 == 1 ? "day" : "days")" } ?? "").")
                     .font(.fg(13, .semibold, relativeTo: .footnote)).foregroundStyle(Color.fgMuted)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let first = den.ledger.goodDays.min().flatMap({ Day(key: $0) }) {
@@ -249,10 +249,22 @@ struct DenView: View {
     }
 
     private func log(_ h: Habit, from: CGPoint) {
+        let good = den.goodDayNow
         let filledUp = den.tap(h)
         logged += 1
-        guard filledUp else { return }
-        filled += 1
+        if den.goodDayNow != good { filled += 1 }
+        // every log: the thing in his room it feeds gives a little bounce
+        guard filledUp else {
+            guard !reduceMotion else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(120))
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { bump = h.meter }
+                try? await Task.sleep(for: .milliseconds(200))
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { bump = nil }
+            }
+            return
+        }
+        if den.goodDayNow == good { filled += 1 }
         guard !reduceMotion, let to = points[h.meter] else { return }
         let s = Spark(meter: h.meter, from: from, to: to)
         spark = s
@@ -281,7 +293,10 @@ struct HeaderHeight: PreferenceKey {
 /// Tap one to fill in a day you forgot.
 struct WeekStrip: View {
     @EnvironmentObject var den: DenModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var onPick: () -> Void
+    /// Today just became a good day: a ring goes out from its dot (0 to 1, then it's gone).
+    @State private var ripple: Double = 1
 
     var body: some View {
         HStack(spacing: 0) {
@@ -298,6 +313,7 @@ struct WeekStrip: View {
                                 Image(systemName: "moon.zzz").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.fgMuted)
                             } else if good {
                                 Circle().fill(Color.fgSage)                              // a good day
+                                    .transition(.scale(scale: 0.3).combined(with: .opacity))
                             } else if almost {
                                 Circle().strokeBorder(Color.fgSage, lineWidth: 2)       // one habit short
                                 Circle().fill(Color.fgSage).frame(width: 5, height: 5)
@@ -306,6 +322,13 @@ struct WeekStrip: View {
                             }
                         }
                         .frame(width: 14, height: 14)
+                        .animation(.spring(response: 0.45, dampingFraction: 0.55), value: good)
+                        .overlay {
+                            if d == den.today, ripple < 1 {
+                                Circle().stroke(Color.fgSage, lineWidth: 1.5)
+                                    .scaleEffect(1 + ripple * 1.8).opacity(1 - ripple)
+                            }
+                        }
                         .padding(4)
                         .overlay { if on { Circle().stroke(Color.fgInk, lineWidth: 1.5) } }
                         .animation(.easeOut(duration: 0.4), value: c)
@@ -315,6 +338,14 @@ struct WeekStrip: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(d.date().formatted(.dateTime.weekday(.wide).month().day())), \(rest ? "rest day" : good ? "a good day" : almost ? "one habit short" : d == den.today ? "still open" : "not a good day")")
                 .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .onChange(of: den.goodDayNow) { _, _ in
+            guard !reduceMotion else { return }
+            ripple = 0
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(30))
+                withAnimation(.easeOut(duration: 1.1)) { ripple = 1 }
             }
         }
     }
