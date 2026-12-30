@@ -41,12 +41,12 @@ Deno.serve(async (req) => {
     params.engagement_time_msec = Number(params.engagement_time_msec ?? 1) || 1;
     if (params.debug_mode !== undefined) params.debug_mode = 1;    // a developer's own build: shows in GA's DebugView
     params.app_version = version;
-    // each screen also goes as a page view, so it shows in GA4's Pages and screens report
-    const out = [{ name, params, at }];
-    if (name === "screen" && typeof params.screen_name === "string") {
-      out.push({ name: "page_view", params: { ...params, page_title: params.screen_name, page_location: `https://app.foxbuddy.app/${params.screen_name}` }, at });
+    // a screen goes to GA as a page view (once), so it shows in the Pages and screens report
+    if (name === "screen") {
+      const screen = String(params.screen_name ?? "unknown");
+      return [{ name: "page_view", params: { ...params, page_title: screen, page_location: `https://app.foxbuddy.app/${screen}` }, at }];
     }
-    return out;
+    return [{ name, params, at }];
   });
 
   const mid = Deno.env.get("GA_MEASUREMENT_ID"), secret = Deno.env.get("GA_API_SECRET");

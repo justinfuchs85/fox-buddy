@@ -113,7 +113,7 @@ through the Measurement Protocol. Until GA is set up, it accepts events and drop
 3. In Supabase: **Edge Functions › Secrets**, add `GA_MEASUREMENT_ID` and `GA_API_SECRET`.
 
 Events to look for: `app_open` (with `source`), `app_close` (with how long), `page_view` per screen (in Pages
-and screens), `habit_logged` (`where`, `habit`), `good_day`, `piece_drawn`, `ask_reached`, `letter_opened`,
+and screens, with `screen_name`; the app's `screen` event arrives as this), `habit_logged` (`where`, `habit`), `good_day`, `piece_drawn`, `ask_reached`, `letter_opened`,
 `object_opened`, `fox_tapped`, `game_played`, `tour`, and `daily_state` (how the app is set up). Register the
 parameters you want to report on as custom dimensions (Admin › Custom definitions): `source`, `where`, `habit`,
 `screen_name`, `game`, `widgets`, `health`, `backup`.
