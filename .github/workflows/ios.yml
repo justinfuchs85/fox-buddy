@@ -29,6 +29,18 @@ jobs:
           cd ios
           xcodebuild -project FoxBuddy.xcodeproj -scheme FoxBuddyWatch -configuration Debug \
             -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build > watch.log 2>&1 && st=0 || st=$?; grep -E 'error:|: error' watch.log | sort -u | head -40; tail -15 watch.log; exit $st
+      - name: Usage endpoint takes good events and refuses bad ones
+        if: startsWith(github.ref, 'refs/heads/ci/')
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          U=https://euraxlqknuisazehpsla.supabase.co/functions/v1/foxbuddy-usage
+          NOW=$(date +%s)
+          ok=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U" -H 'Content-Type: application/json' \
+            -d "{\"id\":\"00000000-0000-4000-8000-000000000000\",\"app_version\":\"ci\",\"events\":[{\"name\":\"setting\",\"params\":{\"name\":\"ci_check\"},\"at\":$NOW}]}")
+          bad=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U" -H 'Content-Type: application/json' -d '{"id":"not-an-id","events":[]}')
+          echo "good event: $ok (want 204), bad id: $bad (want 400)"
+          [ "$ok" = 204 ] && [ "$bad" = 400 ]
       - name: Den relay works (a throwaway pair, deleted afterwards)
         if: startsWith(github.ref, 'refs/heads/ci/')
         continue-on-error: true

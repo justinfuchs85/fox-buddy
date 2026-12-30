@@ -89,6 +89,9 @@ struct OnboardingView: View {
                         .buttonStyle(DraftedButtonStyle(kind: .primary))
                     Button("Not now") { den.onboarded = true }
                         .buttonStyle(DraftedButtonStyle(kind: .link))
+                    Text("Fox Buddy also counts which parts of the app get used, anonymously: no names, no habit details, nothing that could find you. Settings › Share anonymous usage turns it off.")
+                        .font(.fg(12, .semibold, relativeTo: .caption)).multilineTextAlignment(.center).foregroundStyle(Color.fgMuted)
+                        .padding(.top, 8)
                 }
             }
             .padding(28)

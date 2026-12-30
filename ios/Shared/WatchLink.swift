@@ -12,6 +12,15 @@ import FoxBuddyKit
 final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchLink()
     private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
+    /// An Apple Watch is paired with this iPhone and has the app (for the anonymous daily numbers).
+    var paired: Bool {
+        #if os(iOS)
+        guard let s = session, s.activationState == .activated else { return false }
+        return s.isPaired && s.isWatchAppInstalled
+        #else
+        return true
+        #endif
+    }
 
     func activate() {
         guard let s = session else { return }
@@ -65,18 +74,18 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// app (if it's open), the widget and the Watch hear about it.
     private func apply(_ p: [String: Any]) {
         guard let tap = WatchTap(p) else { return }
-        var changed = false, reaction: String?
+        var changed = false, reaction: (still: String, line: String)?
         let l = LedgerStore.shared().update { l in
             let h = l.habits.first { $0.id == tap.habit }
-            let before = h.map { l.completion($0, on: tap.day) } ?? 0
+            let before = h.map { l.completion($0, on: tap.day) } ?? 0, wasGood = l.isGood(tap.day)
             changed = tap.apply(to: &l)
             guard changed, let h else { return }
-            let after = l.completion(h, on: tap.day)
-            if before < 1, after >= 1 { reaction = WidgetReaction.still(forFilling: h) } else if after > before { reaction = "react-one" }
+            if l.completion(h, on: tap.day) > before, tap.day == Day(Date()) { reaction = WidgetReaction.after(logging: h, in: l, on: tap.day, wasGood: wasGood) }
         }
         guard changed else { send(l); return }
         UsageStore.shared().record(.init(at: Date(), kind: .watchLog, detail: tap.habit))
-        if let reaction { WidgetReaction.set(reaction) }
+        Analytics.shared.log("habit_logged", ["where": "watch", "habit": Analytics.habitKind(tap.habit)])
+        if let reaction { WidgetReaction.set(reaction.still, line: reaction.line) }
         WidgetCenter.shared.reloadAllTimelines()
         DenNotifications.refresh(l)
         send(l)

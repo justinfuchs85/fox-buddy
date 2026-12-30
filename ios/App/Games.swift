@@ -101,7 +101,9 @@ struct GameScreen: View {
     }
 
     private func finish(_ r: String?) {
-        UsageStore.shared().record(.init(at: Date(), kind: .game, detail: game.rawValue, seconds: Date().timeIntervalSince(started)))
+        let secs = Date().timeIntervalSince(started)
+        UsageStore.shared().record(.init(at: Date(), kind: .game, detail: game.rawValue, seconds: secs))
+        Analytics.shared.log("game_played", ["game": game.rawValue, "seconds": String(Int(min(secs, 3600))), "finished": result == nil ? "no" : "yes"])
         done()
     }
 }

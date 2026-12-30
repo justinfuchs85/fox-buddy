@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fox Buddy for iPhone: privacy</title>
-<meta name="description" content="How the Fox Buddy iPhone app handles your data: on your iPhone, read-only Apple Health, an optional link to the desktop fox, and nothing else.">
+<meta name="description" content="How the Fox Buddy iPhone app handles your data: on your iPhone, read-only Apple Health, an optional link to the desktop fox, and anonymous usage numbers you can turn off.">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,7 +37,7 @@
 <body>
 <main>
 <h1>Your den stays on your iPhone</h1>
-<p class="lead">How the Fox Buddy iPhone app handles your data. Last updated December 29, 2026.</p>
+<p class="lead">How the Fox Buddy iPhone app handles your data. Last updated December 30, 2026.</p>
 
 <div class="takeaway">
   <span class="tag">The short version</span>
@@ -47,7 +47,8 @@
     <li>Vitals, streaks, his room and the daily find are all worked out on the phone.</li>
     <li>Both notifications are scheduled by the phone itself. No push service is involved.</li>
     <li>The link to the desktop fox on your Mac is off until you pair it. When on, it sends only today's habit names, done or not, and today's find, sealed so only your Mac can read it.</li>
-    <li>No ads, analytics, trackers or AI services.</li>
+    <li>Anonymous usage numbers (which parts of the app get used, how often it&rsquo;s opened and for how long) are on unless you turn them off. They carry no name, no habit details, no Health numbers and no ID that could find you.</li>
+    <li>No ads, trackers, advertising IDs or AI services.</li>
     <li>You can turn everything off or delete it yourself, without asking anyone.</li>
   </ul>
 </div>
@@ -91,6 +92,12 @@
   <li>Supabase keeps standard request logs, such as when a request came in and from which network address.</li>
 </ul>
 
+<h2>Anonymous usage numbers</h2>
+<p>To learn which parts of the app are worth more work, Fox Buddy counts how it's used: a visit started and how long it lasted, which screens were opened, that a habit was logged and from where (the den, the widget, the Watch, Apple Health), and which of the starter habits it was, or just &ldquo;your own&rdquo;. Once a day it also sends how the app is set up, as counts and switches: how many habits are on, whether Apple Health, the backup, the Mac link and the Watch are in use, which widgets are on the Home Screen, and how many good days so far.</p>
+<p>What's never in it: your name, the names you gave your habits, amounts, Health numbers, journal or letter text, the find, your Mac, or any device or advertising ID. Each install makes up a random number to tell one visitor from another; nothing else uses it, and it can't be tied to you.</p>
+<p>The numbers are saved up on the phone and sent to Fox Buddy's own endpoint (hosted by Supabase), which drops the phone's IP address and passes them to Google Analytics. Google sees only the endpoint, so it doesn't learn where you are. Nothing about this is stored by Fox Buddy, and Google keeps it under its own data retention settings.</p>
+<p>To turn it off: settings &rsaquo; Share anonymous usage. That also deletes the random number and anything not yet sent; if you turn it back on, a new number is made.</p>
+
 <h2>Sharing</h2>
 <p>When you share a picture of his den, it's drawn on your iPhone and handed to the iPhone's share sheet. It goes only where you send it, and Fox Buddy keeps no copy.</p>
 
@@ -98,7 +105,7 @@
 <ul>
   <li>No account, email, phone number or sign-in.</li>
   <li>No ads, ad networks or advertising identifier.</li>
-  <li>No analytics, crash reporting or tracking.</li>
+  <li>No crash reporting, no tracking across apps or websites, and no analytics beyond the anonymous numbers above.</li>
   <li>No AI services: nothing you log is sent to one.</li>
   <li>No location, contacts, photos, microphone or camera access.</li>
   <li>No selling or sharing of data.</li>
@@ -108,7 +115,7 @@
 <p>Turn off the Mac link (settings &rsaquo; The desktop fox on your Mac &rsaquo; Turn it off) to delete what's on the relay. Then delete the app: its storage, settings, widgets and Watch app go with it. Before deleting the app, settings &rsaquo; Backup &rsaquo; Delete the iCloud Copy removes the iCloud copy and its key. On a Mac, the desktop fox's iPhone Den &rsaquo; Unpair forgets the code there.</p>
 
 <h2>Children</h2>
-<p>Fox Buddy isn't directed at children under 13 and doesn't knowingly collect anything from them; it collects nothing from anyone unless the Mac link is on.</p>
+<p>Fox Buddy isn't directed at children under 13 and doesn't knowingly collect anything from them. The only things it collects from anyone are the anonymous usage numbers above, and what the Mac link sends when it's on.</p>
 
 <h2>Changes and contact</h2>
 <p>If this policy changes, the date at the top changes with it. Questions: <a href="mailto:support@foxbuddy.app">support@foxbuddy.app</a>.</p>

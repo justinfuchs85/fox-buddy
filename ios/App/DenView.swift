@@ -127,20 +127,21 @@ struct DenView: View {
             .animation(.spring(duration: 0.4), value: den.milestone?.days)
             .animation(.spring(duration: 0.4), value: den.newPieces)
             .navigationDestination(for: String.self) { id in
-                if id == "sketchbook" { SketchbookView() }
-                else if id == "journal" { EarlierEntries() }
-                else { HabitDetailView(habitID: id) }
+                if id == "sketchbook" { SketchbookView().tracksScreen("sketchbook") }
+                else if id == "journal" { EarlierEntries().tracksScreen("journal") }
+                else { HabitDetailView(habitID: id).tracksScreen("habit_detail") }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .fullScreenCover(item: $game) { g in GameScreen(game: g) { game = nil } }
+            .fullScreenCover(item: $game) { g in GameScreen(game: g) { game = nil }.tracksScreen("game_\(g.rawValue)") }
             .sheet(item: $den.object) { m in ObjectSheet(meter: m).environmentObject(den) }
-            .sheet(item: $reading) { l in LetterView(letter: l).environmentObject(den) }
+            .sheet(item: $reading) { l in LetterView(letter: l).environmentObject(den).tracksScreen("letter") }
             .sheet(isPresented: $editing) {
                 HabitsView(onTour: {
                     editing = false
                     Task { try? await Task.sleep(for: .milliseconds(500)); withAnimation(.easeIn) { den.startTour() } }
-                }).environmentObject(den)
+                }).environmentObject(den).tracksScreen("settings")
             }
+            .tracksScreen("den")
             .sensoryFeedback(.increase, trigger: logged)
             .sensoryFeedback(.success, trigger: filled)
             .sensoryFeedback(.selection, trigger: picked)

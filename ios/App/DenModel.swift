@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import WidgetKit
 import FoxBuddyKit
 
@@ -101,7 +102,10 @@ final class DenModel: ObservableObject {
         var added: [RoomPiece] = []
         let hour = Calendar.current.component(.hour, from: Date())
         ledger = store.update { added = $0.recordProgress(today: today); $0.letter(today: today, hour: hour) }
-        if !added.isEmpty { newPieces = added }
+        if !added.isEmpty {
+            newPieces = added
+            for p in added { Analytics.shared.log("piece_drawn", ["piece": p.rawValue, "by": "good_days"]) }
+        }
         scheduleHeadsUp()
     }
     /// The 8 a.m. "something new in his den" heads-up, if today will draw something in (and it's turned on).
@@ -193,13 +197,14 @@ final class DenModel: ObservableObject {
     }
     @Published private(set) var lettersRead: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "lettersRead") ?? [])
     func markRead(_ l: Letter) {
+        if !lettersRead.contains(l.week) { Analytics.shared.log("letter_opened") }
         lettersRead.insert(l.week)
         UserDefaults.standard.set(Array(lettersRead), forKey: "lettersRead")
     }
     var allLetters: [Letter] { ledger.letters.values.sorted { $0.week > $1.week } }
 
     /// Which thing in his room is open (tapped), for its sheet.
-    @Published var object: Meter? = nil
+    @Published var object: Meter? = nil { didSet { if let m = object { Analytics.shared.log("object_opened", ["thing": m.rawValue]) } } }
 
     // MARK: the tour
 
@@ -208,7 +213,10 @@ final class DenModel: ObservableObject {
         guard let t = tour else { return }
         if let n = TourStop(rawValue: t.rawValue + 1) { tour = n } else { endTour() }
     }
-    func endTour() { tour = nil; toured = true }
+    func endTour() {
+        if let t = tour { Analytics.shared.log("tour", ["ended_at": "\(t)", "finished": TourStop(rawValue: t.rawValue + 1) == nil ? "yes" : "no"]) }
+        tour = nil; toured = true
+    }
 
     func recompute() {
         vitals = VitalsEngine.vitals(ledger, on: today)
@@ -223,6 +231,8 @@ final class DenModel: ObservableObject {
         // the week's ask, reached just now: the next piece of his room, straight away
         if reached, ledger.builtCount() > before {
             newPieces = Array(RoomPiece.allCases[before..<ledger.builtCount()])
+            Analytics.shared.log("ask_reached")
+            for p in newPieces { Analytics.shared.log("piece_drawn", ["piece": p.rawValue, "by": "ask"]) }
         }
         recompute()
         scheduleHeadsUp()
@@ -259,7 +269,7 @@ final class DenModel: ObservableObject {
             guard let pair = before[h.id], ledger.completion(h, on: today) > pair.0 + 0.001 else { continue }
             // before his hello (the first open of the day), his hello covers it: just note it for the journal
             if UserDefaults.standard.string(forKey: "greetedDay") != today.key { noteLog(h); break }
-            logged(h, on: today, wasGood: wasGood, filled: pair.0 < 1 && ledger.completion(h, on: today) >= 1, streakBefore: pair.1)
+            logged(h, on: today, wasGood: wasGood, filled: pair.0 < 1 && ledger.completion(h, on: today) >= 1, streakBefore: pair.1, from: "health")
             break
         }
     }
@@ -290,10 +300,15 @@ final class DenModel: ObservableObject {
 
     /// Something logged just now: he reacts to that habit (looking over at the thing in his room it feeds), says
     /// something about it, and his journal mentions it. If it made today a good day, that's the bigger moment.
-    private func logged(_ habit: Habit, on day: Day, wasGood: Bool, filled: Bool, streakBefore: Streak) {
+    private func logged(_ habit: Habit, on day: Day, wasGood: Bool, filled: Bool, streakBefore: Streak, from place: String = "den") {
+        Analytics.shared.log("habit_logged", ["where": place, "habit": Analytics.habitKind(habit.id), "day": day == today ? "today" : "earlier",
+                                              "filled": filled ? "yes" : "no"])
         guard day == today else { if filled { react(to: habit, streakBefore: streakBefore, filled: true) }; return }
         noteLog(habit)
+        let r = WidgetReaction.after(logging: habit, in: ledger, on: day, wasGood: wasGood)
+        WidgetReaction.set(r.still, line: r.line)
         if !wasGood, ledger.isGood(day) {
+            Analytics.shared.log("good_day", ["habits_active": String(ledger.activeHabits.count)])
             goodDayNow += 1
             say(Journal.goodDayAside(day))
             let milestone = Streak.newMilestone(before: streakBefore, after: Streak.of(habit, in: ledger, today: today))
@@ -314,6 +329,7 @@ final class DenModel: ObservableObject {
         let day = selectedDay, a = ledger.amount(habit.id, on: day)
         guard a > 0 else { return }
         change { $0.set(habit.id, on: day, to: habit.target <= 1 ? 0 : max(0, a - 1)) }
+        Analytics.shared.log("habit_untapped", ["habit": Analytics.habitKind(habit.id)])
     }
 
     func completion(_ habit: Habit) -> Double { ledger.completion(habit, on: selectedDay) }
@@ -332,14 +348,49 @@ final class DenModel: ObservableObject {
         Task {
             try? await Task.sleep(for: .milliseconds(400))           // the widget link or notification lands just after
             let d = UserDefaults.standard
-            UsageStore.shared().record(.init(at: openedAt ?? Date(), kind: .open, detail: pendingSource ?? d.string(forKey: "pendingSource") ?? "icon"))
+            let source = pendingSource ?? d.string(forKey: "pendingSource") ?? "icon"
+            UsageStore.shared().record(.init(at: openedAt ?? Date(), kind: .open, detail: source))
+            Analytics.shared.opened(from: source, at: openedAt ?? Date())
+            dailyState()
             pendingSource = nil; d.removeObject(forKey: "pendingSource")
+            await Analytics.shared.flush()
         }
     }
+    /// Once a day: how the app is set up (counts and switches only), so features can be weighed against how many
+    /// people have them on.
+    private func dailyState() {
+        let d = UserDefaults.standard
+        guard d.string(forKey: "analyticsStateDay") != today.key else { return }
+        d.set(today.key, forKey: "analyticsStateDay")
+        let l = ledger
+        Task { @MainActor in
+            let widgets = (try? await WidgetCenter.shared.currentConfigurations()) ?? []
+            let kinds = Set(widgets.map { "\($0.family)" }).sorted().joined(separator: ",")
+            Analytics.shared.log("daily_state", [
+                "habits_active": String(l.activeHabits.count),
+                "habits_custom": String(l.activeHabits.filter { Analytics.habitKind($0.id) == "custom" }.count),
+                "health": healthState == .allowed ? "on" : "off",
+                "backup": backup.enabled ? "on" : "off",
+                "mac_link": MacLink.pairing != nil ? "on" : "off",
+                "watch": WatchLink.shared.paired ? "on" : "off",
+                "widgets": kinds.isEmpty ? "none" : kinds,
+                "good_days": String(min(l.goodDays.count, 999)),
+                "days_since_start": String(max(0, Calendar.current.dateComponents([.day], from: l.started.date(), to: today.date()).day ?? 0)),
+            ])
+        }
+    }
+
     func sessionEnded() {
         guard let t = openedAt else { return }
         UsageStore.shared().record(.init(at: Date(), kind: .close, seconds: Date().timeIntervalSince(t)))
+        Analytics.shared.closed()
         openedAt = nil
+        // send what's queued before iOS suspends the app (it allows a few seconds for this)
+        let task = UIApplication.shared.beginBackgroundTask(withName: "usage")
+        Task {
+            await Analytics.shared.flush()
+            UIApplication.shared.endBackgroundTask(task)
+        }
     }
 
     // MARK: saying hello
@@ -425,12 +476,13 @@ final class DenModel: ObservableObject {
         if let at, size.width > 0, size.height > 0 {
             let x = at.x / size.width * 240, y = at.y / size.height * 240
             switch Self.spot(x: x, y: y) {
-            case "head": play("den_tap_head"); return
-            case "tail": play("den_tap_tail"); return
-            case "tummy": play("den_tap_tummy"); return
+            case "head": play("den_tap_head"); Analytics.shared.log("fox_tapped", ["spot": "head"]); return
+            case "tail": play("den_tap_tail"); Analytics.shared.log("fox_tapped", ["spot": "tail"]); return
+            case "tummy": play("den_tap_tummy"); Analytics.shared.log("fox_tapped", ["spot": "tummy"]); return
             default: break
             }
         }
+        Analytics.shared.log("fox_tapped", ["spot": "body"])
         play(["den_pounce", "den_boop", "tap_sneeze_idle", "tap_yawn_idle", "tap_hiccup_idle", "tap_leaf_idle", "tap_peekaboo_idle"].randomElement()!)
     }
     /// Which part of him is at a point in his 240-across drawing (sitting, facing you; his tail is on his right).
@@ -441,7 +493,7 @@ final class DenModel: ObservableObject {
         return "body"
     }
     /// Touching and holding him: he leans into a scratch.
-    func scratch() { play("den_scratch") }
+    func scratch() { play("den_scratch"); Analytics.shared.log("fox_scratched") }
 
     /// A habit filled up: his move for it, or a dance and the banner for a milestone.
     private func react(to habit: Habit, streakBefore: Streak, filled: Bool) {

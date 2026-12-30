@@ -86,6 +86,9 @@ Needs the paid Apple Developer Program (the team in `Config/Local.xcconfig` must
 1. **App Store Connect › Apps › + › New App**: iOS, a name (if "Fox Buddy" is taken, try "Fox Buddy Den"),
    bundle ID `com.foxbuddy.den` (Xcode registers it on the first archive if it isn't listed yet), any SKU.
 2. **App Information › Privacy Policy URL**: https://foxbuddy.app/privacy.html
+   **App Privacy**: one data type is collected, **Usage Data › Product Interaction**, used for
+   **Analytics**, **not linked** to the user's identity, **not used for tracking**. (Health data is read on the
+   phone and never collected; the Mac link's data is sealed so it isn't collected either.)
 3. **Xcode**: destination **Any iOS Device (arm64)**, then **Product › Archive**. In the Organizer:
    **Distribute App › App Store Connect › Upload**, leaving "Manage version and build number" on (it bumps
    the build number each time). Export compliance is already answered in the app (no non-exempt encryption).
@@ -97,3 +100,20 @@ Needs the paid Apple Developer Program (the team in `Config/Local.xcconfig` must
 5. Testers install **TestFlight** from the App Store and open the invite. Each gets their own den;
    nothing of yours is shared. Builds last 90 days.
 
+
+## Anonymous usage numbers (Google Analytics)
+
+The app queues plain events (see `FoxBuddyKit/Analytics.swift` for the list and the rules) and sends them to
+the Supabase function `foxbuddy-usage`, which checks each field, drops the IP address and forwards them to GA4
+through the Measurement Protocol. Until GA is set up, it accepts events and drops them.
+
+1. In Google Analytics, create a property (or use one), then **Admin › Data streams › Add stream › Web**
+   (URL `https://app.foxbuddy.app`). The **Measurement ID** is `G-...`.
+2. In that stream: **Measurement Protocol API secrets › Create**. Copy the secret.
+3. In Supabase: **Edge Functions › Secrets**, add `GA_MEASUREMENT_ID` and `GA_API_SECRET`.
+
+Events to look for: `app_open` (with `source`), `app_close` (with how long), `page_view` per screen (in Pages
+and screens), `habit_logged` (`where`, `habit`), `good_day`, `piece_drawn`, `ask_reached`, `letter_opened`,
+`object_opened`, `fox_tapped`, `game_played`, `tour`, and `daily_state` (how the app is set up). Register the
+parameters you want to report on as custom dimensions (Admin › Custom definitions): `source`, `where`, `habit`,
+`screen_name`, `game`, `widgets`, `health`, `backup`.

@@ -51,17 +51,19 @@ struct HabitsView: View {
                     Text("The first comes at 7 pm, only on a day when one more habit would make it a good day. The second comes at 8 am, only after a good day that adds something to his room. Neither comes otherwise.")
                 }
                 Section {
-                    NavigationLink("Backup") { BackupView(backup: den.backup) }
+                    NavigationLink("Backup") { BackupView(backup: den.backup).tracksScreen("backup") }
                 } footer: {
                     Text("A sealed copy of the den in your own iCloud, so a new iPhone picks up where you left off.")
                 }
                 Section {
-                    NavigationLink("The desktop fox on your Mac") { MacLinkView() }
+                    NavigationLink("The desktop fox on your Mac") { MacLinkView().tracksScreen("mac_link") }
                 } footer: {
                     Text("Lets Narmeset on your Mac mention the den: what's left today, a good day locked in, what he found.")
                 }
+                WallpaperSettings()
+                AnalyticsSettings()
                 Section {
-                    NavigationLink("When you open the app") { UsageView() }
+                    NavigationLink("When you open the app") { UsageView().tracksScreen("usage_log") }
                 } footer: {
                     Text("A record of when you open Fox Buddy and log habits, kept on this iPhone only, to see when the habit really happens.")
                 }

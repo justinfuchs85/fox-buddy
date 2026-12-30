@@ -1,0 +1,44 @@
+import SwiftUI
+import FoxBuddyKit
+
+extension View {
+    /// Counts a look at this screen in the anonymous usage numbers (just its name).
+    func tracksScreen(_ name: String) -> some View {
+        onAppear { Analytics.shared.log("screen", ["screen_name": name]) }
+    }
+}
+
+/// Settings › Anonymous usage: the switch, and exactly what is and isn't sent.
+struct AnalyticsSettings: View {
+    @State private var on = Analytics.shared.enabled
+
+    var body: some View {
+        Section {
+            Toggle("Share anonymous usage", isOn: $on)
+                .onChange(of: on) { _, v in
+                    if !v { Analytics.shared.log("setting", ["name": "usage_sharing", "value": "off"]) }
+                    Task { await Analytics.shared.flush() }      // the "off" above goes out first, then nothing more
+                    Analytics.shared.enabled = v
+                    if v { Analytics.shared.log("setting", ["name": "usage_sharing", "value": "on"]) }
+                }
+        } footer: {
+            Text("Which parts of the app get used, how often it's opened and for how long, so the next version spends its time on the right things. No names, no habit details, no Health numbers, nothing you wrote, and no ID that could find you: a random number made on this iPhone, replaced if you turn this off and on. Sent to Fox Buddy, then to Google Analytics without your IP address.")
+        }
+    }
+}
+
+/// Settings › The den wallpaper: his room, to set behind the widget, and how to make the Home Screen match it.
+struct WallpaperSettings: View {
+    var body: some View {
+        Section {
+            ShareLink(item: Image("den-wallpaper"), preview: SharePreview("His den", image: Image("den-wallpaper"))) {
+                Label("Save the den wallpaper", systemImage: "photo")
+            }
+            .simultaneousGesture(TapGesture().onEnded { Analytics.shared.log("setting", ["name": "wallpaper_saved"]) })
+        } header: {
+            Text("Home Screen")
+        } footer: {
+            Text("His room, with him out of it: he's in the widget. Choose Save Image, then set it in Settings › Wallpaper. For the widget to blend in, touch and hold the Home Screen, choose Edit › Customize › Dark, and turn off dimming the wallpaper in Dark Mode. Or choose Tinted, Dark, with a soft sage colour: everything turns to glass over his room, and he stays in colour.")
+        }
+    }
+}

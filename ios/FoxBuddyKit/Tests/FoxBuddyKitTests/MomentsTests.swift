@@ -81,4 +81,26 @@ final class MomentsTests: XCTestCase {
         m.set("steps", on: t.adding(-1), to: 14000)
         XCTAssertEqual(Journal.entry(m, on: t, hour: 8, latest: "water"), Journal.entry(m, on: t, hour: 8))
     }
+
+    func testWidgetFacts() {
+        var l = Ledger(started: day("2026-12-01"))
+        let t = day("2026-12-29"), n = l.activeHabits.count
+        XCTAssertEqual(l.goodDayNeed(on: t), Int((Double(n) / 2).rounded(.up)))
+        XCTAssertEqual(l.doneToday(t).done, 0)
+        makeGood(&l, t)
+        XCTAssertEqual(l.goodDayNeed(on: t), 0)
+        XCTAssertGreaterThan(l.doneToday(t).done, 0)
+        XCTAssertEqual(l.weekMark(t, today: t), "good")
+        l.setRestDay(t.adding(-1), true)
+        XCTAssertEqual(l.weekMark(t.adding(-1), today: t), "rest")
+        // next up: a tap habit that isn't done, and this week's ask first
+        var m = Ledger(started: day("2026-12-01"))
+        let first = m.nextUp(today: t)
+        XCTAssertNotNil(first)
+        XCTAssertEqual(first?.source, .tap)
+        m.asks[t.weekStart().key] = Ask(week: t.weekStart().key, habitID: "family", times: 2, piece: nil, done: false)
+        XCTAssertEqual(m.nextUp(today: t)?.id, "family")
+        for h in m.activeHabits where h.source == .tap { m.set(h.id, on: t, to: h.target) }
+        XCTAssertNil(m.nextUp(today: t))
+    }
 }

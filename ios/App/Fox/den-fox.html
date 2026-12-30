@@ -69,6 +69,13 @@
     const url = c.toDataURL('image/png');
     [c.width, c.height] = keep; return url;
   };
+  // A still of one pose (his awake drawing with these changes), for the widget's reactions.
+  window.snapPose = (p, px) => {
+    const keep = [c.width, c.height]; c.width = c.height = px || 360;
+    draw('none', null, 0, Object.assign({}, p || {}), 0);
+    const url = c.toDataURL('image/png');
+    [c.width, c.height] = keep; return url;
+  };
   addEventListener('resize', size); size(); raf(frame);
   if (window.webkit && webkit.messageHandlers.fox) webkit.messageHandlers.fox.postMessage('ready');
 })();

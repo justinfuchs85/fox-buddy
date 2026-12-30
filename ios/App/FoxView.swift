@@ -71,6 +71,19 @@ enum FoxSnapshots {
         ("pose-wave", "hello", 0.65), ("pose-shades", "tap_disco_idle", 0.85),
     ]
 
+    /// The widget's own stills (w-...): him looking over at the thing a habit feeds, reading, blushing, content
+    /// after a good day, and asleep. Poses in the rig's terms (den-gags.js); name, pose as JSON.
+    static let poseStills: [(String, String)] = [
+        ("w-glance-energy", #"{"eyes":"look","look":[-3,3],"lean":-0.08,"x":-6,"hx":-3,"tilt":-0.06,"perk":1.08}"#),
+        ("w-glance-rest", #"{"eyes":"look","look":[-3,-2],"lean":-0.06,"x":-4,"hx":-2,"tilt":-0.09,"perk":1.04}"#),
+        ("w-glance-spirit", #"{"eyes":"look","look":[3,3],"lean":0.08,"x":6,"hx":3,"tilt":0.06,"perk":1.08}"#),
+        ("w-glance-focus", #"{"eyes":"look","look":[3,-1],"lean":0.08,"x":6,"hx":3,"tilt":0.07,"perk":1.08}"#),
+        ("w-read", #"{"prop":"book","armL":[106,170],"armR":[150,170],"eyes":"look","look":[0,3],"tilt":0.05,"hy":2}"#),
+        ("w-happy", #"{"eyes":"happy","mouth":"smile","blush":true,"tail":0.3,"perk":1.06}"#),
+        ("w-content", #"{"eyes":"happy","mouth":"smile","blush":true,"squash":0.04,"hy":1,"tail":0.3}"#),
+        ("w-sleep", #"{"build":"loaf","eyes":"closed","mouth":"w","tailFront":true,"squash":0.04,"perk":0.92}"#),
+    ]
+
     static func url(_ mood: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: FoxBuddy.appGroup)?
             .appendingPathComponent("fox-\(mood).png")
@@ -79,7 +92,7 @@ enum FoxSnapshots {
     /// Once per app version (the drawings only change with an update).
     @MainActor
     static func saveIfNeeded(from web: WKWebView) {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0") + "-w1"   // -w1: the widget stills
         guard UserDefaults.standard.string(forKey: "snapshotsFor") != version else { return }
         Task { @MainActor in
             for m in moods {
@@ -90,6 +103,12 @@ enum FoxSnapshots {
             }
             for (name, clip, frac) in clipStills {
                 guard let s = try? await web.evaluateJavaScript("snapClip('\(clip)', \(frac), 360)") as? String,
+                      let comma = s.firstIndex(of: ","), let data = Data(base64Encoded: String(s[s.index(after: comma)...])),
+                      let url = url(name) else { continue }
+                try? data.write(to: url, options: .atomic)
+            }
+            for (name, pose) in poseStills {
+                guard let s = try? await web.evaluateJavaScript("snapPose(\(pose), 360)") as? String,
                       let comma = s.firstIndex(of: ","), let data = Data(base64Encoded: String(s[s.index(after: comma)...])),
                       let url = url(name) else { continue }
                 try? data.write(to: url, options: .atomic)

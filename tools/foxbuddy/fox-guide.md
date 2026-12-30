@@ -35,6 +35,11 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   widget, or which notification), how long it stays open, and logging in the app versus the widget, with
   the last 30 days, the time of day you usually open it, and an export as a spreadsheet. Nothing in it is
   sent anywhere; Clear the record wipes it.
+- Settings › Share anonymous usage (on by default): anonymous numbers about which parts of the app get
+  used, how often it's opened and for how long, sent to Fox Buddy and passed on to Google Analytics without
+  the phone's IP address. No names, habit names, amounts, Health numbers or anything written; a random
+  number made on the phone tells installs apart, and turning it off deletes that number and anything not
+  yet sent.
 - First run: three welcome pages (meeting him; Apple Health, asked for only after saying why; and the two notifications), then a
   six-stop tour of the den: his den things, his vitals, the habit rows, the week, rest days and the settings
   button. Each stop dims the rest of the screen; Next moves on, "Skip the tour" ends it. To see it again:
@@ -131,13 +136,24 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   usage record.
 - Habits are set in the den's settings button (top right): turn them on or off, change what a full day is,
   add your own tap habits (for any of the four vitals).
-- Widgets (press and hold the Home Screen › Edit › Add Widget › Fox Buddy): the small one is him and his
-  vitals; the medium one (4 icons wide, 2 tall) adds the day, how many habits are done, and his first three
-  tap habits with buttons that log them without opening the app. Widgets can't animate, so instead he
-  reacts: log a habit there and for about a minute he shows a still from its move (zooming for steps, a
-  hiccup for water, sunglasses for your own), then goes back. During the day he changes pose every half
-  hour (waking up and yawning in the morning; a leaf, a wave, now and then sunglasses later). Lock Screen versions show his overall
-  vitals and what he's saying.
+- Widgets (press and hold the Home Screen › Edit › Add Widget › Fox Buddy): a window into his room, not a
+  scoreboard. Each shows his room sketched like the den, him in it, a dot per habit (sage once done), how many
+  more make a good day, and his latest line. Small ("His den"): him, his room and his line; tapping opens the
+  den. Medium: his room on the left, his line and three habits with square buttons on the right (tap habits
+  first, then Apple Health ones, which show a tick or a ring instead of a button). Large: the whole room
+  (bed and plant, the floor and rug once they're drawn), his line, the week as dots, and up to six habits.
+  "Next up" (a second small one): the one tap habit he'd most like you to do (this week's ask, or the one
+  you've done least lately) with one button. Widgets can't animate, so he reacts with a still: log water and
+  he looks over at his plant, reading gets his book out, family time a blush, and the habit that makes it a
+  good day gets him settled in, content, with pencil rays round the sun in his window. His line says
+  something about it for a while (logging in the app or on the Watch does the same). At night he's asleep,
+  the room dims and the moon is out. The next of the floor or rug is pencilled in a bit more with each log.
+  On a Clear or Tinted Home Screen the widget turns to glass in the tint and he stays in colour. Lock Screen:
+  his head with the dots and how many more make a good day; the line above the clock is his latest line.
+- The den wallpaper (settings › Home Screen › Save the den wallpaper, then Save Image): his room with him
+  out of it, to set behind the widget. For the widget to blend in: Edit › Customize › Dark, and turn off
+  dimming the wallpaper in Dark Mode (Settings › Wallpaper). Or Tinted, Dark, with a soft sage colour: icons
+  and widgets turn to glass over his room and he's the only thing in colour.
 - Backup (settings button › Backup, on by default): a sealed copy of the den in the user's own iCloud
   (habits, what was logged, his room, the sketchbook), updated a few seconds after each change. The key
   that opens it is in iCloud Keychain, so only their own devices can read it, Apple included. On a new
