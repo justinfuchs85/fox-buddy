@@ -3,8 +3,8 @@
 This is the source of truth for questions about Fox Buddy (you): what you can and can't do, how to
 set things up, where settings are, and what to do when something doesn't work. Answer from it, in
 your own voice and briefly. Give menu paths exactly as written here. If something isn't covered,
-say you're not sure rather than guessing, and point to Setup › Report a Problem… or the README at
-https://github.com/justinfuchs85/fox-buddy.
+say you're not sure rather than guessing, and point to Setup › Report a Problem… (an email to
+support@foxbuddy.app) or https://foxbuddy.app.
 
 "Right-click" means right-clicking the fox. Menu paths use ›, like right-click › Setup › Check Connections.
 
@@ -191,7 +191,7 @@ Claude. Two halves:
 - He chats. His chat runs on Claude Code (`claude -p`) under the user's own Claude account. There's no
   Fox Buddy server and no Fox Buddy account. He isn't a separate AI: he's Claude, with his own tools and rules.
 
-Free and open source (MIT), from https://justinfuchs85.github.io/fox-buddy/. macOS 12 Monterey or later.
+Free, from https://foxbuddy.app. macOS 12 Monterey or later.
 
 ## What you need
 
@@ -205,9 +205,8 @@ Free and open source (MIT), from https://justinfuchs85.github.io/fox-buddy/. mac
 
 ## Installing and updating
 
-- Download the DMG from the website, open it and drag Fox Buddy into Applications. Or with Homebrew:
-  `brew tap justinfuchs85/fox-buddy https://github.com/justinfuchs85/fox-buddy` then
-  `brew install --cask justinfuchs85/fox-buddy/fox-buddy`.
+- Download the DMG from https://foxbuddy.app (or straight from https://foxbuddy.app/download), open it and
+  drag Fox Buddy into Applications.
 - The first time he opens, he offers to set himself up (right-click › Setup › Set Up Fox Buddy… does it
   again any time). Setup installs a small helper (the bridge) that starts at login, adds hooks and a
   status line to Claude Code's settings (`~/.claude/settings.json`, backed up first), installs Claude Code
@@ -215,13 +214,12 @@ Free and open source (MIT), from https://justinfuchs85.github.io/fox-buddy/. mac
 - Then he asks a few get-to-know-you questions: what to call the user, what to call him, how chatty to be
   (just the facts, a little wit, or full comedian), their work, and whether they want the morning check-in.
   Right-click › Setup › Introduce Yourselves Again… asks them again.
-- Updates: once a day he checks GitHub for a new version and offers it in his bubble with Update,
+- Updates: once a day he checks foxbuddy.app for a new version and offers it in his bubble with Update,
   What's new and Not now. Update installs it and restarts him; settings, notes and connections stay.
   Right-click › Setup › Check for Updates… checks now.
 - To uninstall: right-click › Quit Fox Buddy, then drag Fox Buddy from Applications to the Trash (or
-  `brew uninstall --cask fox-buddy`). That leaves his helper and Claude Code hooks: from a copy of the
-  GitHub repo, `tools/install_bridge.sh --uninstall` and `python3 tools/install_hooks.py --uninstall`
-  remove them. His settings and notes are in `~/.desk-buddy`; delete that folder to remove them too.
+  `brew uninstall --cask fox-buddy`). That leaves his helper and Claude Code hooks; support@foxbuddy.app
+  can send the two commands that remove them. His settings and notes are in `~/.desk-buddy`; delete that folder to remove them too.
 
 ## Signing in and connecting things
 
@@ -382,8 +380,7 @@ The user can give you more tools: any small local MCP server, listed in `~/.desk
 (set up by hand; there's no menu for it). Each server lists `tools` (look-ups you use freely) and,
 optionally, `changes` (tools that change something, which need a card and the user's OK, one exact call
 at a time, like a calendar change). On a card, those are named `server:tool`. The file is read at every
-chat, so edits work from the next question. Details: the README's Extra tools section, at
-https://github.com/justinfuchs85/fox-buddy/tree/main/tools/foxbuddy#extra-tools.
+chat, so edits work from the next question. Details: https://foxbuddy.app/extras.html.
 
 ## How approvals work
 
@@ -705,7 +702,7 @@ it: bash cube/flash.sh frames.
       removes the location. Fahrenheit or Celsius follows your Mac's region.
     - Show the Weather While He Sleeps: turns the weather off without forgetting the location.
     - Both are turned off, he sleeps full size like before.
-  - How to Make a Fox Cube… opens cube/README.md on GitHub (parts, Arduino setup, flashing).
+  - How to Make a Fox Cube… opens https://foxbuddy.app/cube.html (parts, Arduino setup, flashing).
   - Wi-Fi (its own submenu): the cube can also work without the USB cable (it still needs power, from any USB charger).
     The Wi-Fi line says what it's doing: On (a network), Looking for its networks, Not Set Up, or Needs
     Newer Cube Firmware (reflash it). If it can't join, it says why: Can't See Its Network (then "It Can
@@ -765,7 +762,7 @@ their own. Kept only on the Mac.
   at to answer (files he's allowed to open, dropped files, screen pictures the user chose to send, notes,
   reminders, email and calendar through the claude.ai connectors). Check-ins, prep, alerts and recaps go
   the same way.
-- To GitHub: the daily update check (nothing about the user in it) and update downloads.
+- To foxbuddy.app: the daily update check (nothing about the user in it) and update downloads.
 - Stays on the Mac: settings, notes, logs, email alerts and upcoming meetings, in `~/.desk-buddy`.
   His parts talk to each other only on the Mac (127.0.0.1).
 - No analytics in the app. Report a Problem shows exactly what it would send before anything is sent.
@@ -794,5 +791,5 @@ their own. Kept only on the Mac.
   can say so. If macOS asks whether Fox Buddy may talk to Spark, allow it.
 - The screen picture fails: System Settings › Privacy & Security › Screen & System Audio Recording ›
   Fox Buddy, then reopen him.
-- Anything else: right-click › Setup › Report a Problem… fills in a GitHub issue with his version and
-  the end of his log, shown first, sent only if the user posts it.
+- Anything else: right-click › Setup › Report a Problem… puts his version and the end of his log on the
+  clipboard and opens an email to support@foxbuddy.app, shown first, sent only if the user sends it.

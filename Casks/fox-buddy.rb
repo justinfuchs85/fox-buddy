@@ -1,19 +1,18 @@
 # Homebrew cask for Fox Buddy. The release workflow updates version and sha256 with each release.
 #
-#   brew tap justinfuchs85/fox-buddy https://github.com/justinfuchs85/fox-buddy
-#   brew install --cask justinfuchs85/fox-buddy/fox-buddy
+#   (Homebrew needs this file in a public tap repository; see RELEASING.md.)
 cask "fox-buddy" do
   version "1.1.24"
   sha256 "61d44595982691f12eb1e4e3da454823e938e7fd487a50fcdef65900527cb86f"
 
-  url "https://github.com/justinfuchs85/fox-buddy/releases/download/v#{version}/Fox-Buddy-#{version}.dmg"
+  url "https://downloads.foxbuddy.app/Fox-Buddy-#{version}.dmg"
   name "Fox Buddy"
   desc "Desktop fox who keeps you company while Claude works"
-  homepage "https://justinfuchs85.github.io/fox-buddy/"
+  homepage "https://foxbuddy.app/"
 
   livecheck do
-    url :url
-    strategy :github_latest
+    url "https://downloads.foxbuddy.app/appcast.xml"
+    strategy :sparkle
   end
 
   auto_updates true

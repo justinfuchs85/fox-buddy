@@ -6,9 +6,8 @@ A hand-drawn fox who lives in a corner of your Mac's screen and keeps an eye on 
 Clippy-style. He works while Claude works, waves when it needs you, celebrates when it finishes,
 and you can chat with him.
 
-**[Get him at justinfuchs85.github.io/fox-buddy](https://justinfuchs85.github.io/fox-buddy/)**: a signed,
-notarized download for Apple silicon and Intel Macs (macOS 12 or later), or `brew install --cask
-justinfuchs85/fox-buddy/fox-buddy`. His chat needs Claude Pro or Max; he installs Claude Code himself.
+**[Get him at foxbuddy.app](https://foxbuddy.app/)**: a signed, notarized download for Apple silicon and
+Intel Macs (macOS 12 or later). His chat needs Claude Pro or Max; he installs Claude Code himself.
 
 ## What he does
 
@@ -55,22 +54,16 @@ justinfuchs85/fox-buddy/fox-buddy`. His chat needs Claude Pro or Max; he install
 
 ## Get him
 
-**Website:** https://justinfuchs85.github.io/fox-buddy/
+**Website:** https://foxbuddy.app (downloads and the update feed: https://downloads.foxbuddy.app)
 
-**Download (easiest):** grab the latest `.dmg` from the [Releases page](https://github.com/justinfuchs85/fox-buddy/releases),
+**Download (easiest):** grab the latest `.dmg` from [foxbuddy.app/download](https://foxbuddy.app/download),
 open it and drag Fox Buddy to Applications. The first time he opens, he offers to set himself up: a small
 background helper (in `~/.desk-buddy`), Claude Code's hooks, and, if they're missing, Claude Code itself and
 your sign-in to Claude (in your browser; no Terminal). You need a Claude Pro or Max plan. Right-click him ›
 **Setup** to connect Gmail and Calendar, and for the Claude-app watcher, the browser extension and updates.
 
-**Homebrew:**
-
-```bash
-brew tap justinfuchs85/fox-buddy https://github.com/justinfuchs85/fox-buddy
-brew install --cask justinfuchs85/fox-buddy/fox-buddy
-```
-
-(The full name tells Homebrew 6 you trust this one cask; it doesn't install from third-party taps otherwise.)
+**Homebrew:** `Casks/fox-buddy.rb` is kept up to date, but a tap has to be a public repository, so it
+needs one of its own (`justinfuchs85/homebrew-fox-buddy`) before `brew install` works again.
 
 **Updates:** he checks once a day and tells you in his chat when there's a new version. Click **Update**
 and he installs it and restarts, keeping your settings.

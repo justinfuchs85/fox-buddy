@@ -85,7 +85,7 @@ Needs the paid Apple Developer Program (the team in `Config/Local.xcconfig` must
 
 1. **App Store Connect › Apps › + › New App**: iOS, a name (if "Fox Buddy" is taken, try "Fox Buddy Den"),
    bundle ID `com.foxbuddy.den` (Xcode registers it on the first archive if it isn't listed yet), any SKU.
-2. **App Information › Privacy Policy URL**: https://justinfuchs85.github.io/fox-buddy/privacy.html
+2. **App Information › Privacy Policy URL**: https://foxbuddy.app/privacy.html
 3. **Xcode**: destination **Any iOS Device (arm64)**, then **Product › Archive**. In the Organizer:
    **Distribute App › App Store Connect › Upload**, leaving "Manage version and build number" on (it bumps
    the build number each time). Export compliance is already answered in the app (no non-exempt encryption).

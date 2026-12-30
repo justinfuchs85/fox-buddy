@@ -14,7 +14,7 @@
 <meta name="description" content="A hand-drawn fox who sits in the corner of your Mac, reacts while Claude works, and chats with you through Claude Code.">
 <meta property="og:title" content="Fox Buddy">
 <meta property="og:description" content="A hand-drawn fox who sits in the corner of your Mac and keeps you company while Claude works.">
-<meta property="og:image" content="https://justinfuchs85.github.io/fox-buddy/icon.png">
+<meta property="og:image" content="https://foxbuddy.app/icon.png">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -165,7 +165,7 @@
       <h1>A fox for the corner of your Mac</h1>
       <p class="lede">He keeps you company while Claude works, reacts when it needs you, and chats with you when you double-click him. Hand-drawn, a little scruffy, and fond of adding machines.</p>
       <div class="get">
-        <a class="sticker" id="download" href="https://github.com/justinfuchs85/fox-buddy/releases/latest">Download for Mac</a>
+        <a class="sticker" id="download" href="https://foxbuddy.app/download">Download for Mac</a>
         <span class="version" id="version">Free, for macOS 12 or later</span>
       </div>
       <p class="brew">Using Homebrew? <a href="#install">There's a cask for him too.</a></p>
@@ -372,7 +372,7 @@
         <p>Your chats with him, and whatever he looks at to answer: a file you let him open or drop on him, a picture of your screen you chose to send, a note, your reminders. His check-ins, meeting prep and recaps of long Claude Code jobs go the same way. Gmail and Calendar go through your claude.ai connectors, the same way they do on claude.ai. Claude Code also sends Anthropic its own usage and error reports.</p>
       </div>
       <div>
-        <h3>Goes to GitHub</h3>
+        <h3>Goes to foxbuddy.app</h3>
         <p>Once a day he asks whether there's a newer version of him, and updates download from there. Nothing about you is in either. If you ask him to watch a GitHub repository or a website, he checks those directly too, and the same goes for a calendar link or Slack in his settings; out of the box, he doesn't.</p>
       </div>
       <div>
@@ -406,20 +406,16 @@
     <div class="col">
       <h2>Install him</h2>
       <ol class="steps">
-        <li><a href="https://github.com/justinfuchs85/fox-buddy/releases/latest" class="dl-link">Download the DMG</a> and open it.</li>
+        <li><a href="https://foxbuddy.app/download" class="dl-link">Download the DMG</a> and open it.</li>
         <li>Drag Fox Buddy into Applications.</li>
         <li>Open him and click <strong>Set Up</strong>, then answer a few quick questions so he knows what to call you.</li>
       </ol>
-      <p class="muted">Or, with Homebrew:</p>
-      <pre id="brew-cmd">brew tap justinfuchs85/fox-buddy https://github.com/justinfuchs85/fox-buddy
-brew install --cask justinfuchs85/fox-buddy/fox-buddy</pre>
-      <button class="sticker quiet copy" id="copy">Copy</button>
     </div>
   </section>
 </main>
 
 <footer class="wrap">
-  <p>Fox Buddy is free and open source under the MIT license. <a href="https://github.com/justinfuchs85/fox-buddy">The code is on GitHub</a>.</p>
+  <p>Fox Buddy is free. Questions or problems: <a href="mailto:support@foxbuddy.app">support@foxbuddy.app</a>. <a href="privacy.html">Privacy</a>.</p>
   <p>It grew out of desk-buddy by Joe Bentham. It isn't made by or affiliated with Anthropic.</p>
 </footer>
 
@@ -428,24 +424,15 @@ brew install --cask justinfuchs85/fox-buddy/fox-buddy</pre>
 <script src="fox/character.js"></script>
 <script>
 (() => {
-  // The latest release's DMG, straight from GitHub (falls back to the Releases page).
-  fetch('https://api.github.com/repos/justinfuchs85/fox-buddy/releases/latest').then(r => r.ok ? r.json() : null).then(rel => {
-    if (!rel) return;
-    const dmg = (rel.assets || []).find(a => /\.dmg$/.test(a.name) && a.name !== 'Fox-Buddy.dmg') || (rel.assets || []).find(a => /\.dmg$/.test(a.name));
-    if (dmg) document.querySelectorAll('#download, .dl-link').forEach(a => a.href = dmg.browser_download_url);
-    const v = String(rel.tag_name || '').replace(/^v/, '');
+  // The latest version, from the update feed (the download links already point at the latest DMG).
+  fetch('https://downloads.foxbuddy.app/appcast.xml').then(r => r.ok ? r.text() : null).then(xml => {
+    const v = xml && (xml.match(/<sparkle:shortVersionString>([0-9.]+)</) || [])[1];
     if (v) document.getElementById('version').textContent = `Version ${v}, free, for macOS 12 or later`;
   }).catch(() => {});
 
   const clock = document.getElementById('clock');
   const tickClock = () => clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   tickClock(); setInterval(tickClock, 15000);
-
-  document.getElementById('copy').onclick = e => {
-    navigator.clipboard.writeText(document.getElementById('brew-cmd').textContent).then(() => {
-      e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1400);
-    });
-  };
 
   // ---- him: the same drawing code as the app, played at 24 frames a second ----
   const L = window.__character;

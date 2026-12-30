@@ -57,5 +57,5 @@ fi
 git tag "v$next"
 git push -q origin "v$next"
 echo "Shipping v$next. It's on the Releases page in about 10 minutes:"
-echo "  https://github.com/justinfuchs85/fox-buddy/actions"
+echo "  https://github.com/justinfuchs85/fox-buddy/actions (it publishes to https://foxbuddy.app/download)"
 echo "Foxes on an older version offer the update within a day (or Setup › Check for Updates… right away)."

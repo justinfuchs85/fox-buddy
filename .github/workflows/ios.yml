@@ -1,8 +1,10 @@
 # Builds the iPhone app (ios/) and runs its tests, so a mistake shows up here instead of in Xcode.
+# Mac minutes aren't free on a private repo (each run is about 25), so it runs on ci/... branches and by hand
+# (Actions › iPhone app › Run workflow), not on every push to main.
 name: iPhone app
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: ["ci/**"]
     paths: ["ios/**", "characters/**", "tools/foxbuddy/web/start.js", ".github/workflows/ios.yml"]
   workflow_dispatch:
 

@@ -12,12 +12,17 @@
 # One-click updates (Sparkle) need one more secret, SPARKLE_PRIVATE_KEY. Without it the app is built without
 # Sparkle and his update notice offers the DMG instead. With it, each release also gets an appcast.xml (the
 # update feed, signed with that key), and Homebrew's cask is pointed at the new version.
+#
+# Downloads and the update feed are served from https://downloads.foxbuddy.app (Cloudflare Pages, project
+# "foxbuddy-downloads"), not from GitHub, so they work while the code is private. Publishing there needs the
+# repository secret CLOUDFLARE_API_TOKEN (Account › Cloudflare Pages › Edit). The GitHub release is still made,
+# as a record of what shipped.
 name: Release
 
 on:
   push:
     tags: ["v*"]
-    branches: ["ci/**"]          # a test build from a branch: git push origin HEAD:ci/try
+    branches: ["ci/mac*"]        # a test build from a branch: git push origin HEAD:ci/mac (Mac minutes aren't free)
   workflow_dispatch:
     inputs:
       confirm:
@@ -42,6 +47,8 @@ jobs:
       SPARKLE_VERSION: "2.9.4"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # the tags, for what's new since the last release
 
       - name: Version
         env:
@@ -132,7 +139,7 @@ jobs:
           echo "Update-signing public key: $PUB"
           echo "SPARKLE_DIR=$RUNNER_TEMP/sparkle" >> "$GITHUB_ENV"
           echo "SPARKLE_PUBLIC_KEY=$PUB" >> "$GITHUB_ENV"
-          echo "SUFEED_URL=https://github.com/$GITHUB_REPOSITORY/releases/latest/download/appcast.xml" >> "$GITHUB_ENV"
+          echo "SUFEED_URL=https://downloads.foxbuddy.app/appcast.xml" >> "$GITHUB_ENV"
 
       - name: Build
         run: UNIVERSAL=1 zsh tools/foxbuddy/package.sh dist
@@ -202,7 +209,10 @@ jobs:
           SIG="$(printf '%s' "$OUT" | sed -nE 's/.*sparkle:edSignature="([^"]+)".*/\1/p')"
           LEN="$(stat -f %z "out/$NAME.zip")"
           python3 tools/sparkle_key.py verify "$SPARKLE_PUBLIC_KEY" "out/$NAME.zip" "$SIG"
-          BASE="https://github.com/$GITHUB_REPOSITORY/releases"
+          BASE="https://downloads.foxbuddy.app"
+          # what's new: this release's commit titles since the last tag, as a short list
+          PREV="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+          NOTES="$(git log --no-merges --pretty='<li>%s</li>' ${PREV:+$PREV..}HEAD | grep -v 'Homebrew:' | head -20 | sed 's/&/\&amp;/g')"
           cat > out/appcast.xml <<XML
           <?xml version="1.0" encoding="utf-8"?>
           <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -214,9 +224,8 @@ jobs:
                 <sparkle:version>$VERSION</sparkle:version>
                 <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
                 <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-                <sparkle:fullReleaseNotesLink>$BASE/tag/v$VERSION</sparkle:fullReleaseNotesLink>
-                <description><![CDATA[<p>What's new in Fox Buddy $VERSION is on <a href="$BASE/tag/v$VERSION">GitHub</a>.</p>]]></description>
-                <enclosure url="$BASE/download/v$VERSION/$NAME.zip" length="$LEN" type="application/octet-stream" sparkle:edSignature="$SIG"/>
+                <description><![CDATA[<p>What's new in Fox Buddy $VERSION:</p><ul>$NOTES</ul>]]></description>
+                <enclosure url="$BASE/$NAME.zip" length="$LEN" type="application/octet-stream" sparkle:edSignature="$SIG"/>
               </item>
             </channel>
           </rss>
@@ -238,6 +247,20 @@ jobs:
           # From the Run workflow button there's no tag yet: the release makes it, on the commit that was built.
           TARGET=(); [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && TARGET=(--target "$GITHUB_SHA")
           gh release create "$TAG" out/* "${TARGET[@]}" --title "Fox Buddy $VERSION" --notes "$NOTE" --generate-notes
+
+      - name: Publish the downloads (downloads.foxbuddy.app)
+        if: env.SHIP == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 9d4885dfb719a0c32b7142b22b48bef7
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::CLOUDFLARE_API_TOKEN isn't set, so the downloads and update feed weren't published"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/dl"
+          cp out/* "$RUNNER_TEMP/dl/"
+          printf '<!doctype html><meta http-equiv="refresh" content="0; url=https://foxbuddy.app/">\n' > "$RUNNER_TEMP/dl/index.html"
+          # the feed must never be cached for long, or updates show up late
+          printf '/appcast.xml\n  Cache-Control: max-age=300\n' > "$RUNNER_TEMP/dl/_headers"
+          npx --yes wrangler@3 pages deploy "$RUNNER_TEMP/dl" --project-name=foxbuddy-downloads --branch=main --commit-dirty=true
 
       - name: Homebrew cask
         if: env.SHIP == 'true'

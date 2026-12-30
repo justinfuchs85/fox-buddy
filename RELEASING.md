@@ -49,13 +49,21 @@ Without `gh`: open that file, copy its one line, and paste it as a new secret na
 **Don't lose this key:** a release signed with a different one won't install over the old version.
 
 From the next release on, the app has one-click updates, and each release has an `appcast.xml` (the update
-feed Sparkle reads, at `releases/latest/download/appcast.xml`). Until the secret is set, releases build
+feed Sparkle reads, at https://downloads.foxbuddy.app/appcast.xml). Until the secret is set, releases build
 without Sparkle, and his update notice offers the DMG instead.
 
 ## Once: the website
 
-Settings › Pages › Build and deployment › Source: **GitHub Actions**. After that, any change to `docs/` or the
-fox's drawing code publishes https://justinfuchs85.github.io/fox-buddy/ (the Website workflow).
+The site and the downloads are on Cloudflare Pages, so they stay public while the code is private:
+project `foxbuddy` serves https://foxbuddy.app (and www), and project `foxbuddy-downloads` serves
+https://downloads.foxbuddy.app (each release's DMG and zip, `Fox-Buddy.dmg` for the latest, and
+`appcast.xml`). foxbuddy.app/download redirects to the latest DMG.
+
+Once: a Cloudflare API token (My Profile › API Tokens › Create Token › Custom token, permission
+Account › Cloudflare Pages › Edit) as the repository secret `CLOUDFLARE_API_TOKEN`. After that, any change to
+`docs/` or the fox's drawing code publishes the site (the Website workflow), and each release publishes the
+downloads. Mail to support@foxbuddy.app needs Cloudflare Email Routing (Email › Email Routing) forwarding it
+to you.
 
 ## Each release
 
@@ -90,7 +98,7 @@ so about 200 Mac minutes): a release takes roughly 10 to 15 of those.
 
 ## Who can download it
 
-Anyone: the repository is public. Point people at https://justinfuchs85.github.io/fox-buddy/.
+Anyone: the downloads are public even though the code isn't. Point people at https://foxbuddy.app.
 
 ## What the download does on a new Mac
 

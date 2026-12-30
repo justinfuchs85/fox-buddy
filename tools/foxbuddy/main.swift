@@ -192,7 +192,7 @@ final class FoxPanel: NSPanel {
 
 // MARK: - setting up the Mac (the downloaded app does this itself; tools/install_bridge.sh does it for a checkout)
 
-let RELEASES_URL = "https://github.com/justinfuchs85/fox-buddy/releases"
+let RELEASES_URL = "https://foxbuddy.app/#install"
 
 /// Installs and updates what lives outside the app: the bridge (a login item that turns Claude's activity into his
 /// moods), Claude Code's hooks and status line, and optionally the Claude-app watcher. Everything it runs ships
@@ -2056,12 +2056,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
                 \(info)
                 - the last lines of his logs (what he heard from Claude and when, and which tools his safety gate allowed or refused; it can include project and folder names, with your home folder's name taken out)
 
-                You can read and change all of it before posting, and nothing is sent unless you post it. Posting needs a free GitHub account.
-                """, buttons: ["Open GitHub", "Show the Log First", "Cancel"])
+                It goes on your clipboard and an email to support@foxbuddy.app opens: paste it in, add what happened, and read or change any of it before you send. Nothing is sent unless you send it.
+                """, buttons: ["Write the Email", "Show the Log First", "Cancel"])
                 if r == .alertSecondButtonReturn { NSWorkspace.shared.open(Setup.runtime.appendingPathComponent("bridge.log")); return }
                 guard r == .alertFirstButtonReturn else { return }
-                var c = URLComponents(string: "https://github.com/justinfuchs85/fox-buddy/issues/new")!
-                c.queryItems = [URLQueryItem(name: "title", value: ""), URLQueryItem(name: "body", value: body)]
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(body, forType: .string)
+                var c = URLComponents(string: "mailto:support@foxbuddy.app")!
+                c.queryItems = [URLQueryItem(name: "subject", value: "Fox Buddy problem"),
+                                URLQueryItem(name: "body", value: "What happened:\n\n\n(The details are on your clipboard: paste them here.)")]
                 if let u = c.url { NSWorkspace.shared.open(u) }
             }
         }
@@ -2128,11 +2131,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         """)
     }
     // MARK: updates
-    // Once a day he asks GitHub for the latest release (an anonymous request: no account, nothing about you).
+    // Once a day he reads the update feed at downloads.foxbuddy.app (an anonymous request: no account, nothing about you).
     // If it's newer than him, he mentions it in his chat the next time you're at the Mac, with a Download button.
 
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0" }
-    static let LATEST_RELEASE = URL(string: "https://api.github.com/repos/justinfuchs85/fox-buddy/releases/latest")!
+    static let LATEST_RELEASE = URL(string: "https://downloads.foxbuddy.app/appcast.xml")!
     struct Release { let version: String; let download: URL; let page: URL }
     var updateOffer: Release?
 
@@ -2148,14 +2151,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
 
     func fetchLatest(_ done: @escaping (Release?) -> Void) {
         var req = URLRequest(url: App.LATEST_RELEASE, timeoutInterval: 20)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: req) { data, _, _ in
             var rel: Release?
-            if let data = data, let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-               let tag = d["tag_name"] as? String, let page = (d["html_url"] as? String).flatMap(URL.init(string:)) {
-                let assets = d["assets"] as? [[String: Any]] ?? []
-                let dmg = assets.first { ($0["name"] as? String)?.hasSuffix(".dmg") == true }?["browser_download_url"] as? String
-                rel = Release(version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag, download: dmg.flatMap(URL.init(string:)) ?? page, page: page)
+            // the feed's newest version, and its DMG next to it
+            if let data = data, let xml = String(data: data, encoding: .utf8),
+               let r = xml.range(of: #"<sparkle:shortVersionString>([0-9.]+)</sparkle:shortVersionString>"#, options: .regularExpression) {
+                let v = String(xml[r]).replacingOccurrences(of: #"</?sparkle:shortVersionString>"#, with: "", options: .regularExpression)
+                let page = URL(string: "https://foxbuddy.app/")!
+                rel = Release(version: v, download: URL(string: "https://downloads.foxbuddy.app/Fox-Buddy-\(v).dmg") ?? page, page: page)
             }
             DispatchQueue.main.async { done(rel) }
         }.resume()
@@ -2238,7 +2242,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
             if let rel = rel, App.isNewer(rel.version, than: App.version) { self.updateOffer = rel; self.offerUpdate(force: true) }
             else if rel != nil { self.say("You're on the latest version of me (\(App.version)).") }
             else {
-                let r = self.alert("Fox Buddy \(App.version)", "I couldn't reach GitHub to check. New versions are on the Releases page: download the latest, and drag it over this one in Applications.", buttons: ["Open Releases", "Close"])
+                let r = self.alert("Fox Buddy \(App.version)", "I couldn't reach foxbuddy.app to check. New versions are on the website: download the latest, and drag it over this one in Applications.", buttons: ["Open the Website", "Close"])
                 if r == .alertFirstButtonReturn, let u = URL(string: RELEASES_URL) { NSWorkspace.shared.open(u) }
             }
         }
@@ -4136,7 +4140,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMessag
         cubeSend("b \(level)")
     }
     @objc func cubeGuide() {
-        if let url = URL(string: "https://github.com/justinfuchs85/fox-buddy/blob/main/cube/README.md") { NSWorkspace.shared.open(url) }
+        if let url = URL(string: "https://foxbuddy.app/cube.html") { NSWorkspace.shared.open(url) }
     }
 
     // MARK: wandering

@@ -647,7 +647,7 @@ def about(guide, settings):
             parts.append(f.read(60000).strip())
     except (OSError, TypeError):
         parts.append("(Fox Buddy's guide is missing from this copy of the app. Say you're not sure, and suggest "
-                     "Setup › Report a Problem… or the README at https://github.com/justinfuchs85/fox-buddy.)")
+                     "Setup › Report a Problem… or emailing support@foxbuddy.app.)")
     try:
         with open(settings, encoding="utf-8") as f:
             now = f.read(8000).strip()
