@@ -40,7 +40,13 @@ struct DenWatchView: View {
     /// His reaction to something just logged here, and what he said about it, for a minute.
     @State private var still: String?
     @State private var said: String?
-    @State private var page = 0
+    @State private var page: Int = {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments
+        if let i = a.firstIndex(of: "-demoPage"), i + 1 < a.count, let n = Int(a[i + 1]) { return n }   // for screenshots
+        #endif
+        return 0
+    }()
     @Environment(\.scenePhase) private var phase
     private var today: Day { Day(Date()) }
 
@@ -63,9 +69,10 @@ struct DenWatchView: View {
                 .containerBackground(Color.wSurface.gradient, for: .navigation)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .watchDenChanged)) { _ in den = WatchStore.load() }
-        .onReceive(NotificationCenter.default.publisher(for: .denChangedElsewhere)) { _ in den = WatchStore.load() }
-        .onChange(of: phase) { _, p in if p == .active { den = WatchStore.load() } }
+        // a fresh copy from the iPhone; if there's none to read, keep what's showing rather than going blank
+        .onReceive(NotificationCenter.default.publisher(for: .watchDenChanged)) { _ in den = WatchStore.load() ?? den }
+        .onReceive(NotificationCenter.default.publisher(for: .denChangedElsewhere)) { _ in den = WatchStore.load() ?? den }
+        .onChange(of: phase) { _, p in if p == .active { den = WatchStore.load() ?? den } }
     }
 
     // MARK: him

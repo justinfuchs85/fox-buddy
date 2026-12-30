@@ -95,6 +95,10 @@ jobs:
           mkdir -p shots
           xcrun simctl launch "$w" com.foxbuddy.den.watchkitapp -demoDen || true
           sleep 12; xcrun simctl io "$w" screenshot shots/watch.png
+          xcrun simctl terminate "$w" com.foxbuddy.den.watchkitapp || true
+          xcrun simctl launch "$w" com.foxbuddy.den.watchkitapp -demoDen -demoPage 4 || true
+          sleep 8; xcrun simctl io "$w" screenshot shots/watch-habit.png
+          sips -Z 220 -s format jpeg shots/watch-habit.png --out /tmp/wh.jpg >/dev/null && echo "WATCHHABIT:$(base64 -i /tmp/wh.jpg | tr -d '\n')"
           sips -Z 220 -s format jpeg shots/watch.png --out /tmp/w.jpg >/dev/null && echo "WATCHSHOT:$(base64 -i /tmp/w.jpg | tr -d '\n')"
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/ci/')
