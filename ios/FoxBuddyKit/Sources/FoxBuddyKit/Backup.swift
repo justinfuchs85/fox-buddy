@@ -21,6 +21,14 @@ public extension Ledger {
         m.restDays.formUnion(other.restDays)
         m.goodDays.formUnion(other.goodDays)
         for (k, page) in other.pages where m.pages[k] == nil { m.pages[k] = page }
+        for (k, a) in other.asks {
+            if let mine = m.asks[k] { if a.done && !mine.done { m.asks[k] = a } } else { m.asks[k] = a }   // reached stays reached
+        }
+        for (k, letter) in other.letters {
+            // the fuller copy wins: one restored from iCloud may be missing its Health paragraphs
+            if let mine = m.letters[k], mine.paragraphs.count >= letter.paragraphs.count { continue }
+            m.letters[k] = letter
+        }
         m.started = min(started, other.started)
         return m
     }
@@ -33,6 +41,13 @@ public extension Ledger {
         let health = Set(habits.filter(\.fromHealth).map(\.id))
         l.amounts = amounts.mapValues { $0.filter { !health.contains($0.key) } }.filter { !$0.value.isEmpty }
         l.pages = pages.mapValues { p in var p = p; p.totals.removeAll { $0.source != .tap }; return p }
+        l.letters = letters.mapValues { x in
+            var x = x
+            let drop = Set(x.health ?? [])
+            x.paragraphs = x.paragraphs.enumerated().filter { !drop.contains($0.offset) }.map(\.element)
+            x.health = nil
+            return x
+        }
         return l
     }
 
@@ -53,7 +68,7 @@ public extension Ledger {
 
     /// Anything worth keeping: a logged amount, a kept good day or a finished page. A brand-new den has none.
     var hasHistory: Bool {
-        !goodDays.isEmpty || !pages.isEmpty || amounts.values.contains { $0.values.contains { $0 > 0 } }
+        !goodDays.isEmpty || !pages.isEmpty || !asks.isEmpty || amounts.values.contains { $0.values.contains { $0 > 0 } }
     }
 }
 

@@ -32,8 +32,7 @@ public enum DenNotifications {
         if evening, l.oneAway(on: today), calendar.component(.hour, from: now) < eveningHour {
             let c = UNMutableNotificationContent()
             c.title = "One more and today counts"
-            if let next = RoomPiece.next(after: l.goodDays.count) {
-                let left = next.goodDays - l.goodDays.count
+            if let next = l.nextPiece, let left = l.goodDaysToNextPiece {
                 c.body = left <= 1 ? "And it draws \(next.name.lowercased()) into his den tomorrow." : "\(next.name) is \(left) good days away. This would be one."
             } else {
                 c.body = "He's keeping count."
@@ -45,7 +44,7 @@ public enum DenNotifications {
         }
 
         if piece, !l.isRestDay(today), (l.dayCompletion(on: today) ?? 0) >= 0.5,
-           let next = RoomPiece.next(after: l.goodDays.count), next.goodDays == l.goodDays.count + 1 {
+           l.nextPiece != nil, l.goodDaysToNextPiece == 1 {
             let c = UNMutableNotificationContent()
             c.title = "Something new in his den"
             c.body = "Yesterday counted. Come see what got drawn in."

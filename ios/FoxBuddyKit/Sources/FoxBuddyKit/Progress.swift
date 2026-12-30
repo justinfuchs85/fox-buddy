@@ -5,7 +5,8 @@ import Foundation
 // a page in the sketchbook.
 
 /// The parts of his room, in the order they get drawn in, and how many good days (in all, not in a row)
-/// each one takes. 180 good days, about six months, finishes the drawing.
+/// each one takes. 180 good days finishes the drawing; each weekly ask reached draws the next piece early
+/// (Asks.swift), so it usually comes sooner.
 public enum RoomPiece: String, CaseIterable, Codable, Sendable {
     case floorboards, frame, rug, curtains, shelf, lamp, sillPlant, tree, picture, scarf, titleBlock
 
@@ -45,17 +46,17 @@ public enum RoomPiece: String, CaseIterable, Codable, Sendable {
     /// One dry line for when it appears.
     public var line: String {
         switch self {
-        case .floorboards: return "Three good days, and the floor is an actual floor now."
-        case .frame: return "A week of good days. Empty for now; he has plans."
+        case .floorboards: return "The floor is an actual floor now."
+        case .frame: return "Empty for now. He has plans."
         case .rug: return "Somewhere softer to sit."
         case .curtains: return "The place is starting to look lived in."
-        case .shelf: return "A month of good days. He says he's read all of them."
+        case .shelf: return "He says he's read all of them."
         case .lamp: return "For the evenings."
         case .sillPlant: return "The other plant is jealous."
-        case .tree: return "Three months in. The view got better."
+        case .tree: return "The view got better."
         case .picture: return "The frame finally has something in it."
-        case .scarf: return "Five months. He's planning to stay."
-        case .titleBlock: return "Six months of good days. The drawing is finished, and it's signed."
+        case .scarf: return "He's planning to stay."
+        case .titleBlock: return "The drawing is finished, and it's signed."
         }
     }
 
@@ -79,6 +80,8 @@ public struct SketchPage: Codable, Equatable, Sendable, Identifiable {
     public var totals: [Total]
     /// Rest days that month.
     public var restDays: Int
+    /// Weekly asks reached in all by the end of the month (each drew a piece early). nil on older pages.
+    public var asksSoFar: Int?
 
     public struct Total: Codable, Equatable, Sendable {
         public var habitID: String
@@ -94,7 +97,9 @@ public struct SketchPage: Codable, Equatable, Sendable, Identifiable {
         self.vitals = vitals; self.totals = totals; self.restDays = restDays
     }
 
-    public var built: [RoomPiece] { RoomPiece.built(by: goodDaysSoFar) }
+    public var built: [RoomPiece] {
+        Array(RoomPiece.allCases.prefix(min(RoomPiece.allCases.count, RoomPiece.built(by: goodDaysSoFar).count + (asksSoFar ?? 0))))
+    }
 }
 
 extension Day {
@@ -113,7 +118,7 @@ public extension Ledger {
     /// note. Days already written down are never taken away.
     @discardableResult
     mutating func recordProgress(today: Day = Day(Date()), calendar: Calendar = .current) -> [RoomPiece] {
-        let before = RoomPiece.built(by: goodDays.count)
+        let before = builtCount()
         var d = started
         while d < today {
             if !goodDays.contains(d.key), !isRestDay(d), (dayCompletion(on: d) ?? 0) >= 0.5 { goodDays.insert(d.key) }
@@ -125,8 +130,9 @@ public extension Ledger {
             if pages[month] == nil { pages[month] = page(for: month, today: today, calendar: calendar) }
             month = Self.month(after: month)
         }
-        let after = RoomPiece.built(by: goodDays.count)
-        return Array(after.dropFirst(before.count))
+        updateAsk(today: today)                    // this week's ask, reached today: the next piece now
+        let after = builtCount()
+        return Array(RoomPiece.allCases[before..<max(before, after)])
     }
 
     /// A month's page. For this month it's "so far" (and not saved).
@@ -144,8 +150,10 @@ public extension Ledger {
             guard amount > 0 || h.active else { return nil }
             return .init(habitID: h.id, name: h.name, source: h.source, unit: h.unit, amount: amount, fullDays: full)
         }
-        return SketchPage(month: month, goodDays: good, goodDaysSoFar: soFar, vitals: v, totals: totals,
-                          restDays: days.filter { isRestDay($0) }.count)
+        var p = SketchPage(month: month, goodDays: good, goodDaysSoFar: soFar, vitals: v, totals: totals,
+                           restDays: days.filter { isRestDay($0) }.count)
+        p.asksSoFar = asksDone(through: last)
+        return p
     }
 
     /// Every page, newest first: the finished months as saved, then this month so far.

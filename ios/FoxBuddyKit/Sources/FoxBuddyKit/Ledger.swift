@@ -42,13 +42,17 @@ public struct Ledger: Codable, Equatable, Sendable {
     /// When the habit list was last changed (added, edited, deleted), so two copies of the den know whose
     /// list is newer when they're put back together. nil for a list nobody has touched yet.
     public var habitsChanged: Date?
+    /// What he asked for each week (Monday's day key -> the ask), kept so a week's ask never changes once made.
+    public var asks: [String: Ask]
+    /// His Sunday letters (Monday's day key of the week they're about -> the letter), written once.
+    public var letters: [String: Letter]
 
     public init(habits: [Habit] = Habit.starters, started: Day = Day(Date())) {
         self.habits = habits; self.amounts = [:]; self.restDays = []; self.started = started
-        self.goodDays = []; self.pages = [:]
+        self.goodDays = []; self.pages = [:]; self.asks = [:]; self.letters = [:]
     }
 
-    enum CodingKeys: String, CodingKey { case habits, amounts, restDays, started, goodDays, pages, habitsChanged }
+    enum CodingKeys: String, CodingKey { case habits, amounts, restDays, started, goodDays, pages, habitsChanged, asks, letters }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         habits = try c.decode([Habit].self, forKey: .habits)
@@ -58,6 +62,8 @@ public struct Ledger: Codable, Equatable, Sendable {
         goodDays = try c.decodeIfPresent(Set<String>.self, forKey: .goodDays) ?? []      // added after 0.1
         pages = try c.decodeIfPresent([String: SketchPage].self, forKey: .pages) ?? [:]
         habitsChanged = try c.decodeIfPresent(Date.self, forKey: .habitsChanged)
+        asks = try c.decodeIfPresent([String: Ask].self, forKey: .asks) ?? [:]
+        letters = try c.decodeIfPresent([String: Letter].self, forKey: .letters) ?? [:]
     }
 
     public var activeHabits: [Habit] { habits.filter(\.active) }

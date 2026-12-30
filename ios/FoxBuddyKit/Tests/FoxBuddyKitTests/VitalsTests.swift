@@ -171,7 +171,9 @@ final class StreakTests: XCTestCase {
         l.set("a", on: d("2026-12-05"), to: 1)                      // today: not written down yet
         let new = l.recordProgress(today: d("2026-12-05"), calendar: utc)
         XCTAssertEqual(l.goodDays.count, 7)
-        XCTAssertEqual(new, [.floorboards, .frame])
+        // seven good days draw two pieces, and that week's ask (A on 3 days) was reached, which draws the next early
+        XCTAssertEqual(new, [.floorboards, .frame, .rug])
+        XCTAssertEqual(l.asks.values.filter(\.done).count, 1)
         XCTAssertEqual(l.goodDayCount(today: d("2026-12-05")), 8)
         XCTAssertEqual(l.recordProgress(today: d("2026-12-05"), calendar: utc), [])   // nothing new the second time
         // November's page is written once November is over; December is "so far"
@@ -188,6 +190,7 @@ final class StreakTests: XCTestCase {
         l.recordProgress(today: d("2026-12-07"), calendar: utc)
         XCTAssertEqual(l.goodDays.count, 8)
         XCTAssertEqual(RoomPiece.next(after: 8), .rug)
+        XCTAssertEqual(l.nextPiece, .curtains)                       // the rug came early, from the ask
         XCTAssertEqual(RoomPiece.built(by: 180).count, RoomPiece.allCases.count)
         XCTAssertEqual(Ledger.month(after: "2026-12"), "2027-01")
     }

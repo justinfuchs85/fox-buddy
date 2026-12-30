@@ -109,8 +109,8 @@ public enum MacLink {
             "habits": habits, "find": Find.of(today).line, "findName": Find.of(today).name,
             "goodDays": l.goodDays.count,
         ]
-        if let next = RoomPiece.next(after: l.goodDays.count) {
-            s["next"] = next.name; s["nextIn"] = next.goodDays - l.goodDays.count
+        if let next = l.nextPiece, let left = l.goodDaysToNextPiece {
+            s["next"] = next.name; s["nextIn"] = left
         }
         return s
     }
