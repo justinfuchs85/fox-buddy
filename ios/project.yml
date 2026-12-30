@@ -26,6 +26,7 @@ targets:
       - App
       - Shared
       - path: Widget/LogHabitIntent.swift
+      - path: Widget/WidgetViews.swift
       # his drawings, the same files as the desktop fox
       - { path: ../characters/fox/fox.js, buildPhase: resources }
       - { path: ../characters/fox/rig.js, buildPhase: resources }

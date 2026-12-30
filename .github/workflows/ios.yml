@@ -72,7 +72,10 @@ jobs:
           xcrun simctl terminate "$dev" com.foxbuddy.den || true
           xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoScroll
           sleep 8; xcrun simctl io "$dev" screenshot shots/den-scrolled.png
-          for n in den den-scrolled; do sips -Z 560 -s format jpeg -s formatOptions 60 shots/$n.png --out /tmp/$n.jpg >/dev/null && echo "SHOT-$n:$(base64 -i /tmp/$n.jpg | tr -d '\n')"; done
+          xcrun simctl terminate "$dev" com.foxbuddy.den || true
+          xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoWidget
+          sleep 6; xcrun simctl io "$dev" screenshot shots/widget.png
+          for n in den den-scrolled widget; do sips -Z 560 -s format jpeg -s formatOptions 60 shots/$n.png --out /tmp/$n.jpg >/dev/null && echo "SHOT-$n:$(base64 -i /tmp/$n.jpg | tr -d '\n')"; done
           xcrun simctl terminate "$dev" com.foxbuddy.den || true
           xcrun simctl launch "$dev" com.foxbuddy.den -demoDen -demoLathe
           sleep 8; xcrun simctl io "$dev" screenshot shots/lathe.png

@@ -14,7 +14,12 @@ struct FoxBuddyApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-demoWidget") { WidgetPreview() }
+                else if den.onboarded { DenView() } else { OnboardingView() }
+                #else
                 if den.onboarded { DenView() } else { OnboardingView() }
+                #endif
             }
             .environmentObject(den)
             .preferredColorScheme(.dark)

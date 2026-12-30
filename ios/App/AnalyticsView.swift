@@ -42,3 +42,32 @@ struct WallpaperSettings: View {
         }
     }
 }
+
+#if DEBUG
+/// The widgets in the app, for screenshots (launched with -demoDen -demoWidget): the same views the widget draws,
+/// on the den wallpaper, with today's made-up den.
+struct WidgetPreview: View {
+    @EnvironmentObject var den: DenModel
+    var body: some View {
+        let d = Date(), l = den.ledger, v = VitalsEngine.vitals(l, on: Day(d))
+        let day = DenEntry(date: d, ledger: l, vitals: v, look: FoxLook.from(v, hour: 15), still: "w-glance-spirit", line: "Another glass. The plant noticed.")
+        let night = DenEntry(date: d, ledger: l, vitals: v, look: FoxLook(mood: "night", line: "", low: nil), still: "w-sleep", line: "Shh. He's asleep. Mostly.")
+        ZStack(alignment: .top) {
+            Image("den-wallpaper").resizable().ignoresSafeArea()
+            VStack(spacing: 16) {
+                HStack(spacing: 24) { SmallView(entry: day).card(170, 170); NextUpView(entry: day).card(170, 170) }
+                MediumView(entry: day).card(364, 170)
+                MediumView(entry: night).card(364, 170)
+                LargeView(entry: day).card(364, 382)
+            }
+            .scaleEffect(0.86, anchor: .top)
+            .padding(.top, 54)
+        }
+    }
+}
+private extension View {
+    func card(_ w: CGFloat, _ h: CGFloat) -> some View {
+        frame(width: w, height: h).background(WColor.surface).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+#endif
