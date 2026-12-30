@@ -341,14 +341,21 @@ struct FoxStill: View {
     var body: some View {
         if let img = [entry.still, entry.night ? "w-sleep" : entry.look.mood, entry.look.mood, "awake"].lazy
             .compactMap({ FoxSnapshots.url($0) }).compactMap({ try? Data(contentsOf: $0) }).compactMap({ UIImage(data: $0) }).first {
-            Image(uiImage: img).resizable().scaledToFit()
-                .widgetAccentedRenderingMode(.fullColor)          // he stays in colour on a tinted Home Screen
+            Self.fullColor(Image(uiImage: img).resizable()).scaledToFit()     // he stays in colour on a tinted Home Screen
                 .accessibilityLabel(entry.night ? "Narmeset, asleep" : "Narmeset")
                 .id(entry.still)
                 .transition(.asymmetric(insertion: .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity), removal: .opacity))
         } else {
             Image(systemName: "pawprint.fill").font(.largeTitle).foregroundStyle(WColor.coral)
         }
+    }
+}
+
+extension FoxStill {
+    /// Full colour on a Clear or Tinted Home Screen (iOS 18 and later; iOS 17 has no tinting to keep him out of).
+    static func fullColor(_ i: Image) -> Image {
+        if #available(iOS 18.0, *) { return i.widgetAccentedRenderingMode(.fullColor) }
+        return i
     }
 }
 
