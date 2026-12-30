@@ -62,7 +62,6 @@ struct DenWidget: Widget {
         }
         .configurationDisplayName("His den")
         .description("Narmeset in his room. Log a habit and he reacts.")
-        .contentMarginsDisabled()
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -76,7 +75,6 @@ struct NextUpWidget: Widget {
         }
         .configurationDisplayName("Next up")
         .description("The habit you most often forget, one tap away.")
-        .contentMarginsDisabled()
         .supportedFamilies([.systemSmall])
     }
 }

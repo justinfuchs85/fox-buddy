@@ -67,7 +67,7 @@ struct WidgetPreview: View {
 }
 private extension View {
     func card(_ w: CGFloat, _ h: CGFloat) -> some View {
-        frame(width: w, height: h).background(WColor.surface).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        padding(16).frame(width: w, height: h).background(WColor.surface).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 #endif

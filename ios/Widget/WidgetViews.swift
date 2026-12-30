@@ -40,35 +40,33 @@ struct DenWidgetView: View {
 struct SmallView: View {
     let entry: DenEntry
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            RoomScene(entry: entry, layout: .small)
+        VStack(alignment: .leading, spacing: 8) {
+            RoomPanel(entry: entry, layout: .small, words: false)
             Text(entry.line)
-                .font(WFont.bold(12)).foregroundStyle(WColor.ink).lineSpacing(1).lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14).offset(y: 124)
+                .font(WFont.bold(12)).foregroundStyle(WColor.ink).lineLimit(2)
+                .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
         }
     }
 }
 
-/// The main one: his room on the left, his line and three habits to tick on the right.
+/// The main one: his room in a frame on the left, his line and three habits to tick on the right.
 struct MediumView: View {
     let entry: DenEntry
     var body: some View {
-        HStack(spacing: 0) {
-            RoomScene(entry: entry, layout: .medium).frame(width: 168)
-            VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 14) {
+            RoomPanel(entry: entry, layout: .medium).aspectRatio(SceneLayout.medium.plan.width / SceneLayout.medium.plan.height, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 6) {
                 Text(entry.line)
-                    .font(WFont.bold(14)).foregroundStyle(WColor.ink).lineLimit(3)
-                    .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .topLeading)
+                    .font(WFont.bold(14)).foregroundStyle(WColor.ink).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                Spacer(minLength: 0)
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, h in
                         if i > 0 { Rectangle().fill(WColor.line).frame(height: 1) }
-                        WidgetHabitRow(habit: h, entry: entry, compact: false).frame(height: 28)
+                        WidgetHabitRow(habit: h, entry: entry, compact: false).frame(height: 27)
                     }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.top, 14).padding(.trailing, 14).padding(.leading, 4).padding(.bottom, 10)
         }
     }
     /// Three habits: the ones you tap first, in your order, then Apple Health ones to fill the space.
@@ -78,36 +76,32 @@ struct MediumView: View {
     }
 }
 
-/// The whole room, his line, the week as dots, and every habit.
+/// His room in a frame, his line, the week as dots, and every habit. The room takes whatever height is left.
 struct LargeView: View {
     let entry: DenEntry
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            RoomScene(entry: entry, layout: .large).frame(height: 178)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(entry.line).font(WFont.bold(15)).foregroundStyle(WColor.ink).lineLimit(2)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .topLeading)
-                WeekDots(entry: entry)
+            RoomPanel(entry: entry, layout: .large).frame(maxHeight: .infinity)
+            Text(entry.line).font(WFont.bold(15)).foregroundStyle(WColor.ink).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .fixedSize(horizontal: false, vertical: true)
+            WeekDots(entry: entry)
+            VStack(spacing: 0) {
                 Rectangle().fill(WColor.ink).frame(height: 1.5)
                 let hs = Array(entry.ledger.activeHabits.prefix(6))
-                VStack(spacing: 0) {
-                    ForEach(0..<((hs.count + 1) / 2), id: \.self) { row in
-                        HStack(spacing: 14) {
-                            ForEach([row * 2, row * 2 + 1], id: \.self) { i in
-                                VStack(spacing: 0) {
-                                    if i < hs.count { WidgetHabitRow(habit: hs[i], entry: entry, compact: true).frame(height: 33) } else { Color.clear.frame(height: 33) }
-                                    Rectangle().fill(WColor.line).frame(height: 1)
-                                }
-                                .frame(maxWidth: .infinity)
+                ForEach(0..<((hs.count + 1) / 2), id: \.self) { row in
+                    HStack(spacing: 14) {
+                        ForEach([row * 2, row * 2 + 1], id: \.self) { i in
+                            VStack(spacing: 0) {
+                                if i < hs.count { WidgetHabitRow(habit: hs[i], entry: entry, compact: true).frame(height: 31) } else { Color.clear.frame(height: 31) }
+                                if row < (hs.count + 1) / 2 - 1 { Rectangle().fill(WColor.line).frame(height: 1) }
                             }
+                            .frame(maxWidth: .infinity)
                         }
                     }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16)
         }
-        .padding(.bottom, 10)
     }
 }
 
@@ -121,7 +115,7 @@ struct NextUpView: View {
             HStack(alignment: .top) {
                 StatusMark(entry: entry, compact: true).padding(.top, 2)
                 Spacer()
-                FoxStill(entry: entry).frame(width: 72, height: 72).padding(.top, -10).padding(.trailing, -8)
+                FoxStill(entry: entry).frame(width: 64, height: 64).padding(.top, -8).padding(.trailing, -6)
             }
             .frame(height: 58, alignment: .top)
             if let h = next {
@@ -144,7 +138,6 @@ struct NextUpView: View {
                 Text("Everything's done. He's impressed.").font(WFont.bold(13)).foregroundStyle(WColor.ink).lineLimit(3)
             }
         }
-        .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 12)
     }
 }
 
@@ -201,15 +194,16 @@ struct TickBox: View {
 struct StatusMark: View {
     let entry: DenEntry
     var compact = false
+    var words = true
     var body: some View {
         let d = entry.ledger.doneToday(entry.day), need = entry.ledger.goodDayNeed(on: entry.day)
         let rest = entry.ledger.isRestDay(entry.day)
         VStack(alignment: .leading, spacing: 5) {
             Dots(done: d.done, of: d.of, size: compact ? 6 : 7)
-            Text(rest ? "A rest day" : need == 0 ? "A good day" : "\(need) more for a good day")
+            if words { Text(rest ? "A rest day" : need == 0 ? "A good day" : "\(need) more for a good day")
                 .font(WFont.bold(compact ? 10 : 10.5)).lineLimit(2)
                 .foregroundStyle(need == 0 && !rest ? WColor.sageText : WColor.muted)
-                .frame(width: compact ? 72 : 100, alignment: .leading)
+                .frame(width: compact ? 72 : 74, alignment: .leading) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(rest ? "A rest day" : need == 0 ? "A good day. \(d.done) of \(d.of) done" : "\(d.done) of \(d.of) done, \(need) more for a good day")
@@ -297,38 +291,55 @@ struct SceneLayout {
     /// Which parts of the room fit in this size (the small one's rug would run under his line).
     var pieces: [RoomPiece] = [.floorboards, .rug]
 
-    static let medium = SceneLayout(plan: CGSize(width: 168, height: 170), horizon: 105, vanish: CGPoint(x: 84, y: 84),
-        window: CGRect(x: 118, y: 10, width: 35, height: 36), roomScale: 0.88, roomOrigin: CGPoint(x: -92, y: -64),
-        fox: CGRect(x: 18, y: 46, width: 124, height: 124),
-        things: [(.energy, "bowl", CGRect(x: -12, y: 106, width: 82, height: 66)), (.spirit, "plant", CGRect(x: 106, y: 96, width: 80, height: 64))],
-        status: CGPoint(x: 12, y: 12))
-    static let small = SceneLayout(plan: CGSize(width: 170, height: 170), horizon: 103, vanish: CGPoint(x: 85, y: 82),
-        window: CGRect(x: 120, y: 10, width: 35, height: 34), roomScale: 0.8, roomOrigin: CGPoint(x: -80, y: -51),
-        fox: CGRect(x: 24, y: 20, width: 106, height: 106),
-        things: [(.spirit, "plant", CGRect(x: 106, y: 66, width: 72, height: 58))],
-        status: CGPoint(x: 12, y: 12), pieces: [.floorboards])
-    static let large = SceneLayout(plan: CGSize(width: 364, height: 178), horizon: 121, vanish: CGPoint(x: 182, y: 92),
-        window: CGRect(x: 282, y: 14, width: 48, height: 50), roomScale: 1, roomOrigin: CGPoint(x: -10, y: -71),
-        fox: CGRect(x: 106, y: 20, width: 160, height: 160),
-        things: [(.rest, "bed", CGRect(x: 0, y: 46, width: 124, height: 99)), (.spirit, "plant", CGRect(x: 266, y: 96, width: 104, height: 84))],
-        status: CGPoint(x: 14, y: 14))
+    static let medium = SceneLayout(plan: CGSize(width: 132, height: 138), horizon: 92, vanish: CGPoint(x: 66, y: 74),
+        window: CGRect(x: 90, y: 12, width: 28, height: 28), roomScale: 0.62, roomOrigin: CGPoint(x: -56, y: -27),
+        fox: CGRect(x: 16, y: 32, width: 102, height: 102),
+        things: [(.energy, "bowl", CGRect(x: 2, y: 100, width: 44, height: 35)), (.spirit, "plant", CGRect(x: 86, y: 82, width: 46, height: 37))],
+        status: CGPoint(x: 9, y: 9))
+    static let small = SceneLayout(plan: CGSize(width: 138, height: 100), horizon: 70, vanish: CGPoint(x: 69, y: 54),
+        window: CGRect(x: 98, y: 9, width: 26, height: 26), roomScale: 0.5, roomOrigin: CGPoint(x: -30, y: -26),
+        fox: CGRect(x: 24, y: 6, width: 90, height: 90),
+        things: [(.spirit, "plant", CGRect(x: 92, y: 50, width: 42, height: 34))],
+        status: CGPoint(x: 9, y: 9), pieces: [.floorboards])
+    static let large = SceneLayout(plan: CGSize(width: 332, height: 146), horizon: 102, vanish: CGPoint(x: 166, y: 78),
+        window: CGRect(x: 262, y: 12, width: 40, height: 40), roomScale: 0.82, roomOrigin: CGPoint(x: 11, y: -55),
+        fox: CGRect(x: 104, y: 8, width: 132, height: 132),
+        things: [(.rest, "bed", CGRect(x: 8, y: 44, width: 100, height: 80)), (.spirit, "plant", CGRect(x: 250, y: 80, width: 66, height: 53))],
+        status: CGPoint(x: 10, y: 10))
+}
+
+/// His room as a framed sketch: a darker inset with rounded corners, the room inside it at whatever size fits, and
+/// the dots in its corner. Framed, it reads as a picture of his corner on the Home Screen rather than a second room
+/// competing with the wallpaper.
+struct RoomPanel: View {
+    let entry: DenEntry
+    let layout: SceneLayout
+    var words = true
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(WColor.sunk)
+            RoomScene(entry: entry, layout: layout)
+            StatusMark(entry: entry, compact: !words, words: words).padding(.leading, layout.status.x).padding(.top, layout.status.y)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(WColor.line, lineWidth: 1))
+    }
 }
 
 /// His room, drawn like the den: faint rays and a horizon, the window with the sun (rays round it on a good day)
 /// or the moon, the floor and rug as far as they're drawn (the next one pencilled in part-way), the things that go
-/// with his habits at their levels, and him. Glass mode keeps only what the wallpaper can't draw.
+/// with his habits at their levels, and him.
 struct RoomScene: View {
-    @Environment(\.widgetRenderingMode) private var mode
     let entry: DenEntry
     let layout: SceneLayout
 
     var body: some View {
-        let L = layout, glass = mode != .fullColor
+        let L = layout
         GeometryReader { g in
             let k = min(g.size.width / L.plan.width, g.size.height / L.plan.height)
             ZStack(alignment: .topLeading) {
-                if !glass { lines(L).opacity(entry.night ? 0.72 : 1) }
-                if !glass { room(L).opacity(entry.night ? 0.72 : 1) }
+                lines(L).opacity(entry.night ? 0.72 : 1)
+                room(L).opacity(entry.night ? 0.72 : 1)
                 ForEach(Array(L.things.enumerated()), id: \.offset) { _, t in
                     if entry.vitals[t.meter] != nil || t.meter == .spirit {
                         Image("den-\(t.name)-\(DenLevel.of(entry.vitals[t.meter] ?? 0.5))").resizable().scaledToFit()
@@ -339,10 +350,10 @@ struct RoomScene: View {
                     }
                 }
                 FoxStill(entry: entry).frame(width: L.fox.width, height: L.fox.height).offset(x: L.fox.minX, y: L.fox.minY)
-                StatusMark(entry: entry).offset(x: L.status.x, y: L.status.y)
             }
             .frame(width: L.plan.width, height: L.plan.height, alignment: .topLeading)
             .scaleEffect(k, anchor: .topLeading)
+            .offset(x: (g.size.width - L.plan.width * k) / 2, y: g.size.height - L.plan.height * k)
         }
         .clipped()
     }
