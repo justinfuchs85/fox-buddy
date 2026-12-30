@@ -50,13 +50,17 @@ final class AnalyticsTests: XCTestCase {
     func testVisitLength() {
         let (a, _) = fresh()
         let t = Date(timeIntervalSince1970: 1_800_000_000)
+        a.began(at: t)
+        a.log("screen", ["screen_name": "den"], at: t)
         a.opened(from: "widget", at: t)
         a.closed(at: t.addingTimeInterval(42))
         let close = a.queue.last!
         XCTAssertEqual(close.name, "app_close")
         XCTAssertEqual(close.params["engagement_time_msec"], "42000")
         XCTAssertEqual(close.params["session_id"], "1800000000")
-        XCTAssertEqual(a.queue.first?.params["source"], "widget")
+        XCTAssertEqual(a.queue.first?.params["session_id"], "1800000000")      // a screen before the source is known
+        XCTAssertEqual(a.queue[1].params["source"], "widget")
+        a.sendSoon = false
     }
 
     func testQueueIsCapped() {

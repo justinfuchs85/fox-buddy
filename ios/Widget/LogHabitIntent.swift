@@ -26,6 +26,7 @@ struct LogHabitIntent: AppIntent {
         if let reaction { WidgetReaction.set(reaction.still, line: reaction.line) }
         UsageStore.shared().record(.init(at: Date(), kind: .widgetLog, detail: habitID))
         Analytics.shared.log("habit_logged", ["where": "widget", "habit": Analytics.habitKind(habitID)])
+        await Analytics.shared.flush()            // the widget's process doesn't last: send it now
         let ledger = LedgerStore.shared().load()
         DenNotifications.refresh(ledger)
         await MacLink.push(ledger)

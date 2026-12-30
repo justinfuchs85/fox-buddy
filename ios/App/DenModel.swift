@@ -345,6 +345,7 @@ final class DenModel: ObservableObject {
     func sessionStarted() {
         guard !demo, openedAt == nil else { return }
         openedAt = Date()
+        Analytics.shared.began(at: openedAt!)
         Task {
             try? await Task.sleep(for: .milliseconds(400))           // the widget link or notification lands just after
             let d = UserDefaults.standard

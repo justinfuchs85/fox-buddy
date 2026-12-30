@@ -19,6 +19,10 @@ public final class Analytics: @unchecked Sendable {
 
     private let store: UserDefaults?
     private let lock = NSLock()
+    private var sending = false              // one send at a time, so a batch never goes twice
+    private var soon: Task<Void, Never>?
+    /// While the app is open: send a few seconds after the last event (the widget sends straight away).
+    public var sendSoon = false
     static let maxQueue = 400, maxBatch = 50
 
     public init(store: UserDefaults? = UserDefaults(suiteName: FoxBuddy.appGroup)) { self.store = store }
@@ -78,6 +82,14 @@ public final class Analytics: @unchecked Sendable {
             if q.count > Self.maxQueue { q.removeFirst(q.count - Self.maxQueue) }
             queue = q
         }
+        if sendSoon {
+            soon?.cancel()
+            soon = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled else { return }
+                await self?.flush()
+            }
+        }
     }
 
     var queue: [Event] {
@@ -87,17 +99,25 @@ public final class Analytics: @unchecked Sendable {
 
     // MARK: visits
 
-    /// The app came to the front: a new visit, with where it came from (the icon, the widget, a notification).
-    public func opened(from source: String, at date: Date = Date()) {
+    /// The app came to the front: a new visit starts now, so everything from here carries its ID.
+    public func began(at date: Date = Date()) {
         guard enabled else { return }
         store?.set(String(Int(date.timeIntervalSince1970)), forKey: "analyticsSession")
         store?.set(date.timeIntervalSince1970, forKey: "analyticsSessionStart")
+        sendSoon = true
+    }
+    /// Where the visit came from (the icon, the widget, a notification), once that's known.
+    public func opened(from source: String, at date: Date = Date()) {
+        guard enabled else { return }
+        if store?.object(forKey: "analyticsSessionStart") == nil { began(at: date) }
         log("app_open", ["source": source], at: date)
     }
     /// The app went to the background: how long the visit lasted.
     public func closed(at date: Date = Date()) {
         guard enabled, let start = store?.object(forKey: "analyticsSessionStart") as? Double else { return }
         let ms = max(0, Int((date.timeIntervalSince1970 - start) * 1000))
+        sendSoon = false
+        soon?.cancel()
         log("app_close", ["engagement_time_msec": String(min(ms, 6 * 3600 * 1000))], at: date)
         store?.removeObject(forKey: "analyticsSessionStart")
     }
@@ -107,6 +127,9 @@ public final class Analytics: @unchecked Sendable {
     /// Sends what's queued, a batch at a time; anything that fails stays queued for next time.
     public func flush() async {
         guard enabled else { return }
+        let mine: Bool = lock.withLock { if sending { return false }; sending = true; return true }
+        guard mine else { return }
+        defer { lock.withLock { sending = false } }
         while true {
             let batch: [Event] = lock.withLock { Array(queue.prefix(Self.maxBatch)) }
             guard !batch.isEmpty else { return }
