@@ -65,7 +65,7 @@ struct SketchPageView: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color.fgSunk))
             FigureCaption(number: figure, text: "\(monthName)\(current ? ", so far" : "")")
             ShareLink(item: ShareCard(page: page, title: monthName, subtitle: "\(page.goodDays) good days in Narmeset's den").image(),
-                      message: Text("\(monthName) in Narmeset's den: \(page.goodDays) good days."),
+                      message: Text(ShareText.month(monthName, goodDays: page.goodDays, pieces: newPieces)),
                       preview: SharePreview(monthName, image: ShareCard(page: page, title: monthName, subtitle: "").image())) {
                 Text("Share this page")
             }
@@ -140,7 +140,7 @@ struct PieceBanner: View {
                 Text(p.line).font(.fgBodySmall).foregroundStyle(Color.fgMuted).fixedSize(horizontal: false, vertical: true)
                 TellSomeone(prompt: p.tellSomeone,
                             card: ShareCard(page: page, title: p.name, subtitle: "Drawn into Narmeset's den after \(den.goodDaysKept) good days."),
-                            message: "\(p.name) in Narmeset's den, after \(den.goodDaysKept) good days.")
+                            message: ShareText.piece(p, goodDays: den.goodDaysKept))
                     .padding(.top, 4)
                 if !notify {
                     Button("Tell me next time") { Task { let ok = await DenNotifications.ask(); DenNotifications.piece = ok; notify = ok; den.scheduleHeadsUp() } }

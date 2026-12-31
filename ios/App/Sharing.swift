@@ -51,7 +51,8 @@ struct ShareCard: View {
             HStack {
                 Rectangle().fill(Color.fgLine).frame(height: 1)
             }
-            Text("Narmeset's den, Fox Buddy").font(.fg(12, .bold)).foregroundStyle(Color.fgMuted)
+            Text(ShareText.whoHeIs).font(.fg(13, .semibold)).foregroundStyle(Color.fgMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(28)
         .frame(width: 430)

@@ -140,7 +140,7 @@ struct MilestoneBanner: View {
                     .font(.fgBodySmall).foregroundStyle(Color.fgMuted)
                 TellSomeone(prompt: Milestones.tellSomeone(days: days),
                             card: ShareCard(page: page, title: "\(days) days of \(habit.name.lowercased())", subtitle: "In a row, in Narmeset's den."),
-                            message: "\(days) days of \(habit.name.lowercased()) in a row.")
+                            message: ShareText.streak(days: days, habit: habit.name))
                     .padding(.top, 4)
             }
             Spacer()
