@@ -60,6 +60,7 @@ struct HabitsView: View {
                 } footer: {
                     Text("Lets Narmeset on your Mac mention the den: what's left today, a good day locked in, what he found.")
                 }
+                TintSettings()
                 WallpaperSettings()
                 AnalyticsSettings()
                 Section {

@@ -512,12 +512,16 @@ struct LockCircle: View {
 
 /// Foxglove's dark theme, for the widget (it can't see the app's colours).
 enum WColor {
-    static let surface = Color(red: 0.039, green: 0.161, blue: 0.224)
-    static let sunk = Color(red: 0.027, green: 0.122, blue: 0.173)
+    // the room's colours follow the tint chosen in the app (shared through the app group)
+    private static func hex(_ h: UInt32) -> Color {
+        Color(red: Double((h >> 16) & 0xFF) / 255, green: Double((h >> 8) & 0xFF) / 255, blue: Double(h & 0xFF) / 255)
+    }
+    static var surface: Color { hex(DenTint.current.palette.surface) }
+    static var sunk: Color { hex(DenTint.current.palette.sunk) }
     static let ink = Color(red: 0.957, green: 0.929, blue: 0.886)
-    static let muted = Color(red: 0.702, green: 0.761, blue: 0.784)
-    static let line = Color(red: 0.122, green: 0.271, blue: 0.349)
-    static let lineStrong = Color(red: 0.416, green: 0.529, blue: 0.596)
+    static var muted: Color { hex(DenTint.current.palette.muted) }
+    static var line: Color { hex(DenTint.current.palette.line) }
+    static var lineStrong: Color { hex(DenTint.current.palette.lineStrong) }
     static let sage = Color(red: 0.498, green: 0.639, blue: 0.569)
     static let sageText = Color(red: 0.655, green: 0.788, blue: 0.714)
     static let coral = Color(red: 1, green: 0.463, blue: 0.341)

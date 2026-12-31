@@ -2,15 +2,20 @@ import SwiftUI
 import WatchKit
 import FoxBuddyKit
 
-// Foxglove on the wrist: Fox blue, cream ink, coral only for him, sage for done, square marks, Manrope.
+// Foxglove on the wrist: the den colour picked on the phone, cream ink, coral only for him, sage for done, square marks, Manrope.
 extension Color {
-    static let wSurface = Color(red: 10 / 255, green: 41 / 255, blue: 57 / 255)
-    static let wSunk = Color(red: 7 / 255, green: 31 / 255, blue: 44 / 255)
-    static let wRaised = Color(red: 17 / 255, green: 53 / 255, blue: 75 / 255)
+    /// The den colour picked on the phone (it comes with each den the phone sends).
+    static var wTint: DenTint = .navy
+    private static func hex(_ h: UInt32) -> Color {
+        Color(red: Double((h >> 16) & 0xFF) / 255, green: Double((h >> 8) & 0xFF) / 255, blue: Double(h & 0xFF) / 255)
+    }
+    static var wSurface: Color { hex(wTint.palette.surface) }
+    static var wSunk: Color { hex(wTint.palette.sunk) }
+    static var wRaised: Color { hex(wTint.palette.raised) }
     static let wInk = Color(red: 244 / 255, green: 237 / 255, blue: 226 / 255)
-    static let wMuted = Color(red: 179 / 255, green: 194 / 255, blue: 200 / 255)
-    static let wLine = Color(red: 106 / 255, green: 135 / 255, blue: 152 / 255)
-    static let wHair = Color(red: 31 / 255, green: 69 / 255, blue: 89 / 255)
+    static var wMuted: Color { hex(wTint.palette.muted) }
+    static var wLine: Color { hex(wTint.palette.lineStrong) }
+    static var wHair: Color { hex(wTint.palette.line) }
     static let wCoral = Color(red: 1, green: 118 / 255, blue: 87 / 255)
     static let wSage = Color(red: 127 / 255, green: 163 / 255, blue: 145 / 255)
     static let wSageText = Color(red: 167 / 255, green: 201 / 255, blue: 182 / 255)
@@ -51,6 +56,7 @@ struct DenWatchView: View {
     private var today: Day { Day(Date()) }
 
     var body: some View {
+        let _ = (Color.wTint = den?.tint.flatMap(DenTint.init(rawValue:)) ?? .navy)
         Group {
             if let den {
                 TabView(selection: $page) {

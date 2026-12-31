@@ -21,6 +21,7 @@ struct FoxBuddyApp: App {
                 if den.onboarded { DenView() } else { OnboardingView() }
                 #endif
             }
+            .id(den.tint)   // a new colour redraws everything in it
             .environmentObject(den)
             .preferredColorScheme(.dark)
             .font(.fgBody)

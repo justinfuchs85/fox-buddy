@@ -31,6 +31,38 @@ struct AnalyticsSettings: View {
 
 /// Settings › The den wallpaper: his room, to set behind the widget, and how to make the Home Screen match it.
 /// Saved straight to Photos (add-only: the app can't see what's there), where Settings › Wallpaper can find it.
+/// Settings › Colour: the den's colour for the whole app, the widgets, the Watch, the wallpaper and shared
+/// pictures. Picking one closes Settings and redraws the den in it.
+struct TintSettings: View {
+    @EnvironmentObject var den: DenModel
+    var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                ForEach(DenTint.allCases) { t in
+                    Button { withAnimation(.easeInOut(duration: 0.35)) { den.tint = t } } label: {
+                        VStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color(hex: t.palette.surface))
+                                .overlay(Circle().fill(Color.fgCoral).frame(width: 12, height: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(t == den.tint ? Color.fgInk : Color(hex: t.palette.lineStrong), lineWidth: t == den.tint ? 2 : 1))
+                                .frame(height: 52)
+                            Text(t.name).font(.fg(12, .semibold, relativeTo: .caption))
+                                .foregroundStyle(t == den.tint ? Color.fgInk : Color.fgMuted)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t.name)
+                    .accessibilityAddTraits(t == den.tint ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+        } header: { Text("Colour") } footer: {
+            Text("His den, the widgets, the Watch, the wallpaper and anything you share, all in one colour.")
+        }
+    }
+}
+
 struct WallpaperSettings: View {
     enum Phase { case ready, saving, saved, denied, failed }
     @State private var state: Phase = .ready
@@ -57,7 +89,7 @@ struct WallpaperSettings: View {
     }
 
     private func save() {
-        guard let image = UIImage(named: "den-wallpaper") else { state = .failed; return }
+        guard let image = UIImage(named: DenTint.current.wallpaper) else { state = .failed; return }
         state = .saving
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized || status == .limited else { DispatchQueue.main.async { state = .denied }; return }

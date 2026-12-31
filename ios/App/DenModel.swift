@@ -11,6 +11,18 @@ final class DenModel: ObservableObject {
     @Published private(set) var ledger: Ledger
     @Published private(set) var vitals = Vitals()
     @Published private(set) var look = FoxLook(mood: "awake", line: "", low: nil)
+    /// The den's colour (Settings › Colour). Changing it redraws the app, the widgets and the Watch.
+    @Published var tint: DenTint = Theme.tint {
+        didSet {
+            guard tint != oldValue else { return }
+            DenTint.current = tint
+            Theme.tint = tint
+            Foxglove.applyAppearance()
+            WidgetCenter.shared.reloadAllTimelines()
+            WatchLink.shared.send(ledger)
+            Analytics.shared.log("setting", ["name": "tint", "value": tint.rawValue])
+        }
+    }
     @Published var healthState: HealthSync.State = .unknown
     @Published var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
     /// The tour stop showing now, or nil when the tour isn't running.

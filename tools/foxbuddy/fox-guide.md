@@ -35,6 +35,10 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   widget, or which notification), how long it stays open, and logging in the app versus the widget, with
   the last 30 days, the time of day you usually open it, and an export as a spreadsheet. Nothing in it is
   sent anywhere; Clear the record wipes it.
+- Settings › Colour: the den's colour for the whole iPhone app, the widgets, the Watch, the den wallpaper and
+  shared pictures. Den navy (the default), Pine, Rose or Rust. All four are dark so his cream lines and coral
+  fur look the same on each; only the room changes colour. Picking one closes Settings and redraws the den in
+  it. After changing it, save the den wallpaper again (it saves in the new colour) and set it.
 - Settings › Share anonymous usage (on by default): anonymous numbers about which parts of the app get
   used, how often it's opened and for how long, sent to Fox Buddy and passed on to Google Analytics without
   the phone's IP address. No names, habit names, amounts, Health numbers or anything written; a random

@@ -5,26 +5,39 @@ import FoxBuddyKit
 // Foxglove, Justin's design system, in its dark theme: Fox blue page, cream ink, one coral thing per view
 // (here that's him), sage for healthy progress, Manrope throughout, square drafted edges on what you press.
 
+/// The den colour the app is drawn in right now (DenModel sets it when you pick another).
+enum Theme {
+    static var tint: DenTint = {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments   // -demoTint rose, for screenshots
+        if let i = a.firstIndex(of: "-demoTint"), i + 1 < a.count, let t = DenTint(rawValue: a[i + 1]) { return t }
+        #endif
+        return DenTint.current
+    }()
+    static var p: DenTint.Palette { tint.palette }
+}
+
 extension Color {
-    static let fgSurface = Color(hex: 0x0A2939)
-    static let fgRaised = Color(hex: 0x11354B)
-    static let fgSunk = Color(hex: 0x071F2C)
+    // the room's colours follow the chosen tint (Settings › Colour); ink, coral and sage never change
+    static var fgSurface: Color { Color(hex: Theme.p.surface) }
+    static var fgRaised: Color { Color(hex: Theme.p.raised) }
+    static var fgSunk: Color { Color(hex: Theme.p.sunk) }
     static let fgInk = Color(hex: 0xF4EDE2)
-    static let fgMuted = Color(hex: 0xB3C2C8)
-    static let fgLine = Color(hex: 0x1F4559)
-    static let fgLineStrong = Color(hex: 0x6A8798)
+    static var fgMuted: Color { Color(hex: Theme.p.muted) }
+    static var fgLine: Color { Color(hex: Theme.p.line) }
+    static var fgLineStrong: Color { Color(hex: Theme.p.lineStrong) }
     static let fgCoral = Color(hex: 0xFF7657)
-    static let fgOnCoral = Color(hex: 0x0A2939)
+    static var fgOnCoral: Color { Color(hex: Theme.p.surface) }
     static let fgCoralText = Color(hex: 0xFF8A6E)
-    static let fgCoralSoft = Color(hex: 0x3B2F2C)
+    static var fgCoralSoft: Color { Color(hex: Theme.p.coralSoft) }
     static let fgSage = Color(hex: 0x7FA391)
     static let fgSageText = Color(hex: 0xA7C9B6)
-    static let fgSageSoft = Color(hex: 0x163D36)
+    static var fgSageSoft: Color { Color(hex: Theme.p.sageSoft) }
 
     // the names the rest of the app already used
     static let foxOrange = fgCoral
     static let cream = fgInk
-    static let ink = fgSurface
+    static var ink: Color { fgSurface }
     /// Habits and vitals all read as healthy progress, in sage. (Each vital is told apart by its thing in the den.)
     static func meter(_ m: Meter) -> Color { fgSage }
 
