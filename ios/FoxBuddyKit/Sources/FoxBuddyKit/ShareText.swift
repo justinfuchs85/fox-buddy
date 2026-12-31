@@ -1,25 +1,25 @@
 import Foundation
 
-/// What goes with a shared picture of his den. The person getting it has probably never heard of Narmeset,
-/// so every message says who he is and why they're looking at his room, in the sender's own voice.
+/// What goes with a shared picture of his den. The picture does the explaining (it says who Narmeset is,
+/// for someone who's never heard of him); the message only says what happened, in the sender's voice.
 public enum ShareText {
-    /// Who Narmeset is, in one sentence. On the picture itself too, in case the message gets dropped.
+    /// Who Narmeset is, in one sentence. It's on every shared picture.
     public static let whoHeIs = "Narmeset is the fox in Fox Buddy, my habit app. His den gets drawn in, piece by piece, as I keep my habits."
 
-    /// A new piece in his den: "His den just got its rug, after 21 good days."
+    /// A new piece in his den: "Narmeset's den just got its rug, after 21 good days."
     public static func piece(_ p: RoomPiece, goodDays: Int) -> String {
-        "I've been keeping track of my habits in an app called Fox Buddy. A fox named Narmeset lives in it, and his den gets drawn in as I keep them up. After \(days(goodDays)), his den just got its \(p.thing)."
+        "Narmeset's den just got its \(p.thing), after \(days(goodDays))."
     }
 
-    /// A streak: "21 days of reading in a row."
+    /// A streak: "21 days of exercise in a row."
     public static func streak(days n: Int, habit: String) -> String {
-        "\(n) days of \(habit.lowercased()) in a row. I track my habits in an app called Fox Buddy, where a fox named Narmeset has a den that fills in as I keep them up. This is his room right now."
+        "\(n) days of \(habit.lowercased()) in a row."
     }
 
     /// A month's page from his sketchbook.
     public static func month(_ name: String, goodDays: Int, pieces: [RoomPiece]) -> String {
-        let got = pieces.isEmpty ? "" : " His den got \(list(pieces.map { "its \($0.thing)" })) out of it."
-        return "\(name) in my habit app, Fox Buddy: \(days(goodDays)).\(got) Narmeset is the fox who lives there; his den gets drawn in as I keep my habits."
+        let got = pieces.isEmpty ? "" : " Narmeset's den got \(list(pieces.map { "its \($0.thing)" })) out of it."
+        return "\(name): \(days(goodDays)).\(got)"
     }
 
     static func days(_ n: Int) -> String { n == 1 ? "1 good day" : "\(n) good days" }

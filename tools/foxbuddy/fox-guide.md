@@ -97,10 +97,10 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
 - The sketchbook (Open the sketchbook, under the drawing): a page a month with the den as it was at the end
   of it, what got drawn in, and that month's numbers (good days, miles walked, hours of exercise, full
   nights of sleep, days or amounts for the rest). Each page can be shared. Streak milestones have a Share
-  button too. Whatever gets shared comes with a message in your voice that explains it to someone who's
-  never heard of him: that you track your habits in Fox Buddy, that Narmeset is the fox who lives there and
-  his den fills in as you keep them up, then what this one is (the new piece and how many good days it
-  took, the streak, or the month). The picture itself says who he is too, in case the message gets dropped.
+  button too. The shared picture explains itself to someone who's never heard of him: under the drawing it
+  says Narmeset is the fox in Fox Buddy, your habit app, and his den gets drawn in as you keep your habits.
+  The message that goes with it just says what happened (the new piece and how many good days it took, the
+  streak, or the month).
 - The den and the desktop fox: in the iPhone app, the settings button › The desktop fox on your Mac › Pair
   with my Mac shows a 24-letter code; on the Mac, my menu › iPhone Den › Pair with iPhone… takes it (paste
   it; copying on the iPhone puts it on the Mac's clipboard). Then every 10 minutes I read the den's status

@@ -2,24 +2,16 @@ import XCTest
 @testable import FoxBuddyKit
 
 final class ShareTextTests: XCTestCase {
-    func testEveryMessageSaysWhoHeIs() {
-        let all = [ShareText.piece(.rug, goodDays: 21),
-                   ShareText.streak(days: 7, habit: "Read"),
-                   ShareText.month("December", goodDays: 18, pieces: [.rug, .lamp]),
-                   ShareText.month("November", goodDays: 1, pieces: []),
-                   ShareText.whoHeIs]
-        for m in all {
-            XCTAssertTrue(m.contains("Fox Buddy"), m)
-            XCTAssertTrue(m.contains("Narmeset"), m)
-            XCTAssertTrue(m.contains("habit"), m)
-        }
+    func testThePictureSaysWhoHeIs() {
+        for word in ["Narmeset", "Fox Buddy", "habit"] { XCTAssertTrue(ShareText.whoHeIs.contains(word)) }
     }
 
-    func testWording() {
-        XCTAssertTrue(ShareText.piece(.rug, goodDays: 21).hasSuffix("After 21 good days, his den just got its rug."))
-        XCTAssertTrue(ShareText.streak(days: 7, habit: "Read").hasPrefix("7 days of read in a row."))
-        XCTAssertTrue(ShareText.month("December", goodDays: 18, pieces: [.rug, .lamp]).contains("its rug and its reading lamp"))
-        XCTAssertTrue(ShareText.month("November", goodDays: 1, pieces: []).contains("1 good day."))
+    func testMessagesOnlySayWhatHappened() {
+        XCTAssertEqual(ShareText.piece(.rug, goodDays: 21), "Narmeset's den just got its rug, after 21 good days.")
+        XCTAssertEqual(ShareText.streak(days: 7, habit: "Exercise"), "7 days of exercise in a row.")
+        XCTAssertEqual(ShareText.month("December", goodDays: 18, pieces: [.rug, .lamp]),
+                       "December: 18 good days. Narmeset's den got its rug and its reading lamp out of it.")
+        XCTAssertEqual(ShareText.month("November", goodDays: 1, pieces: []), "November: 1 good day.")
         XCTAssertEqual(ShareText.list(["a", "b", "c"]), "a, b, and c")
     }
 }
