@@ -57,7 +57,10 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   words ("His bed's a bit lumpy"), the habits behind it with their runs, the last four weeks as dots, and a
   remark from him. Under the week: his journal (a few sentences a day in his own voice about what you did,
   and now and then a notable line such as "Best week of walking since October" or "Third Tuesday in a row
-  without water"; Earlier entries has the last two weeks and his letters), then this week's ask. Below,
+  without water"; he keeps a closer eye on walking and sleep, and says so when they fall short: a short
+  night, a light day of walking, a run of them over the week, or, in the early evening, that there's still
+  time for a walk. Always plainly and on your side, never a telling-off, and a day with nothing recorded
+  doesn't count against you. Earlier entries has the last two weeks and his letters), then this week's ask. Below,
   each habit is a row: the square button on the right logs one (or ticks it off); habits Apple Health
   counts say "Health" there instead. Tap a row for its streak and calendar;
   press and hold to take one back. Tapping him plays a gag. The look follows Foxglove, Justin's design
@@ -87,7 +90,7 @@ Focus his desk (a mess to tidy with the lamp on; only there once a habit feeds F
   habit is the one you've done least lately, but not never. Reaching it draws that piece in straight away,
   ahead of the good days it would take; missing it costs nothing, and next week he asks again.
 - His Sunday letter: from 5 pm on Sunday (or the first open after) a short letter about the week: what went
-  well, how the ask went, the weak spot, good days against last week, and what he'd like next week (which
+  well, how the ask went, the weak spot (walking and sleep count as one after three short days, with how they compare to the week before and one small suggestion), good days against last week, and what he'd like next week (which
   becomes next week's ask). It's kept in the sketchbook under His letters.
 - His room grows over about six months, sooner with his asks. Every finished good day (half his habits or more; rest days don't
   count either way) is kept for good, and good days in all (not in a row) draw in a new part of the room:

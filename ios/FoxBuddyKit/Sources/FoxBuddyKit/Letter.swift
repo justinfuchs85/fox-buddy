@@ -98,9 +98,12 @@ public enum Letters {
         // 3. the weak spot
         // the weak spot: a habit done on under half the days, preferring one you did at least once (one you
         // never do this week is likelier a habit you don't care about than a weak spot)
-        let lows = hs.filter { full($0).count * 2 < days.count }
+        // Walking and sleep get a closer eye: three short days is enough to count, and they come first.
+        let watched: (Habit) -> Bool = { $0.source == .steps || $0.source == .sleepHours }
+        let lows = hs.filter { full($0).count * 2 < days.count || (watched($0) && days.count - full($0).count >= 3) }
         let tried = lows.filter { !full($0).isEmpty }
-        if let weak = (tried.isEmpty ? lows : tried).min(by: { (full($0).count, Journal.dice(week, $0.id, 89)) < (full($1).count, Journal.dice(week, $1.id, 89)) }) {
+        let pool = tried.isEmpty ? lows : tried
+        if let weak = (pool.contains(where: watched) ? pool.filter(watched) : pool).min(by: { (full($0).count, Journal.dice(week, $0.id, 89)) < (full($1).count, Journal.dice(week, $1.id, 89)) }) {
             let n = full(weak).count, short = days.count - n
             let t = weak.target.formatted(.number.precision(.fractionLength(0...1)))
             let fact: String
@@ -109,14 +112,28 @@ public enum Letters {
             case .steps: fact = "Walking was the weak spot: \(n) of \(days.count) days."
             default: fact = "\(Journal.gerund(weak).prefix(1).uppercased() + Journal.gerund(weak).dropFirst()) was the weak spot: \(n) of \(days.count) days."
             }
+            // how it compares with the week before, for walking and sleep
+            let before = (0..<7).map { week.adding($0 - 7) }.filter { $0 >= l.started && !l.isRestDay($0) }
+            let doneBefore = before.filter { l.completion(weak, on: $0) >= 1 }.count
+            let shortBefore = before.count - doneBefore
+            var trend = ""
+            if watched(weak), before.count >= 5 {
+                if weak.source == .sleepHours {
+                    if short > shortBefore { trend = " Up from \(shortBefore) the week before." }
+                    else if short < shortBefore { trend = " Down from \(shortBefore) the week before, for what it's worth." }
+                } else {
+                    if n < doneBefore { trend = " Down from \(doneBefore) the week before." }
+                    else if n > doneBefore { trend = " Up from \(doneBefore) the week before, for what it's worth." }
+                }
+            }
             let comment: String
             switch weak.meter {
-            case .rest: comment = "I'm not saying anything. The bed is saying it."
-            case .energy: comment = "My bowl has opinions."
+            case .rest: comment = "I'm not saying anything. The bed is saying it. Pick one night this week to turn in early?"
+            case .energy: comment = "My bowl has opinions. A short walk most days would quiet it down."
             case .spirit: comment = "The plant noticed. Plants notice."
             case .focus: comment = "The desk is a situation."
             }
-            add("\(fact) \(comment)", from: weak)
+            add("\(fact)\(trend) \(comment)", from: weak)
         }
 
         // 4. good days against last week

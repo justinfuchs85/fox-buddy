@@ -109,6 +109,7 @@ final class AskJournalTests: XCTestCase {
         XCTAssertTrue(text.contains("You walked every day but Thursday"), text)
         XCTAssertTrue(text.contains("so I got my reading lamp"), text)
         XCTAssertTrue(text.contains("Sleep was the weak spot: 5 nights under 7 hours."), text)
+        XCTAssertTrue(text.contains("Pick one night this week to turn in early?"), text)
         XCTAssertTrue(text.contains("Next week I'd like"), text)
         XCTAssertNotNil(l.asks["2026-12-28"])                           // next week's ask, made to match the letter
         XCTAssertEqual(letter.piece, .lamp)

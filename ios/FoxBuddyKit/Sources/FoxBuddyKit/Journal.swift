@@ -59,6 +59,47 @@ public enum Journal {
         }
     }
 
+    /// Walking and sleep are the two he keeps an eye on. When they fall short he says so, plainly and on your
+    /// side: what he noticed, never what it says about you. Short means under 70% of the goal.
+    /// A run of short days (3 of the last 7) beats a single one; tonight's walk is mentioned only in the evening.
+    static func shortfall(_ l: Ledger, on day: Day, about: Day, hour: Int) -> String? {
+        // nothing recorded (Watch off, Health not synced yet) isn't a short day, just an unknown one
+        func isShort(_ h: Habit, _ d: Day) -> Bool {
+            d >= l.started && !l.isRestDay(d) && l.amount(h.id, on: d) > 0 && l.completion(h, on: d) < 0.7
+        }
+        for h in l.activeHabits where h.source == .sleepHours || h.source == .steps {
+            let sleep = h.source == .sleepHours
+            // sleep is counted on the morning after, so "today" is last night; a walk is judged on finished days
+            let last = sleep && l.amount(h.id, on: day) > 0 ? day : day.adding(-1)
+            let week = (0..<7).map { last.adding(-$0) }.filter { isShort(h, $0) }.count
+            if week >= 3 {
+                return pick(sleep ? [
+                    "That's a few short nights this week. I'm not nagging. I'm just lying very pointedly on the bed.",
+                    "Short nights are adding up. I've fluffed the pillow. That's a hint.",
+                    "The bed's been lonely most of this week. Tonight would be a good one to win.",
+                ] : [
+                    "Walks have been short most of this week. The door and I have been making eye contact.",
+                    "Not much walking this week. I'm not saying anything. I'm standing by the door, though.",
+                    "The rug's getting more walking than you are lately. A short one today would count.",
+                ], day, h.id + "-week")
+            }
+            if isShort(h, last), l.completion(h, on: last) < 0.5 {
+                return pick(sleep ? [
+                    "Short night. The bed was made, technically, but not really slept in.",
+                    "You were up late. I know because I was too, watching you be up late.",
+                ] : [
+                    "Barely any walking yesterday. I counted. It didn't take long.",
+                    "Yesterday was light on walking. The rug and I covered for you. Badly.",
+                ], day, h.id + "-one")
+            }
+            if !sleep, about == day, hour >= 17, hour < 21, l.amount(h.id, on: day) > 0, l.completion(h, on: day) < 0.5 {
+                return pick(["There's still a walk's worth of day left. Just mentioning it.",
+                             "Not many steps yet. It's still light-ish out. I'm just saying."], day, h.id + "-tonight")
+            }
+        }
+        return nil
+    }
+
     static func found(_ f: Find) -> String {
         let at: String
         switch f.spot { case .floor: at = "by the rug"; case .desk: at = "on the desk"; case .window: at = "at the window" }
@@ -102,9 +143,11 @@ public enum Journal {
         } else {
             parts.append("Yesterday was a quiet one. Today's a new page.")
         }
-        // what's low: his weakest thing, if it's really low
+        // walking and sleep, when they've fallen short; otherwise his weakest thing, if it's really low
         let v = VitalsEngine.vitals(l, on: day)
-        if let m = v.meters.filter({ (v[$0] ?? 1) < 0.4 }).min(by: { (v[$0] ?? 1) < (v[$1] ?? 1) }),
+        if let s = shortfall(l, on: day, about: about, hour: hour) {
+            parts.append(s)
+        } else if let m = v.meters.filter({ (v[$0] ?? 1) < 0.4 }).min(by: { (v[$0] ?? 1) < (v[$1] ?? 1) }),
            l.activeHabits.contains(where: { $0.meter == m }) {
             parts.append(pick(low(m), day, m.rawValue))
         }
