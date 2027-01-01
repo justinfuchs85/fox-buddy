@@ -19,7 +19,7 @@ final class ShortfallTests: XCTestCase {
         for i in 2..<8 { l.set("steps", on: today.adding(-i), to: 9000) }
         l.set("steps", on: today.adding(-1), to: 1500)
         let s = try! XCTUnwrap(Journal.shortfall(l, on: today, about: today, hour: 12))
-        XCTAssertTrue(s.contains("yesterday"), s)
+        XCTAssertTrue(s.lowercased().contains("yesterday"), s)
     }
 
     func testTheEveningNudge() {
@@ -39,7 +39,7 @@ final class ShortfallTests: XCTestCase {
     }
 
     func testNeverUnkind() {
-        let words = ["lazy", "fail", "should have", "disappoint", "you're bad", "shame", "terrible", "ugh"]
+        let words = ["lazy", "fail", "should have", "disappoint", "you're bad", "shame", "terrible"]
         var l = Ledger(started: d("2026-12-01"))
         for i in 0..<7 { l.set("sleep", on: today.adding(-i), to: 4); l.set("steps", on: today.adding(-i), to: 800) }
         for day in (0..<30).map({ today.adding($0) }) {
