@@ -60,12 +60,14 @@ public enum Journal {
     }
 
     /// Walking and sleep are the two he keeps an eye on. When they fall short he says so, plainly and on your
-    /// side: what he noticed, never what it says about you. Short means under 70% of the goal.
+    /// side: what he noticed, never what it says about you. A short night is an hour or more under the goal
+    /// (under 6 of 7 hours); a short walk is under 70% of it, and "barely any" under half.
     /// A run of short days (3 of the last 7) beats a single one; tonight's walk is mentioned only in the evening.
     static func shortfall(_ l: Ledger, on day: Day, about: Day, hour: Int) -> String? {
         // nothing recorded (Watch off, Health not synced yet) isn't a short day, just an unknown one
         func isShort(_ h: Habit, _ d: Day) -> Bool {
-            d >= l.started && !l.isRestDay(d) && l.amount(h.id, on: d) > 0 && l.completion(h, on: d) < 0.7
+            guard d >= l.started, !l.isRestDay(d), l.amount(h.id, on: d) > 0 else { return false }
+            return h.source == .sleepHours ? l.amount(h.id, on: d) <= h.target - 1 : l.completion(h, on: d) < 0.7
         }
         for h in l.activeHabits where h.source == .sleepHours || h.source == .steps {
             let sleep = h.source == .sleepHours
@@ -83,7 +85,7 @@ public enum Journal {
                     "The rug's getting more walking than you are lately. A short one today would count.",
                 ], day, h.id + "-week")
             }
-            if isShort(h, last), l.completion(h, on: last) < 0.5 {
+            if isShort(h, last), sleep || l.completion(h, on: last) < 0.5 {
                 return pick(sleep ? [
                     "Short night. The bed was made, technically, but not really slept in.",
                     "You were up late. I know because I was too, watching you be up late.",
